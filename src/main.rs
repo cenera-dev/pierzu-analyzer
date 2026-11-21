@@ -1,9 +1,8 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use pierzu::debug::print_tree;
-use pierzu::metrics::counting::{count_bool_ops, count_kind};
-use pierzu::metrics::functions::{find_functions, function_names_query};
-use pierzu::metrics::line::count_lines;
+use pierzu::metrics::functions::find_functions;
+use pierzu::metrics::line::{LineCounts, count_lines};
 use pierzu::parse::parse_c;
 use pierzu::walk::find_source_files;
 use std::fs;
@@ -22,6 +21,12 @@ enum Command {
     PrintTree { path: PathBuf },
 }
 
+struct FileSummary {
+    path: PathBuf,
+    lines: LineCounts,
+    functions: usize,
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
@@ -30,12 +35,18 @@ fn main() -> Result<()> {
                 bail!("path not found: {}", path.display());
             }
 
+            let mut summaries = Vec::new();
+            let mut skipped = 0;
             for file in find_source_files(&path) {
-                println!("==>{}", file.display());
-                if let Err(err) = analyze(&file) {
-                    eprintln!("warning {err:#}");
+                match analyze(&file) {
+                    Ok(summary) => summaries.push(summary),
+                    Err(err) => {
+                        eprintln!("warning {err:#}");
+                        skipped += 1;
+                    }
                 }
             }
+            print_summary(&summaries, skipped);
         }
         Command::PrintTree { path } => show_tree(&path)?,
     }
@@ -54,31 +65,52 @@ fn show_tree(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn analyze(path: &Path) -> Result<()> {
+fn print_summary(summaries: &[FileSummary], skipped: usize) {
+    println!(
+        "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
+        "File", "Lines", "Code", "Comment", "Blank", "Functions"
+    );
+    for s in summaries {
+        println!(
+            "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
+            s.path.display(),
+            s.lines.total,
+            s.lines.code,
+            s.lines.comment,
+            s.lines.blank,
+            s.functions
+        );
+    }
+
+    let total_lines: usize = summaries.iter().map(|x| x.lines.total).sum();
+    let total_lines_code: usize = summaries.iter().map(|x| x.lines.code).sum();
+    let total_lines_comment: usize = summaries.iter().map(|x| x.lines.comment).sum();
+    let total_lines_blank: usize = summaries.iter().map(|x| x.lines.blank).sum();
+    let total_functions: usize = summaries.iter().map(|x| x.functions).sum();
+
+    println!(
+        "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
+        "Total",
+        total_lines,
+        total_lines_code,
+        total_lines_comment,
+        total_lines_blank,
+        total_functions
+    );
+
+    println!("Total files {}. Skipped files: {skipped}", summaries.len());
+}
+
+fn analyze(path: &Path) -> Result<FileSummary> {
     let source = read_source(path)?;
     let tree = parse_c(&source);
     let root = tree.root_node();
-
-    println!("tree: {:?}", count_lines(root, &source));
-
+    let lines = count_lines(root, &source);
     let mut functions = Vec::new();
     find_functions(root, &source, &mut functions);
-
-    for function in &functions {
-        println!(
-            "function definition: {} (lines: {}-{})",
-            function.name, function.start_line, function.end_line
-        );
-    }
-    println!("bool operators: {}", count_bool_ops(tree.root_node()));
-    println!(
-        "if_statements: {}",
-        count_kind(tree.root_node(), "if_statement")
-    );
-
-    println!(
-        "query: {:?}",
-        function_names_query(tree.root_node(), &source)
-    );
-    Ok(())
+    Ok(FileSummary {
+        path: path.to_path_buf(),
+        lines: lines,
+        functions: functions.len(),
+    })
 }
