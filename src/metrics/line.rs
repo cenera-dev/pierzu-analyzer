@@ -1,0 +1,125 @@
+use tree_sitter::Node;
+
+#[derive(Debug)]
+pub struct LineCounts {
+    pub total: usize,
+    pub blank: usize,
+    pub comment: usize,
+    pub code: usize,
+    pub bytes: usize,
+}
+
+fn mark_lines(node: Node, has_code: &mut [bool], has_comment: &mut [bool]) {
+    if node.start_byte() == node.end_byte() {
+        return;
+    }
+
+    let start = node.start_position().row;
+    let end = node.end_position().row;
+
+    if node.kind() == "comment" {
+        has_comment[start..=end].fill(true);
+        return;
+    }
+
+    if node.child_count() == 0 {
+        has_code[start..=end].fill(true);
+        return;
+    }
+
+    for i in 0..node.child_count() {
+        mark_lines(node.child(i).unwrap(), has_code, has_comment);
+    }
+}
+
+pub fn count_lines(root: Node, source: &str) -> LineCounts {
+    let total = source.lines().count();
+    let mut has_code = vec![false; total];
+    let mut has_comment = vec![false; total];
+
+    mark_lines(root, &mut has_code, &mut has_comment);
+
+    let mut count = LineCounts {
+        total,
+        blank: 0,
+        comment: 0,
+        code: 0,
+        bytes: source.len(),
+    };
+
+    for (code, comment) in has_code.iter().zip(&has_comment) {
+        if *code {
+            count.code += 1;
+        } else if *comment {
+            count.comment += 1;
+        } else {
+            count.blank += 1;
+        }
+    }
+    count
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parse::parse_c;
+
+    #[test]
+    fn preprocessor_lines_count_as_code() {
+        let src = "#include <stdio.h>\n\n// hi\nint x;\nreturn x;\n";
+        let tree = parse_c(src);
+        let counts = count_lines(tree.root_node(), src);
+
+        assert_eq!(counts.total, 5);
+        assert_eq!(counts.blank, 1);
+        assert_eq!(counts.comment, 1);
+        assert_eq!(counts.code, 3);
+        assert_eq!(counts.bytes, src.len());
+    }
+
+    #[test]
+    fn counts_block_comments() {
+        let src = "/* one line */\nint a;\n/* start\n   middle\n   end */\nint b;\n";
+        let tree = parse_c(src);
+        let counts = count_lines(tree.root_node(), src);
+        assert_eq!(counts.comment, 4);
+        assert_eq!(counts.code, 2);
+    }
+
+    #[test]
+    fn one_line_block_comment_does_not_swallow_next_line() {
+        let src = "/* x */\nint a;\n";
+        let tree = parse_c(src);
+        let counts = count_lines(tree.root_node(), src);
+        assert_eq!(counts.code, 1);
+        assert_eq!(counts.comment, 1);
+    }
+
+    #[test]
+    fn tree_line_count_handles_comments_and_strings() {
+        let src = "int a = 1; /* start\n   end */\nchar *s = \"/*\";\nint b = 2;\n";
+        let tree = parse_c(src);
+        let counts = count_lines(tree.root_node(), src);
+        assert_eq!(counts.code, 3);
+        assert_eq!(counts.comment, 1);
+    }
+
+    #[test]
+    fn tree_line_count_handles_empty_string() {
+        let src = "";
+        let tree = parse_c(src);
+        let counts = count_lines(tree.root_node(), src);
+        assert_eq!(counts.code, 0);
+        assert_eq!(counts.comment, 0);
+    }
+
+    #[test]
+    fn tree_line_count_handles_blank_only_files() {
+        for src in ["\n\n", "   \n"] {
+            let tree = parse_c(src);
+            let counts = count_lines(tree.root_node(), src);
+            assert_eq!(counts.code, 0);
+            assert_eq!(counts.blank, counts.total);
+        }
+    }
+}
