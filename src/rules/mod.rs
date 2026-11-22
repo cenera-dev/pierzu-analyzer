@@ -1,6 +1,8 @@
 pub mod brain_method;
+pub mod file_threshold;
 pub mod threshold;
 
+use crate::analysis::FileSummary;
 use crate::analysis::FunctionRow;
 use crate::metrics::cognitive::Cognitive;
 use crate::metrics::cyclomatic::Cyclomatic;
@@ -8,6 +10,7 @@ use crate::metrics::lines::CodeLines;
 use crate::metrics::nesting::Nesting;
 use crate::metrics::parameters::Parameters;
 use brain_method::BrainMethod;
+use file_threshold::FileThresholdRule;
 use std::path::PathBuf;
 use threshold::ThresholdRule;
 
@@ -22,6 +25,19 @@ pub struct Finding {
 pub trait FunctionRule {
     fn name(&self) -> &'static str;
     fn check(&self, row: &FunctionRow) -> Option<Finding>;
+}
+
+pub trait FileRule {
+    fn name(&self) -> &'static str;
+    fn check(&self, file: &FileSummary, rows: &[FunctionRow]) -> Option<Finding>;
+}
+
+pub fn check_file(
+    rules: &[Box<dyn FileRule>],
+    file: &FileSummary,
+    rows: &[FunctionRow],
+) -> Vec<Finding> {
+    rules.iter().filter_map(|r| r.check(file, rows)).collect()
 }
 
 pub fn check_all(rules: &[Box<dyn FunctionRule>], rows: &[FunctionRow]) -> Vec<Finding> {
@@ -67,6 +83,23 @@ pub fn all_rules() -> Vec<Box<dyn FunctionRule>> {
         Box::new(BrainMethod {
             lines_threshold: 70,
             complexity_threshold: 15,
+        }),
+    ]
+}
+
+pub fn file_rules() -> Vec<Box<dyn FileRule>> {
+    vec![
+        Box::new(FileThresholdRule {
+            name: "Large File",
+            label: "Code lines",
+            measure: |f| f.lines.code,
+            threshold: 600,
+        }),
+        Box::new(FileThresholdRule {
+            name: "God Module",
+            label: "Functions",
+            measure: |f| f.functions,
+            threshold: 40,
         }),
     ]
 }
