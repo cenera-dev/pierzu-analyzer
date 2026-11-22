@@ -1,5 +1,6 @@
 pub mod analysis;
 pub mod debug;
+pub mod health;
 pub mod metrics;
 pub mod report;
 pub mod rules;

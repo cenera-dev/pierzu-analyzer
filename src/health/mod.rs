@@ -1,0 +1,80 @@
+use crate::rules::Finding;
+
+use std::collections::HashMap;
+
+pub const MAX_SCORE: usize = 100;
+pub const MIN_SCORE: usize = 1;
+
+pub fn rule_penalty(count: usize) -> usize {
+    let mut penalty = 0;
+    let mut cost = 10;
+
+    for _ in 0..count {
+        penalty += cost;
+        cost /= 2;
+    }
+    penalty
+}
+
+pub fn file_score(findings: &[Finding]) -> usize {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+
+    for f in findings {
+        *counts.entry(f.rule).or_insert(0) += 1;
+    }
+
+    let total: usize = counts.values().map(|&count| rule_penalty(count)).sum();
+    MAX_SCORE.saturating_sub(total).max(MIN_SCORE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn finding(rule: &'static str) -> Finding {
+        Finding {
+            rule,
+            file: PathBuf::from("a.c"),
+            function: "f".to_string(),
+            line: 1,
+            message: String::new(),
+        }
+    }
+
+    #[test]
+    fn penalty_halves_with_each_finding() {
+        assert_eq!(rule_penalty(0), 0);
+        assert_eq!(rule_penalty(1), 10);
+        assert_eq!(rule_penalty(2), 15);
+        assert_eq!(rule_penalty(3), 17);
+        assert_eq!(rule_penalty(50), 18);
+    }
+
+    #[test]
+    fn clean_file_scores_hundred() {
+        assert_eq!(file_score(&[]), 100);
+    }
+
+    #[test]
+    fn penalties_add_up_per_rule() {
+        let findings = [
+            finding("Complex Method"),
+            finding("Complex Method"),
+            finding("Deep Nesting"),
+        ];
+        assert_eq!(file_score(&findings), 75);
+    }
+
+    #[test]
+    fn score_never_below_one() {
+        let mut findings: Vec<Finding> = Vec::new();
+        for rule in ["A", "B", "C", "D", "E", "F"] {
+            for _ in 0..3 {
+                findings.push(finding(rule));
+            }
+        }
+
+        assert_eq!(file_score(&findings), 1);
+    }
+}
