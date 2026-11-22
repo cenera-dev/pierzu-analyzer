@@ -1,10 +1,10 @@
 use crate::metrics::cognitive::cognitive_complexity;
 use crate::metrics::cyclomatic::cyclomatic_complexity;
-use crate::metrics::functions::find_functions;
-use crate::metrics::line::{LineCounts, count_code_lines, count_lines};
+use crate::metrics::lines::{LineCounts, count_code_lines, count_lines};
 use crate::metrics::nesting::max_nesting_depth;
-use crate::metrics::parameters::count_parameters;
-use crate::parse::parse_c;
+use crate::syntax::functions::find_functions;
+use crate::syntax::parameters::count_parameters;
+use crate::syntax::parse_c;
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};

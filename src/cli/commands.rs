@@ -1,8 +1,8 @@
 use anyhow::{Result, bail};
 use pierzu::analysis::{FileSummary, FunctionRow, function_rows, read_source, summarize_file};
 use pierzu::debug::print_tree;
-use pierzu::parse::parse_c;
 use pierzu::report::terminal::{print_functions, print_summary};
+use pierzu::syntax::parse_c;
 use pierzu::walk::find_source_files;
 use std::path::Path;
 

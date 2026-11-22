@@ -1,14 +1,4 @@
-use streaming_iterator::StreamingIterator;
-use tree_sitter::{Node, Query, QueryCursor};
-
-const FUNCTION_NAMES: &str = r#"
-(function_definition
-  declarator: [
-    (function_declarator declarator: (identifier) @name)
-    (pointer_declarator declarator: (function_declarator declarator: (identifier) @name))
-    (pointer_declarator declarator: (pointer_declarator declarator: (function_declarator declarator: (identifier) @name)))
-  ])
-"#;
+use tree_sitter::Node;
 
 #[derive(Debug)]
 pub struct FunctionInfo<'tree> {
@@ -52,26 +42,10 @@ pub fn find_functions<'tree>(node: Node<'tree>, source: &str, out: &mut Vec<Func
     }
 }
 
-pub fn function_names_query(root: Node, source: &str) -> Vec<String> {
-    let language = tree_sitter_c::LANGUAGE.into();
-    let query = Query::new(&language, FUNCTION_NAMES).expect("invalid_query");
-    let mut cursor = QueryCursor::new();
-    let mut names = Vec::new();
-
-    let mut matches = cursor.matches(&query, root, source.as_bytes());
-    while let Some(m) = matches.next() {
-        for capture in m.captures() {
-            let text = capture.node.utf8_text(source.as_bytes()).unwrap_or("?");
-            names.push(text.to_string());
-        }
-    }
-    names
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::parse_c;
+    use crate::syntax::parse_c;
 
     #[test]
     fn finds_funcion_declarator_through_pointers() {
@@ -126,36 +100,5 @@ void debug_log(const char *msg) {
         assert_eq!(functions[1].name, "dup"); // through the pointer declarator
         assert_eq!(functions[2].name, "debug_log"); // inside #ifdef
         assert_eq!(functions[2].start_line, 12);
-    }
-
-    #[test]
-    fn find_functions_and_query_find_the_same_names() {
-        let src = r#"
-#include <stdio.h>
-int add(int a, int b) {
-    return a + b;
-}
-
-static char *dup(const char *s) {
-    return 0;
-}
-
-char **split(const char *s) {     // ← add these 3 lines
-    return 0;
-}
-
-#ifdef DEBUG
-void debug_log(const char *msg) {
-    printf("%s\n", msg);
-}
-#endif
-"#;
-        let tree = parse_c(src);
-
-        let mut functions = Vec::new();
-        find_functions(tree.root_node(), src, &mut functions);
-        let names: Vec<String> = functions.iter().map(|x| x.name.clone()).collect();
-        let result = function_names_query(tree.root_node(), src);
-        assert_eq!(names, result);
     }
 }

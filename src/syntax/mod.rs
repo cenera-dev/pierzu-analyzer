@@ -1,3 +1,7 @@
+pub mod c;
+pub mod functions;
+pub mod parameters;
+
 use tree_sitter::{Parser, Tree};
 
 pub fn parse_c(source: &str) -> Tree {

@@ -1,4 +1,4 @@
-use super::syntax::{has_operator, is_else_if, is_plain_else};
+use crate::syntax::c::{has_operator, is_else_if, is_plain_else};
 use tree_sitter::Node;
 
 pub fn cognitive_complexity(func: Node) -> usize {
@@ -46,7 +46,7 @@ fn cognitive(node: Node, nesting: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::parse_c;
+    use crate::syntax::parse_c;
 
     fn cognitive_of(src: &str) -> usize {
         let tree = parse_c(src);

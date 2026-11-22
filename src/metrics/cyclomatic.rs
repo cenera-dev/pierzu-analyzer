@@ -31,7 +31,7 @@ fn count_decision(node: Node) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::parse_c;
+    use crate::syntax::parse_c;
 
     fn complexity_of(src: &str) -> usize {
         let tree = parse_c(src);

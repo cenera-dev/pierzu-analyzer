@@ -1,4 +1,4 @@
-use crate::metrics::functions::function_declarator;
+use crate::syntax::functions::function_declarator;
 use tree_sitter::Node;
 
 fn is_void_parameter(param: Node, source: &str) -> bool {
@@ -30,8 +30,8 @@ pub fn count_parameters(func: Node, source: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metrics::functions::find_functions;
-    use crate::parse::parse_c;
+    use crate::syntax::functions::find_functions;
+    use crate::syntax::parse_c;
 
     #[test]
     fn count_paramenters_success() {

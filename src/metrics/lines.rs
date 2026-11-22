@@ -70,7 +70,7 @@ pub fn count_code_lines(node: Node) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::parse_c;
+    use crate::syntax::parse_c;
 
     #[test]
     fn preprocessor_lines_count_as_code() {

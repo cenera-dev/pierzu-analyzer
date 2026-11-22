@@ -1,4 +1,4 @@
-use super::syntax::is_else_if;
+use crate::syntax::c::is_else_if;
 use tree_sitter::Node;
 
 pub fn max_nesting_depth(node: Node) -> usize {
@@ -30,7 +30,7 @@ fn max_depth(node: Node, depth: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::parse_c;
+    use crate::syntax::parse_c;
 
     fn depth_of(src: &str) -> usize {
         let tree = parse_c(src);
