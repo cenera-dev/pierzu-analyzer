@@ -1,5 +1,19 @@
 use tree_sitter::Node;
 
+use super::FunctionMetric;
+
+pub struct Cyclomatic;
+
+impl FunctionMetric for Cyclomatic {
+    fn name(&self) -> &'static str {
+        "Cyclomatic"
+    }
+
+    fn measure(&self, func: Node, _source: &str) -> usize {
+        cyclomatic_complexity(func)
+    }
+}
+
 pub fn cyclomatic_complexity(func: Node) -> usize {
     1 + count_decision(func)
 }
@@ -32,6 +46,16 @@ fn count_decision(node: Node) -> usize {
 mod tests {
     use super::*;
     use crate::syntax::parse_c;
+
+    #[test]
+    fn cyclomatic_through_the_trait() {
+        let src = "int f(int a) { if (a) return 1; return 0; }";
+        let tree = parse_c(src);
+        let func = tree.root_node().child(0).unwrap();
+        let metric = Cyclomatic;
+        assert_eq!(metric.name(), "Cyclomatic");
+        assert_eq!(metric.measure(func, src), 2);
+    }
 
     fn complexity_of(src: &str) -> usize {
         let tree = parse_c(src);
