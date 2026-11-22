@@ -14,17 +14,17 @@ use threshold::ThresholdRule;
 pub struct Finding {
     pub rule: &'static str,
     pub file: PathBuf,
-    pub function: String,
+    pub function: Option<String>,
     pub line: usize,
     pub message: String,
 }
 
-pub trait Rule {
+pub trait FunctionRule {
     fn name(&self) -> &'static str;
     fn check(&self, row: &FunctionRow) -> Option<Finding>;
 }
 
-pub fn check_all(rules: &[Box<dyn Rule>], rows: &[FunctionRow]) -> Vec<Finding> {
+pub fn check_all(rules: &[Box<dyn FunctionRule>], rows: &[FunctionRow]) -> Vec<Finding> {
     let mut findings = Vec::new();
 
     for row in rows {
@@ -37,7 +37,7 @@ pub fn check_all(rules: &[Box<dyn Rule>], rows: &[FunctionRow]) -> Vec<Finding> 
     findings
 }
 
-pub fn all_rules() -> Vec<Box<dyn Rule>> {
+pub fn all_rules() -> Vec<Box<dyn FunctionRule>> {
     vec![
         Box::new(ThresholdRule {
             name: "Complex Method",
@@ -112,7 +112,11 @@ mod tests {
         let findings = check_all(&all_rules(), &rows);
         let rules: Vec<&str> = findings.iter().map(|f| f.rule).collect();
         assert_eq!(rules, ["Complex Method", "Excess Arguments"]);
-        assert!(findings.iter().all(|f| f.function == "smelly"));
+        assert!(
+            findings
+                .iter()
+                .all(|f| f.function.as_deref().unwrap_or("-") == "smelly")
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use super::{Finding, Rule};
+use super::{Finding, FunctionRule};
 use crate::analysis::FunctionRow;
 
 pub struct ThresholdRule {
@@ -7,7 +7,7 @@ pub struct ThresholdRule {
     pub threshold: usize,
 }
 
-impl Rule for ThresholdRule {
+impl FunctionRule for ThresholdRule {
     fn name(&self) -> &'static str {
         self.name
     }
@@ -20,7 +20,7 @@ impl Rule for ThresholdRule {
         Some(Finding {
             rule: self.name,
             file: row.file.clone(),
-            function: row.name.clone(),
+            function: Some(row.name.clone()),
             line: row.line,
             message: format!("{} {value} (threshold {})", self.metric, self.threshold),
         })
@@ -56,7 +56,7 @@ mod tests {
         let rule = complex_method();
         let finding = rule.check(&row_with(Cyclomatic::NAME, 9)).unwrap();
         assert_eq!(finding.rule, "Complex Method");
-        assert_eq!(finding.function, "f");
+        assert_eq!(finding.function.as_deref().unwrap_or("-"), "f");
         assert_eq!(finding.line, 3);
         assert_eq!(finding.message, "Cyclomatic 9 (threshold 9)");
     }

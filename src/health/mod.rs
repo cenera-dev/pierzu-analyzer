@@ -53,7 +53,7 @@ mod tests {
         Finding {
             rule,
             file: PathBuf::from("a.c"),
-            function: "f".to_string(),
+            function: Some("f".to_string()),
             line: 1,
             message: String::new(),
         }

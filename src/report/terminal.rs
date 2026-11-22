@@ -53,7 +53,10 @@ pub fn print_findings(findings: &[Finding]) {
         let location = format!("{}:{}", finding.file.display(), finding.line);
         println!(
             "{:<22} {:<16} {:<26} {}",
-            finding.rule, finding.function, location, finding.message
+            finding.rule,
+            finding.function.as_deref().unwrap_or("-"),
+            location,
+            finding.message
         );
     }
 }

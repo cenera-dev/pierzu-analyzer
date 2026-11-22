@@ -1,4 +1,4 @@
-use super::{Finding, Rule};
+use super::{Finding, FunctionRule};
 use crate::analysis::FunctionRow;
 use crate::metrics::cyclomatic::Cyclomatic;
 use crate::metrics::lines::CodeLines;
@@ -12,7 +12,7 @@ impl BrainMethod {
     pub const NAME: &str = "Brain Method";
 }
 
-impl Rule for BrainMethod {
+impl FunctionRule for BrainMethod {
     fn name(&self) -> &'static str {
         Self::NAME
     }
@@ -26,7 +26,7 @@ impl Rule for BrainMethod {
         Some(Finding {
             rule: Self::NAME,
             file: row.file.clone(),
-            function: row.name.clone(),
+            function: Some(row.name.clone()),
             line: row.line,
             message: format!(
                 "{} {value_lines} (threshold {}), {} {value_cyclomatic} (threshold {})",
