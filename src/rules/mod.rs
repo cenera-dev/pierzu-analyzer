@@ -1,3 +1,4 @@
+pub mod brain_method;
 pub mod threshold;
 
 use crate::analysis::FunctionRow;
@@ -6,6 +7,7 @@ use crate::metrics::cyclomatic::Cyclomatic;
 use crate::metrics::lines::CodeLines;
 use crate::metrics::nesting::Nesting;
 use crate::metrics::parameters::Parameters;
+use brain_method::BrainMethod;
 use std::path::PathBuf;
 use threshold::ThresholdRule;
 
@@ -48,6 +50,10 @@ pub fn all_rules() -> Vec<Box<dyn Rule>> {
             name: "Excess Arguments",
             metric: Parameters::NAME,
             threshold: 5,
+        }),
+        Box::new(BrainMethod {
+            lines_threshold: 70,
+            complexity_threshold: 15,
         }),
     ]
 }
