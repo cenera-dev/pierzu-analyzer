@@ -6,4 +6,6 @@ pub mod project;
 pub mod report;
 pub mod rules;
 pub mod syntax;
+#[cfg(test)]
+mod test_support;
 pub mod walk;

@@ -78,25 +78,11 @@ pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::test_support::row;
 
     #[test]
     fn value_finds_a_metric_by_name() {
-        let row = FunctionRow {
-            file: PathBuf::from("a.c"),
-            name: "f".to_string(),
-            line: 1,
-            metrics: vec![
-                MetricValue {
-                    name: "Cognitive",
-                    value: 4,
-                },
-                MetricValue {
-                    name: "Lines",
-                    value: 12,
-                },
-            ],
-        };
+        let row = row("f", &[("Cognitive", 4), ("Lines", 12)]);
         assert_eq!(row.value("Lines"), Some(12));
         assert_eq!(row.value("Nope"), None);
     }

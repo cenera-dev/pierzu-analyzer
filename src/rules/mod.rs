@@ -24,6 +24,29 @@ pub struct Finding {
     pub message: String,
 }
 
+impl Finding {
+    /// A finding about one function.
+    pub fn in_function(rule: &'static str, row: &FunctionRow, message: String) -> Self {
+        Self {
+            rule,
+            file: row.file.clone(),
+            function: Some(row.name.clone()),
+            line: row.line,
+            message,
+        }
+    }
+    /// A finding about a whole file (no function, line 1).
+    pub fn in_file(rule: &'static str, file: &FileSummary, message: String) -> Self {
+        Self {
+            rule,
+            file: file.path.clone(),
+            function: None,
+            line: 1,
+            message,
+        }
+    }
+}
+
 pub trait FunctionRule {
     fn name(&self) -> &'static str;
     fn check(&self, row: &FunctionRow) -> Option<Finding>;
@@ -42,7 +65,7 @@ pub fn check_file(
     rules.iter().filter_map(|r| r.check(file, rows)).collect()
 }
 
-pub fn check_all(rules: &[Box<dyn FunctionRule>], rows: &[FunctionRow]) -> Vec<Finding> {
+pub fn check_functions(rules: &[Box<dyn FunctionRule>], rows: &[FunctionRow]) -> Vec<Finding> {
     let mut findings = Vec::new();
 
     for row in rows {
@@ -55,7 +78,7 @@ pub fn check_all(rules: &[Box<dyn FunctionRule>], rows: &[FunctionRow]) -> Vec<F
     findings
 }
 
-pub fn all_rules() -> Vec<Box<dyn FunctionRule>> {
+pub fn function_rules() -> Vec<Box<dyn FunctionRule>> {
     vec![
         Box::new(ThresholdRule {
             name: "Complex Method",
@@ -110,42 +133,15 @@ pub fn file_rules() -> Vec<Box<dyn FileRule>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::MetricValue;
-
-    fn row(name: &str, metrics: Vec<MetricValue>) -> FunctionRow {
-        FunctionRow {
-            file: PathBuf::from("a.c"),
-            name: name.to_string(),
-            line: 1,
-            metrics,
-        }
-    }
+    use crate::test_support::row;
 
     #[test]
-    fn check_all_runs_every_rule_on_every_row() {
+    fn check_functions_runs_every_rule_on_every_row() {
         let rows = vec![
-            row(
-                "smelly",
-                vec![
-                    MetricValue {
-                        name: Cyclomatic::NAME,
-                        value: 12,
-                    },
-                    MetricValue {
-                        name: Parameters::NAME,
-                        value: 6,
-                    },
-                ],
-            ),
-            row(
-                "clean",
-                vec![MetricValue {
-                    name: Cyclomatic::NAME,
-                    value: 1,
-                }],
-            ),
+            row("smelly", &[(Cyclomatic::NAME, 12), (Parameters::NAME, 6)]),
+            row("clean", &[(Cyclomatic::NAME, 1)]),
         ];
-        let findings = check_all(&all_rules(), &rows);
+        let findings = check_functions(&function_rules(), &rows);
         let rules: Vec<&str> = findings.iter().map(|f| f.rule).collect();
         assert_eq!(rules, ["Complex Method", "Excess Arguments"]);
         assert!(
@@ -157,7 +153,7 @@ mod tests {
 
     #[test]
     fn rule_names_are_unique() {
-        let mut names: Vec<&str> = all_rules().iter().map(|r| r.name()).collect();
+        let mut names: Vec<&str> = function_rules().iter().map(|r| r.name()).collect();
         let count = names.len();
         names.sort();
         names.dedup();

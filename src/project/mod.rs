@@ -1,6 +1,6 @@
 use crate::analysis::{FileAnalysis, FileSummary, FunctionRow, analyze_file};
 use crate::health::{FileHealth, file_score, project_score};
-use crate::rules::{Finding, all_rules, check_all, check_file, file_rules};
+use crate::rules::{Finding, check_file, check_functions, file_rules, function_rules};
 use crate::walk::find_source_files;
 use anyhow::{Result, bail};
 use std::path::Path;
@@ -25,7 +25,7 @@ pub fn analyze_path(path: &Path) -> Result<ProjectReport> {
         bail!("path not found: {}", path.display());
     }
 
-    let rules = all_rules();
+    let function_rules = function_rules();
     let file_rules = file_rules();
     let mut files = Vec::new();
     let mut skipped = Vec::new();
@@ -39,7 +39,7 @@ pub fn analyze_path(path: &Path) -> Result<ProjectReport> {
             }
         };
 
-        let mut findings = check_all(&rules, &rows);
+        let mut findings = check_functions(&function_rules, &rows);
         findings.extend(check_file(&file_rules, &summary, &rows));
         let health = FileHealth {
             code_lines: summary.lines.code,
@@ -60,4 +60,44 @@ pub fn analyze_path(path: &Path) -> Result<ProjectReport> {
         files,
         skipped,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn analyzes_a_smelly_file_end_to_end() {
+        let report = analyze_path(Path::new("samples/smelly.c")).unwrap();
+        assert_eq!(report.files.len(), 1);
+        assert!(report.skipped.is_empty());
+
+        let file = &report.files[0];
+        assert_eq!(file.rows.len(), 2);
+        let rules: Vec<&str> = file.findings.iter().map(|f| f.rule).collect();
+        assert_eq!(
+            rules,
+            [
+                "Complex Method",
+                "Cognitive Complexity",
+                "Deep Nesting",
+                "Excess Arguments",
+                "Overall Complexity"
+            ]
+        );
+        assert_eq!(file.health.score, 50);
+        assert_eq!(report.score, 50);
+    }
+
+    #[test]
+    fn unreadable_files_are_skipped_not_fatal() {
+        let report = analyze_path(Path::new("samples/bad.c")).unwrap();
+        assert!(report.files.is_empty());
+        assert_eq!(report.skipped.len(), 1);
+    }
+
+    #[test]
+    fn missing_path_is_an_error() {
+        assert!(analyze_path(Path::new("samples/nope")).is_err());
+    }
 }

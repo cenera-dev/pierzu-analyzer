@@ -45,16 +45,10 @@ pub fn project_score(files: &[FileHealth]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use crate::test_support::row;
 
     fn finding(rule: &'static str) -> Finding {
-        Finding {
-            rule,
-            file: PathBuf::from("a.c"),
-            function: Some("f".to_string()),
-            line: 1,
-            message: String::new(),
-        }
+        Finding::in_function(rule, &row("f", &[]), String::new())
     }
 
     fn file(score: usize, code_lines: usize) -> FileHealth {

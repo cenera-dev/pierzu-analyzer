@@ -28,73 +28,47 @@ impl FileRule for OverallComplexity {
         if total < self.threshold * values.len() {
             return None;
         }
-        Some(Finding {
-            rule: Self::NAME,
-            file: file.path.clone(),
-            function: None,
-            line: 1,
-            message: format!(
+        Some(Finding::in_file(
+            Self::NAME,
+            file,
+            format!(
                 "Average {} {} (threshold {})",
                 Cyclomatic::NAME,
                 total / values.len(),
                 self.threshold
             ),
-        })
+        ))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::MetricValue;
-    use crate::metrics::lines::LineCounts;
-    use std::path::PathBuf;
-
-    fn summary() -> FileSummary {
-        FileSummary {
-            path: PathBuf::from("a.c"),
-            lines: LineCounts {
-                total: 0,
-                blank: 0,
-                comment: 0,
-                code: 0,
-                bytes: 0,
-            },
-            functions: 0,
-        }
-    }
+    use crate::test_support::{row, summary};
 
     fn rows(cyclomatic: &[usize]) -> Vec<FunctionRow> {
         cyclomatic
             .iter()
-            .map(|&value| FunctionRow {
-                file: PathBuf::from("a.c"),
-                name: "f".to_string(),
-                line: 1,
-                metrics: vec![MetricValue {
-                    name: Cyclomatic::NAME,
-                    value,
-                }],
-            })
+            .map(|&value| row("f", &[(Cyclomatic::NAME, value)]))
             .collect()
     }
 
     #[test]
     fn average_at_threshold_is_a_finding() {
         let rule = OverallComplexity { threshold: 4 };
-        let finding = rule.check(&summary(), &rows(&[2, 6])).unwrap();
+        let finding = rule.check(&summary(0, 0), &rows(&[2, 6])).unwrap();
         assert_eq!(finding.message, "Average Cyclomatic 4 (threshold 4)");
     }
 
     #[test]
     fn average_below_threshold_is_fine() {
         let rule = OverallComplexity { threshold: 4 };
-        assert!(rule.check(&summary(), &rows(&[2, 5])).is_none());
+        assert!(rule.check(&summary(0, 0), &rows(&[2, 5])).is_none());
     }
 
     #[test]
     fn file_without_functions_is_fine() {
         let rule = OverallComplexity { threshold: 4 };
-        assert!(rule.check(&summary(), &[]).is_none());
+        assert!(rule.check(&summary(0, 0), &[]).is_none());
     }
 }

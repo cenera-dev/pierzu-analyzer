@@ -20,35 +20,18 @@ impl FileRule for FileThresholdRule {
             return None;
         }
 
-        Some(Finding {
-            rule: self.name,
-            file: file.path.clone(),
-            function: None,
-            line: 1,
-            message: format!("{} {value} (threshold {})", self.label, self.threshold),
-        })
+        Some(Finding::in_file(
+            self.name,
+            file,
+            format!("{} {value} (threshold {})", self.label, self.threshold),
+        ))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metrics::lines::LineCounts;
-    use std::path::PathBuf;
-
-    fn summary(code: usize, functions: usize) -> FileSummary {
-        FileSummary {
-            path: PathBuf::from("big.c"),
-            lines: LineCounts {
-                total: code,
-                blank: 0,
-                comment: 0,
-                code,
-                bytes: 0,
-            },
-            functions,
-        }
-    }
+    use crate::test_support::summary;
 
     fn large_file() -> FileThresholdRule {
         FileThresholdRule {

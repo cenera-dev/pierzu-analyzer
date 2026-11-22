@@ -23,44 +23,30 @@ impl FunctionRule for BrainMethod {
         if value_lines < self.lines_threshold || value_cyclomatic < self.complexity_threshold {
             return None;
         }
-        Some(Finding {
-            rule: Self::NAME,
-            file: row.file.clone(),
-            function: Some(row.name.clone()),
-            line: row.line,
-            message: format!(
+        Some(Finding::in_function(
+            Self::NAME,
+            row,
+            format!(
                 "{} {value_lines} (threshold {}), {} {value_cyclomatic} (threshold {})",
                 CodeLines::NAME,
                 self.lines_threshold,
                 Cyclomatic::NAME,
                 self.complexity_threshold
             ),
-        })
+        ))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::MetricValue;
-    use std::path::PathBuf;
+    use crate::test_support::row;
 
     fn row_with(lines: usize, complexity: usize) -> FunctionRow {
-        FunctionRow {
-            file: PathBuf::from("a.c"),
-            name: "f".to_string(),
-            line: 3,
-            metrics: vec![
-                MetricValue {
-                    name: CodeLines::NAME,
-                    value: lines,
-                },
-                MetricValue {
-                    name: Cyclomatic::NAME,
-                    value: complexity,
-                },
-            ],
-        }
+        row(
+            "f",
+            &[(CodeLines::NAME, lines), (Cyclomatic::NAME, complexity)],
+        )
     }
 
     fn brain_method() -> BrainMethod {

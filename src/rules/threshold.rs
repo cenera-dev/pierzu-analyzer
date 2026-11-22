@@ -17,30 +17,22 @@ impl FunctionRule for ThresholdRule {
         if value < self.threshold {
             return None;
         }
-        Some(Finding {
-            rule: self.name,
-            file: row.file.clone(),
-            function: Some(row.name.clone()),
-            line: row.line,
-            message: format!("{} {value} (threshold {})", self.metric, self.threshold),
-        })
+        Some(Finding::in_function(
+            self.name,
+            row,
+            format!("{} {value} (threshold {})", self.metric, self.threshold),
+        ))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::MetricValue;
     use crate::metrics::cyclomatic::Cyclomatic;
-    use std::path::PathBuf;
+    use crate::test_support::row;
 
     fn row_with(name: &'static str, value: usize) -> FunctionRow {
-        FunctionRow {
-            file: PathBuf::from("a.c"),
-            name: "f".to_string(),
-            line: 3,
-            metrics: vec![MetricValue { name, value }],
-        }
+        row("f", &[(name, value)])
     }
 
     fn complex_method() -> ThresholdRule {
