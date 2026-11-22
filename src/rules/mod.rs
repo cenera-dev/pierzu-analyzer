@@ -24,6 +24,19 @@ pub trait Rule {
     fn check(&self, row: &FunctionRow) -> Option<Finding>;
 }
 
+pub fn check_all(rules: &[Box<dyn Rule>], rows: &[FunctionRow]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+
+    for row in rows {
+        for rule in rules {
+            if let Some(finding) = rule.check(row) {
+                findings.push(finding);
+            }
+        }
+    }
+    findings
+}
+
 pub fn all_rules() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(ThresholdRule {
@@ -61,6 +74,46 @@ pub fn all_rules() -> Vec<Box<dyn Rule>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::analysis::MetricValue;
+
+    fn row(name: &str, metrics: Vec<MetricValue>) -> FunctionRow {
+        FunctionRow {
+            file: PathBuf::from("a.c"),
+            name: name.to_string(),
+            line: 1,
+            metrics,
+        }
+    }
+
+    #[test]
+    fn check_all_runs_every_rule_on_every_row() {
+        let rows = vec![
+            row(
+                "smelly",
+                vec![
+                    MetricValue {
+                        name: Cyclomatic::NAME,
+                        value: 12,
+                    },
+                    MetricValue {
+                        name: Parameters::NAME,
+                        value: 6,
+                    },
+                ],
+            ),
+            row(
+                "clean",
+                vec![MetricValue {
+                    name: Cyclomatic::NAME,
+                    value: 1,
+                }],
+            ),
+        ];
+        let findings = check_all(&all_rules(), &rows);
+        let rules: Vec<&str> = findings.iter().map(|f| f.rule).collect();
+        assert_eq!(rules, ["Complex Method", "Excess Arguments"]);
+        assert!(findings.iter().all(|f| f.function == "smelly"));
+    }
 
     #[test]
     fn rule_names_are_unique() {

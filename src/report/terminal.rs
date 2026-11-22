@@ -1,4 +1,7 @@
-use crate::analysis::{FileSummary, FunctionRow};
+use crate::{
+    analysis::{FileSummary, FunctionRow},
+    rules::Finding,
+};
 
 pub fn print_summary(summaries: &[FileSummary], skipped: usize) {
     println!(
@@ -34,6 +37,26 @@ pub fn print_summary(summaries: &[FileSummary], skipped: usize) {
     );
 
     println!("Total files {}. Skipped files: {skipped}", summaries.len());
+}
+
+pub fn print_findings(findings: &[Finding]) {
+    if findings.is_empty() {
+        println!("No findings");
+        return;
+    }
+    println!();
+    println!(
+        "{:<22} {:<16} {:<26} Details",
+        "Rule", "Function", "Location"
+    );
+
+    for finding in findings {
+        let location = format!("{}:{}", finding.file.display(), finding.line);
+        println!(
+            "{:<22} {:<16} {:<26} {}",
+            finding.rule, finding.function, location, finding.message
+        );
+    }
 }
 
 pub fn print_functions(rows: &[FunctionRow]) {

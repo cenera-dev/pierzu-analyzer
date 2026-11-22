@@ -29,3 +29,4 @@ rustc-ice-*.txt
 /target
 CLAUDE.md
 docs/
+.vscode
