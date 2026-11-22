@@ -2,6 +2,7 @@ pub mod cognitive;
 pub mod cyclomatic;
 pub mod lines;
 pub mod nesting;
+pub mod parameters;
 
 use tree_sitter::Node;
 

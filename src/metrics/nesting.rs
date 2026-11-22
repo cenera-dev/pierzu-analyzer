@@ -1,5 +1,18 @@
+use super::FunctionMetric;
 use crate::syntax::c::is_else_if;
 use tree_sitter::Node;
+
+pub struct Nesting;
+
+impl FunctionMetric for Nesting {
+    fn name(&self) -> &'static str {
+        "Nesting"
+    }
+
+    fn measure(&self, func: Node, _source: &str) -> usize {
+        max_nesting_depth(func)
+    }
+}
 
 pub fn max_nesting_depth(node: Node) -> usize {
     max_depth(node, 0)
@@ -37,6 +50,27 @@ mod tests {
         let func = tree.root_node().child(0).unwrap();
         assert_eq!(func.kind(), "function_definition");
         max_nesting_depth(func)
+    }
+
+    #[test]
+    fn nested_blocks_through_trait() {
+        let src = r#"
+void f(int a) {
+    for (int i = 0; i < a; i++) {
+        if (i) {
+            while (a) { a--; }
+        }
+    }
+    if (a) {}
+}
+"#;
+        let tree = parse_c(src);
+        let func = tree.root_node().child(0).unwrap();
+        assert_eq!(func.kind(), "function_definition");
+
+        let metric = Nesting;
+        assert_eq!(metric.name(), "Nesting");
+        assert_eq!(metric.measure(func, src), 3);
     }
 
     #[test]

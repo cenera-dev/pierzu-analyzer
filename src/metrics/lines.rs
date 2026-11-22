@@ -1,3 +1,4 @@
+use super::FunctionMetric;
 use tree_sitter::Node;
 
 #[derive(Debug)]
@@ -7,6 +8,18 @@ pub struct LineCounts {
     pub comment: usize,
     pub code: usize,
     pub bytes: usize,
+}
+
+pub struct CodeLines;
+
+impl FunctionMetric for CodeLines {
+    fn name(&self) -> &'static str {
+        "Lines"
+    }
+
+    fn measure(&self, func: Node, _source: &str) -> usize {
+        count_code_lines(func)
+    }
 }
 
 fn mark_lines(node: Node, has_code: &mut [bool], has_comment: &mut [bool]) {
@@ -71,6 +84,18 @@ pub fn count_code_lines(node: Node) -> usize {
 mod tests {
     use super::*;
     use crate::syntax::parse_c;
+
+    #[test]
+    fn code_lines_through_the_trait() {
+        let src = "int f(int a) {\n    // hi\n\n    return a;\n}\n";
+        let tree = parse_c(src);
+        let func = tree.root_node().child(0).unwrap();
+        assert_eq!(func.kind(), "function_definition");
+
+        let metric = CodeLines;
+        assert_eq!(metric.name(), "Lines");
+        assert_eq!(metric.measure(func, src), 3);
+    }
 
     #[test]
     fn preprocessor_lines_count_as_code() {

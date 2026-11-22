@@ -1,5 +1,18 @@
+use super::FunctionMetric;
 use crate::syntax::c::{has_operator, is_else_if, is_plain_else};
 use tree_sitter::Node;
+
+pub struct Cognitive;
+
+impl FunctionMetric for Cognitive {
+    fn name(&self) -> &'static str {
+        "Cognitive"
+    }
+
+    fn measure(&self, func: Node, _source: &str) -> usize {
+        cognitive_complexity(func)
+    }
+}
 
 pub fn cognitive_complexity(func: Node) -> usize {
     cognitive(func, 0)
@@ -54,6 +67,24 @@ mod tests {
 
         assert_eq!(func.kind(), "function_definition");
         cognitive_complexity(func)
+    }
+
+    #[test]
+    fn cognitive_through_the_trait() {
+        let src = r#"
+void f(int a) {
+    for (int i = 0; i < a; i++) {
+        if (i) {
+            while (a) { a--; }
+        }
+    }
+}
+"#;
+        let tree = parse_c(src);
+        let func = tree.root_node().child(0).unwrap();
+        let metric: Cognitive = Cognitive;
+        assert_eq!(metric.name(), "Cognitive");
+        assert_eq!(metric.measure(func, src), 6);
     }
 
     #[test]
