@@ -1,11 +1,6 @@
-use crate::metrics::FunctionMetric;
 use crate::metrics::all_metrics;
-use crate::metrics::cognitive::cognitive_complexity;
-use crate::metrics::cyclomatic::cyclomatic_complexity;
-use crate::metrics::lines::{LineCounts, count_code_lines, count_lines};
-use crate::metrics::nesting::max_nesting_depth;
+use crate::metrics::lines::{LineCounts, count_lines};
 use crate::syntax::functions::find_functions;
-use crate::syntax::parameters::parameters;
 use crate::syntax::parse_c;
 use anyhow::{Context, Result};
 use std::fs;
@@ -25,11 +20,6 @@ pub struct FunctionRow {
     pub file: PathBuf,
     pub name: String,
     pub line: usize,
-    pub code_lines: usize,
-    pub params: usize,
-    pub cyclomatic: usize,
-    pub cognitive: usize,
-    pub nesting: usize,
     pub metrics: Vec<MetricValue>,
 }
 
@@ -64,7 +54,7 @@ pub fn function_rows(path: &Path) -> Result<Vec<FunctionRow>> {
     let source = read_source(path)?;
     let tree = parse_c(&source);
 
-    let metrics: Vec<Box<dyn FunctionMetric>> = all_metrics();
+    let metrics = all_metrics();
     let mut functions = Vec::new();
     find_functions(tree.root_node(), &source, &mut functions);
 
@@ -74,11 +64,6 @@ pub fn function_rows(path: &Path) -> Result<Vec<FunctionRow>> {
             file: path.to_path_buf(),
             name: f.name.clone(),
             line: f.start_line,
-            code_lines: count_code_lines(f.node),
-            params: parameters(f.node, &source).len(),
-            cyclomatic: cyclomatic_complexity(f.node),
-            cognitive: cognitive_complexity(f.node),
-            nesting: max_nesting_depth(f.node),
             metrics: metrics
                 .iter()
                 .map(|m| MetricValue {
@@ -102,11 +87,6 @@ mod tests {
             file: PathBuf::from("a.c"),
             name: "f".to_string(),
             line: 1,
-            code_lines: 0,
-            params: 0,
-            cyclomatic: 0,
-            cognitive: 0,
-            nesting: 0,
             metrics: vec![
                 MetricValue {
                     name: "Cognitive",

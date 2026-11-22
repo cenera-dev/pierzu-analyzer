@@ -41,9 +41,9 @@ pub fn functions(path: &Path) -> Result<()> {
         }
     }
     rows.sort_by(|a, b| {
-        b.cognitive
-            .cmp(&a.cognitive)
-            .then(b.cyclomatic.cmp(&a.cyclomatic))
+        b.value("Cognitive")
+            .cmp(&a.value("Cognitive"))
+            .then(b.value("Cyclomatic").cmp(&a.value("Cyclomatic")))
     });
     print_functions(&rows);
     Ok(())

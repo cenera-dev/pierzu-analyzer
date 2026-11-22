@@ -37,15 +37,23 @@ pub fn print_summary(summaries: &[FileSummary], skipped: usize) {
 }
 
 pub fn print_functions(rows: &[FunctionRow]) {
-    println!(
-        "{:<16} {:<26} {:>9} {:>10} {:>7} {:>6} {:>5}",
-        "Function", "Location", "Cognitive", "Cyclomatic", "Nesting", "Params", "Lines"
-    );
-    for s in rows {
-        let location = format!("{}:{}", s.file.display(), s.line);
-        println!(
-            "{:<16} {:<26} {:>9} {:>10} {:>7} {:>6} {:>5}",
-            s.name, location, s.cognitive, s.cyclomatic, s.nesting, s.params, s.code_lines
-        );
+    let Some(first) = rows.first() else {
+        println!("No functions found.");
+        return;
+    };
+
+    let mut header = format!("{:<16} {:<26}", "Function", "Location");
+    for m in &first.metrics {
+        header.push_str(&format!(" {}", m.name));
+    }
+    println!("{header}");
+
+    for row in rows {
+        let location = format!("{}:{}", row.file.display(), row.line);
+        let mut line = format!("{:<16} {:<26}", row.name, location);
+        for m in &row.metrics {
+            line.push_str(&format!(" {:>width$}", m.value, width = m.name.len()));
+        }
+        println!("{line}");
     }
 }
