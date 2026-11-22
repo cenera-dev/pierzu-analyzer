@@ -12,9 +12,13 @@ pub struct LineCounts {
 
 pub struct CodeLines;
 
+impl CodeLines {
+    pub const NAME: &str = "Lines";
+}
+
 impl FunctionMetric for CodeLines {
     fn name(&self) -> &'static str {
-        "Lines"
+        Self::NAME
     }
 
     fn measure(&self, func: Node, _source: &str) -> usize {

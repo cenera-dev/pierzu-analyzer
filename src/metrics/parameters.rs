@@ -3,9 +3,13 @@ use crate::syntax::parameters::parameters;
 use tree_sitter::Node;
 pub struct Parameters;
 
+impl Parameters {
+    pub const NAME: &str = "Params";
+}
+
 impl FunctionMetric for Parameters {
     fn name(&self) -> &'static str {
-        "Params"
+        Self::NAME
     }
 
     fn measure(&self, func: Node, source: &str) -> usize {

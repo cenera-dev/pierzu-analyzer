@@ -1,6 +1,8 @@
 use anyhow::{Result, bail};
 use pierzu::analysis::{FileSummary, FunctionRow, function_rows, read_source, summarize_file};
 use pierzu::debug::print_tree;
+use pierzu::metrics::cognitive::Cognitive;
+use pierzu::metrics::cyclomatic::Cyclomatic;
 use pierzu::report::terminal::{print_functions, print_summary};
 use pierzu::syntax::parse_c;
 use pierzu::walk::find_source_files;
@@ -41,9 +43,9 @@ pub fn functions(path: &Path) -> Result<()> {
         }
     }
     rows.sort_by(|a, b| {
-        b.value("Cognitive")
-            .cmp(&a.value("Cognitive"))
-            .then(b.value("Cyclomatic").cmp(&a.value("Cyclomatic")))
+        b.value(Cognitive::NAME)
+            .cmp(&a.value(Cognitive::NAME))
+            .then(b.value(Cyclomatic::NAME).cmp(&a.value(Cyclomatic::NAME)))
     });
     print_functions(&rows);
     Ok(())

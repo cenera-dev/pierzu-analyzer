@@ -4,9 +4,13 @@ use tree_sitter::Node;
 
 pub struct Nesting;
 
+impl Nesting {
+    pub const NAME: &str = "Nesting";
+}
+
 impl FunctionMetric for Nesting {
     fn name(&self) -> &'static str {
-        "Nesting"
+        Self::NAME
     }
 
     fn measure(&self, func: Node, _source: &str) -> usize {

@@ -4,9 +4,13 @@ use tree_sitter::Node;
 
 pub struct Cognitive;
 
+impl Cognitive {
+    pub const NAME: &str = "Cognitive";
+}
+
 impl FunctionMetric for Cognitive {
     fn name(&self) -> &'static str {
-        "Cognitive"
+        Self::NAME
     }
 
     fn measure(&self, func: Node, _source: &str) -> usize {

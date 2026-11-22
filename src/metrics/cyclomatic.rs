@@ -4,9 +4,13 @@ use super::FunctionMetric;
 
 pub struct Cyclomatic;
 
+impl Cyclomatic {
+    pub const NAME: &str = "Cyclomatic";
+}
+
 impl FunctionMetric for Cyclomatic {
     fn name(&self) -> &'static str {
-        "Cyclomatic"
+        Self::NAME
     }
 
     fn measure(&self, func: Node, _source: &str) -> usize {
