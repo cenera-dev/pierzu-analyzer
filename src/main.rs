@@ -1,5 +1,7 @@
+mod cli;
 use anyhow::{Context, Result, bail};
-use clap::{Parser, Subcommand};
+use clap::Parser;
+use cli::{Cli, Command};
 use pierzu::debug::print_tree;
 use pierzu::metrics::complexity::{cognitive_complexity, cyclomatic_complexity, max_nesting_depth};
 use pierzu::metrics::functions::find_functions;
@@ -9,20 +11,6 @@ use pierzu::parse::parse_c;
 use pierzu::walk::find_source_files;
 use std::fs;
 use std::path::{Path, PathBuf};
-
-#[derive(Parser)]
-#[command(version)]
-struct Cli {
-    #[command(subcommand)]
-    command: Command,
-}
-
-#[derive(Subcommand)]
-enum Command {
-    Analyze { path: PathBuf },
-    PrintTree { path: PathBuf },
-    Functions { path: PathBuf },
-}
 
 struct FileSummary {
     path: PathBuf,
