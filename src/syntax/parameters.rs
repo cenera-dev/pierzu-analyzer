@@ -11,12 +11,12 @@ fn is_void_parameter(param: Node, source: &str) -> bool {
     }
 }
 
-pub fn count_parameters(func: Node, source: &str) -> usize {
+pub fn parameters<'tree>(func: Node<'tree>, source: &str) -> Vec<Node<'tree>> {
     let Some(declarator) = function_declarator(func) else {
-        return 0;
+        return Vec::new();
     };
     let Some(params) = declarator.child_by_field_name("parameters") else {
-        return 0;
+        return Vec::new();
     };
 
     let mut cursor = params.walk();
@@ -24,7 +24,7 @@ pub fn count_parameters(func: Node, source: &str) -> usize {
         .named_children(&mut cursor)
         .filter(|p| p.kind() == "parameter_declaration" || p.kind() == "variadic_parameter")
         .filter(|p| !is_void_parameter(*p, source))
-        .count()
+        .collect()
 }
 
 #[cfg(test)]
@@ -34,7 +34,7 @@ mod tests {
     use crate::syntax::parse_c;
 
     #[test]
-    fn count_paramenters_success() {
+    fn count_paramenters() {
         let src = r#"
 int none(void) { return 0; }
 int two(int a, char *b) { return a; }
@@ -48,7 +48,7 @@ int commented(int a /* why */) { return a; }
         find_functions(tree.root_node(), src, &mut functions);
         let counts: Vec<usize> = functions
             .iter()
-            .map(|f| count_parameters(f.node, src))
+            .map(|f| parameters(f.node, src).len())
             .collect();
         assert_eq!(counts, vec![0, 2, 2, 0, 1]);
     }

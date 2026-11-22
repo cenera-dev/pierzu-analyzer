@@ -3,7 +3,7 @@ use crate::metrics::cyclomatic::cyclomatic_complexity;
 use crate::metrics::lines::{LineCounts, count_code_lines, count_lines};
 use crate::metrics::nesting::max_nesting_depth;
 use crate::syntax::functions::find_functions;
-use crate::syntax::parameters::count_parameters;
+use crate::syntax::parameters::parameters;
 use crate::syntax::parse_c;
 use anyhow::{Context, Result};
 use std::fs;
@@ -57,7 +57,7 @@ pub fn function_rows(path: &Path) -> Result<Vec<FunctionRow>> {
             name: f.name.clone(),
             line: f.start_line,
             code_lines: count_code_lines(f.node),
-            params: count_parameters(f.node, &source),
+            params: parameters(f.node, &source).len(),
             cyclomatic: cyclomatic_complexity(f.node),
             cognitive: cognitive_complexity(f.node),
             nesting: max_nesting_depth(f.node),
