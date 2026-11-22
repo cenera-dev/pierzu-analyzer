@@ -1,8 +1,10 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use pierzu::debug::print_tree;
+use pierzu::metrics::complexity::{cognitive_complexity, cyclomatic_complexity, max_nesting_depth};
 use pierzu::metrics::functions::find_functions;
-use pierzu::metrics::line::{LineCounts, count_lines};
+use pierzu::metrics::line::{LineCounts, count_code_lines, count_lines};
+use pierzu::metrics::parameters::count_parameters;
 use pierzu::parse::parse_c;
 use pierzu::walk::find_source_files;
 use std::fs;
@@ -19,12 +21,24 @@ struct Cli {
 enum Command {
     Analyze { path: PathBuf },
     PrintTree { path: PathBuf },
+    Functions { path: PathBuf },
 }
 
 struct FileSummary {
     path: PathBuf,
     lines: LineCounts,
     functions: usize,
+}
+
+struct FunctionRow {
+    file: PathBuf,
+    name: String,
+    line: usize,
+    code_lines: usize,
+    params: usize,
+    cyclomatic: usize,
+    cognitive: usize,
+    nesting: usize,
 }
 
 fn main() -> Result<()> {
@@ -47,6 +61,27 @@ fn main() -> Result<()> {
                 }
             }
             print_summary(&summaries, skipped);
+        }
+        Command::Functions { path } => {
+            if !path.exists() {
+                bail!("path not found: {}", path.display());
+            }
+
+            let mut rows: Vec<FunctionRow> = Vec::new();
+            for file in find_source_files(&path) {
+                match function_rows(&file) {
+                    Ok(file_rows) => rows.extend(file_rows),
+                    Err(err) => {
+                        eprintln!("warning {err:#}");
+                    }
+                }
+            }
+            rows.sort_by(|a, b| {
+                b.cognitive
+                    .cmp(&a.cognitive)
+                    .then(b.cyclomatic.cmp(&a.cyclomatic))
+            });
+            print_functions(&rows);
         }
         Command::PrintTree { path } => show_tree(&path)?,
     }
@@ -101,6 +136,20 @@ fn print_summary(summaries: &[FileSummary], skipped: usize) {
     println!("Total files {}. Skipped files: {skipped}", summaries.len());
 }
 
+fn print_functions(rows: &[FunctionRow]) {
+    println!(
+        "{:<16} {:<26} {:>9} {:>10} {:>7} {:>6} {:>5}",
+        "Function", "Location", "Cognitive", "Cyclomatic", "Nesting", "Params", "Lines"
+    );
+    for s in rows {
+        let location = format!("{}:{}", s.file.display(), s.line);
+        println!(
+            "{:<16} {:<26} {:>9} {:>10} {:>7} {:>6} {:>5}",
+            s.name, location, s.cognitive, s.cyclomatic, s.nesting, s.params, s.code_lines
+        );
+    }
+}
+
 fn analyze(path: &Path) -> Result<FileSummary> {
     let source = read_source(path)?;
     let tree = parse_c(&source);
@@ -113,4 +162,27 @@ fn analyze(path: &Path) -> Result<FileSummary> {
         lines,
         functions: functions.len(),
     })
+}
+
+fn function_rows(path: &Path) -> Result<Vec<FunctionRow>> {
+    let source = read_source(path)?;
+    let tree = parse_c(&source);
+    let mut functions = Vec::new();
+    find_functions(tree.root_node(), &source, &mut functions);
+
+    let rows: Vec<FunctionRow> = functions
+        .iter()
+        .map(|f| FunctionRow {
+            file: path.to_path_buf(),
+            name: f.name.clone(),
+            line: f.start_line,
+            code_lines: count_code_lines(f.node),
+            params: count_parameters(f.node, &source),
+            cyclomatic: cyclomatic_complexity(f.node),
+            cognitive: cognitive_complexity(f.node),
+            nesting: max_nesting_depth(f.node),
+        })
+        .collect();
+
+    Ok(rows)
 }
