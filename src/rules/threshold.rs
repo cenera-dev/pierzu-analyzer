@@ -1,34 +1,28 @@
 use super::{Finding, Rule};
 use crate::analysis::FunctionRow;
-use crate::metrics::cyclomatic::Cyclomatic;
 
-pub struct ComplexMethod {
+pub struct ThresholdRule {
+    pub name: &'static str,
+    pub metric: &'static str,
     pub threshold: usize,
 }
 
-impl ComplexMethod {
-    pub const NAME: &str = "Complex Method";
-}
-
-impl Rule for ComplexMethod {
+impl Rule for ThresholdRule {
     fn name(&self) -> &'static str {
-        Self::NAME
+        self.name
     }
 
     fn check(&self, row: &FunctionRow) -> Option<Finding> {
-        let value = row.value(Cyclomatic::NAME)?;
+        let value = row.value(self.metric)?;
         if value < self.threshold {
             return None;
         }
         Some(Finding {
-            rule: Self::NAME,
+            rule: self.name,
             file: row.file.clone(),
             function: row.name.clone(),
             line: row.line,
-            message: format!(
-                "cyclomatic complexity {value} (threshold {})",
-                self.threshold
-            ),
+            message: format!("{} {value} (threshold {})", self.metric, self.threshold),
         })
     }
 }
@@ -37,6 +31,7 @@ impl Rule for ComplexMethod {
 mod tests {
     use super::*;
     use crate::analysis::MetricValue;
+    use crate::metrics::cyclomatic::Cyclomatic;
     use std::path::PathBuf;
 
     fn row_with(name: &'static str, value: usize) -> FunctionRow {
@@ -48,25 +43,33 @@ mod tests {
         }
     }
 
+    fn complex_method() -> ThresholdRule {
+        ThresholdRule {
+            name: "Complex Method",
+            metric: Cyclomatic::NAME,
+            threshold: 9,
+        }
+    }
+
     #[test]
     fn complex_method_at_threshold_is_a_finding() {
-        let rule = ComplexMethod { threshold: 9 };
+        let rule = complex_method();
         let finding = rule.check(&row_with(Cyclomatic::NAME, 9)).unwrap();
         assert_eq!(finding.rule, "Complex Method");
         assert_eq!(finding.function, "f");
         assert_eq!(finding.line, 3);
-        assert_eq!(finding.message, "cyclomatic complexity 9 (threshold 9)");
+        assert_eq!(finding.message, "Cyclomatic 9 (threshold 9)");
     }
 
     #[test]
     fn complex_method_below_threshold_is_fine() {
-        let rule = ComplexMethod { threshold: 9 };
+        let rule = complex_method();
         assert!(rule.check(&row_with(Cyclomatic::NAME, 8)).is_none());
     }
 
     #[test]
     fn complex_method_without_cyclomatic_is_fine() {
-        let rule = ComplexMethod { threshold: 9 };
+        let rule = complex_method();
         assert!(rule.check(&row_with("Lines", 100)).is_none());
     }
 }
