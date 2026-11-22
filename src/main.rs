@@ -110,7 +110,7 @@ fn analyze(path: &Path) -> Result<FileSummary> {
     find_functions(root, &source, &mut functions);
     Ok(FileSummary {
         path: path.to_path_buf(),
-        lines: lines,
+        lines,
         functions: functions.len(),
     })
 }

@@ -11,8 +11,9 @@ const FUNCTION_NAMES: &str = r#"
 "#;
 
 #[derive(Debug)]
-pub struct FunctionInfo {
+pub struct FunctionInfo<'tree> {
     pub name: String,
+    pub node: Node<'tree>,
     pub start_line: usize,
     pub end_line: usize,
 }
@@ -25,10 +26,11 @@ fn function_name(func: Node, source: &str) -> String {
     node.utf8_text(source.as_bytes()).unwrap_or("?").to_string()
 }
 
-pub fn find_functions(node: Node, source: &str, out: &mut Vec<FunctionInfo>) {
+pub fn find_functions<'tree>(node: Node<'tree>, source: &str, out: &mut Vec<FunctionInfo<'tree>>) {
     if node.kind() == "function_definition" {
         out.push(FunctionInfo {
             name: function_name(node, source),
+            node,
             start_line: node.start_position().row + 1,
             end_line: node.end_position().row + 1,
         });
