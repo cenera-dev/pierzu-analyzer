@@ -1,5 +1,6 @@
 pub mod brain_method;
 pub mod file_threshold;
+pub mod overall_complexity;
 pub mod threshold;
 
 use crate::analysis::FileSummary;
@@ -11,6 +12,7 @@ use crate::metrics::nesting::Nesting;
 use crate::metrics::parameters::Parameters;
 use brain_method::BrainMethod;
 use file_threshold::FileThresholdRule;
+use overall_complexity::OverallComplexity;
 use std::path::PathBuf;
 use threshold::ThresholdRule;
 
@@ -101,6 +103,7 @@ pub fn file_rules() -> Vec<Box<dyn FileRule>> {
             measure: |f| f.functions,
             threshold: 40,
         }),
+        Box::new(OverallComplexity { threshold: 4 }),
     ]
 }
 

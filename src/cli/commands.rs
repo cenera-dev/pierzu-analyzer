@@ -5,7 +5,7 @@ use pierzu::health::{FileHealth, file_score};
 use pierzu::metrics::cognitive::Cognitive;
 use pierzu::metrics::cyclomatic::Cyclomatic;
 use pierzu::report::terminal::{print_findings, print_functions, print_health, print_summary};
-use pierzu::rules::{all_rules, check_all};
+use pierzu::rules::{all_rules, check_all, check_file, file_rules};
 use pierzu::syntax::parse_c;
 use pierzu::walk::find_source_files;
 use std::path::Path;
@@ -18,6 +18,7 @@ pub fn analyze(path: &Path) -> Result<()> {
     let mut summaries: Vec<FileSummary> = Vec::new();
     let mut skipped = 0;
     let rules = all_rules();
+    let file_rules = file_rules();
     let mut findings = Vec::new();
     let mut health = Vec::new();
 
@@ -31,7 +32,9 @@ pub fn analyze(path: &Path) -> Result<()> {
             }
         };
         let rows = function_rows(&file).unwrap_or_default();
-        let file_findings = check_all(&rules, &rows);
+        let mut file_findings = check_all(&rules, &rows);
+        file_findings.extend(check_file(&file_rules, &summary, &rows));
+
         health.push(FileHealth {
             path: file.clone(),
             code_lines: summary.lines.code,
