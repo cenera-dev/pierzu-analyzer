@@ -1,3 +1,4 @@
+use super::Syntax;
 use tree_sitter::Node;
 
 #[derive(Debug)]
@@ -6,14 +7,6 @@ pub struct FunctionInfo<'tree> {
     pub node: Node<'tree>,
     pub start_line: usize,
     pub end_line: usize,
-}
-
-fn function_name(func: Node, source: &str) -> String {
-    let mut node = func;
-    while let Some(declarator) = node.child_by_field_name("declarator") {
-        node = declarator;
-    }
-    node.utf8_text(source.as_bytes()).unwrap_or("?").to_string()
 }
 
 pub(crate) fn function_declarator(func: Node) -> Option<Node> {
@@ -27,10 +20,15 @@ pub(crate) fn function_declarator(func: Node) -> Option<Node> {
     None
 }
 
-pub fn find_functions<'tree>(node: Node<'tree>, source: &str, out: &mut Vec<FunctionInfo<'tree>>) {
-    if node.kind() == "function_definition" {
+pub fn find_functions<'tree>(
+    syntax: &dyn Syntax,
+    node: Node<'tree>,
+    source: &str,
+    out: &mut Vec<FunctionInfo<'tree>>,
+) {
+    if syntax.is_function(node) {
         out.push(FunctionInfo {
-            name: function_name(node, source),
+            name: syntax.function_name(node, source),
             node,
             start_line: node.start_position().row + 1,
             end_line: node.end_position().row + 1,
@@ -38,13 +36,14 @@ pub fn find_functions<'tree>(node: Node<'tree>, source: &str, out: &mut Vec<Func
     }
 
     for i in 0..node.child_count() {
-        find_functions(node.child(i).unwrap(), source, out);
+        find_functions(syntax, node.child(i).unwrap(), source, out);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::parse_c;
 
     #[test]
@@ -67,7 +66,7 @@ static char *dup(const char *s) {
         let root = tree.root_node();
 
         let mut functions = Vec::new();
-        find_functions(root, src, &mut functions);
+        find_functions(&CSyntax, root, src, &mut functions);
 
         let dup_count = functions.iter().filter(|x| x.name == "dup").count();
 
@@ -94,7 +93,7 @@ void debug_log(const char *msg) {
 "#;
         let tree = parse_c(src);
         let mut functions = Vec::new();
-        find_functions(tree.root_node(), src, &mut functions);
+        find_functions(&CSyntax, tree.root_node(), src, &mut functions);
 
         assert_eq!(functions.len(), 3);
         assert_eq!(functions[1].name, "dup"); // through the pointer declarator

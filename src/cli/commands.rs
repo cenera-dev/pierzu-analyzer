@@ -1,11 +1,11 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use pierzu::analysis::{FunctionRow, read_source};
 use pierzu::debug::print_tree;
 use pierzu::metrics::cognitive::Cognitive;
 use pierzu::metrics::cyclomatic::Cyclomatic;
 use pierzu::project::{ProjectReport, analyze_path};
 use pierzu::report::terminal::{print_findings, print_functions, print_health, print_summary};
-use pierzu::syntax::parse_c;
+use pierzu::syntax::{Language, parse};
 use std::path::Path;
 
 pub fn analyze(path: &Path) -> Result<()> {
@@ -32,8 +32,11 @@ pub fn functions(path: &Path) -> Result<()> {
 }
 
 pub fn show_tree(path: &Path) -> Result<()> {
+    let language = Language::from_path(path)
+        .with_context(|| format!("unsupported file type: {}", path.display()))?;
+
     let source = read_source(path)?;
-    let tree = parse_c(&source);
+    let tree = parse(language, &source);
     let root = tree.root_node();
     print_tree(root, None, &source, 0);
     Ok(())

@@ -1,4 +1,22 @@
+use super::Syntax;
 use tree_sitter::Node;
+
+pub struct CSyntax;
+
+impl Syntax for CSyntax {
+    fn is_function(&self, node: Node) -> bool {
+        node.kind() == "function_definition"
+    }
+
+    fn function_name(&self, func: Node, source: &str) -> String {
+        // The name is at the end of the declarator chain: `char **split(...)` → split
+        let mut node = func;
+        while let Some(declarator) = node.child_by_field_name("declarator") {
+            node = declarator;
+        }
+        node.utf8_text(source.as_bytes()).unwrap_or("?").to_string()
+    }
+}
 
 pub(crate) fn is_else_if(node: Node) -> bool {
     node.kind() == "if_statement" && node.parent().is_some_and(|p| p.kind() == "else_clause")

@@ -30,6 +30,7 @@ pub fn parameters<'tree>(func: Node<'tree>, source: &str) -> Vec<Node<'tree>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::functions::find_functions;
     use crate::syntax::parse_c;
 
@@ -45,7 +46,7 @@ int commented(int a /* why */) { return a; }
 
         let tree = parse_c(src);
         let mut functions = Vec::new();
-        find_functions(tree.root_node(), src, &mut functions);
+        find_functions(&CSyntax, tree.root_node(), src, &mut functions);
         let counts: Vec<usize> = functions
             .iter()
             .map(|f| parameters(f.node, src).len())

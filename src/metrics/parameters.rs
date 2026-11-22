@@ -20,6 +20,7 @@ impl FunctionMetric for Parameters {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::functions::find_functions;
     use crate::syntax::parse_c;
 
@@ -30,7 +31,7 @@ int two(int a, char *b) { return a; }
 "#;
         let tree = parse_c(src);
         let mut functions = Vec::new();
-        find_functions(tree.root_node(), src, &mut functions);
+        find_functions(&CSyntax, tree.root_node(), src, &mut functions);
         assert_eq!(functions.len(), 1);
 
         let metric = Parameters;

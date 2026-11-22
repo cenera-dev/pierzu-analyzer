@@ -1,5 +1,6 @@
 use crate::metrics::all_metrics;
 use crate::metrics::lines::{LineCounts, count_lines};
+use crate::syntax::c::CSyntax;
 use crate::syntax::functions::find_functions;
 use crate::syntax::parse_c;
 use anyhow::{Context, Result};
@@ -48,7 +49,7 @@ pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
     let root = tree.root_node();
 
     let mut functions = Vec::new();
-    find_functions(root, &source, &mut functions);
+    find_functions(&CSyntax, root, &source, &mut functions);
 
     let summary = FileSummary {
         path: path.to_path_buf(),

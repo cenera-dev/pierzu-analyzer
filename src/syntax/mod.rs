@@ -2,14 +2,51 @@ pub mod c;
 pub mod functions;
 pub mod parameters;
 
-use tree_sitter::{Parser, Tree};
+use std::path::Path;
+use tree_sitter::{Node, Parser, Tree};
 
-pub fn parse_c(source: &str) -> Tree {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Language {
+    C,
+    Rust,
+}
+
+impl Language {
+    pub fn from_path(path: &Path) -> Option<Language> {
+        match path.extension().and_then(|ext| ext.to_str()) {
+            Some("c" | "h") => Some(Language::C),
+            Some("rs") => Some(Language::Rust),
+            _ => None,
+        }
+    }
+
+    fn grammar(self) -> tree_sitter::Language {
+        match self {
+            Language::C => tree_sitter_c::LANGUAGE.into(),
+            Language::Rust => tree_sitter_rust::LANGUAGE.into(),
+        }
+    }
+}
+
+pub fn parse(language: Language, source: &str) -> Tree {
     let mut parser = Parser::new();
+
     parser
-        .set_language(&tree_sitter_c::LANGUAGE.into())
-        .expect("failed to load C grammar");
+        .set_language(&language.grammar())
+        .expect("failed to load grammar");
+
     parser.parse(source, None).expect("parsing failed")
+}
+
+/// The questions the generic code asks about a language's syntax tree.
+pub trait Syntax {
+    fn is_function(&self, node: Node) -> bool;
+    fn function_name(&self, func: Node, source: &str) -> String;
+}
+
+/// Kept for the C tests; real code uses `parse`.
+pub fn parse_c(source: &str) -> Tree {
+    parse(Language::C, source)
 }
 
 #[cfg(test)]
@@ -29,5 +66,23 @@ mod tests {
         let src = "int x =;";
         let tree = parse_c(src);
         assert!(tree.root_node().has_error());
+    }
+
+    #[test]
+    fn language_from_extension() {
+        assert_eq!(Language::from_path(Path::new("a.c")), Some(Language::C));
+        assert_eq!(Language::from_path(Path::new("a.h")), Some(Language::C));
+        assert_eq!(
+            Language::from_path(Path::new("main.rs")),
+            Some(Language::Rust)
+        );
+        assert_eq!(Language::from_path(Path::new("notes.txt")), None);
+    }
+
+    #[test]
+    fn parses_rust() {
+        let tree = parse(Language::Rust, "fn main() {}");
+        assert!(!tree.root_node().has_error());
+        assert_eq!(tree.root_node().kind(), "source_file");
     }
 }
