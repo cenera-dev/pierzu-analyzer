@@ -1,9 +1,10 @@
 use anyhow::{Result, bail};
 use pierzu::analysis::{FileSummary, FunctionRow, function_rows, read_source, summarize_file};
 use pierzu::debug::print_tree;
+use pierzu::health::{FileHealth, file_score};
 use pierzu::metrics::cognitive::Cognitive;
 use pierzu::metrics::cyclomatic::Cyclomatic;
-use pierzu::report::terminal::{print_findings, print_functions, print_summary};
+use pierzu::report::terminal::{print_findings, print_functions, print_health, print_summary};
 use pierzu::rules::{all_rules, check_all};
 use pierzu::syntax::parse_c;
 use pierzu::walk::find_source_files;
@@ -18,22 +19,30 @@ pub fn analyze(path: &Path) -> Result<()> {
     let mut skipped = 0;
     let rules = all_rules();
     let mut findings = Vec::new();
+    let mut health = Vec::new();
 
     for file in find_source_files(path) {
-        match summarize_file(&file) {
-            Ok(summary) => summaries.push(summary),
+        let summary = match summarize_file(&file) {
+            Ok(summary) => summary,
             Err(err) => {
                 eprintln!("warning {err:#}");
                 skipped += 1;
+                continue;
             }
-        }
-
-        if let Ok(rows) = function_rows(&file) {
-            findings.extend(check_all(&rules, &rows));
-        }
+        };
+        let rows = function_rows(&file).unwrap_or_default();
+        let file_findings = check_all(&rules, &rows);
+        health.push(FileHealth {
+            path: file.clone(),
+            code_lines: summary.lines.code,
+            score: file_score(&file_findings),
+        });
+        summaries.push(summary);
+        findings.extend(file_findings);
     }
     print_summary(&summaries, skipped);
     print_findings(&findings);
+    print_health(&health);
     Ok(())
 }
 

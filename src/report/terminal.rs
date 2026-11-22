@@ -1,7 +1,6 @@
-use crate::{
-    analysis::{FileSummary, FunctionRow},
-    rules::Finding,
-};
+use crate::analysis::{FileSummary, FunctionRow};
+use crate::health::{FileHealth, project_score};
+use crate::rules::Finding;
 
 pub fn print_summary(summaries: &[FileSummary], skipped: usize) {
     println!(
@@ -57,6 +56,17 @@ pub fn print_findings(findings: &[Finding]) {
             finding.rule, finding.function, location, finding.message
         );
     }
+}
+
+pub fn print_health(files: &[FileHealth]) {
+    println!();
+    println!("{:<30} {:>6}", "File", "Health");
+
+    for file in files {
+        println!("{:<30} {:>6}", file.path.display(), file.score);
+    }
+
+    println!("Project health: {}", project_score(files));
 }
 
 pub fn print_functions(rows: &[FunctionRow]) {

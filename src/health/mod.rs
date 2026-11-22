@@ -1,9 +1,15 @@
 use crate::rules::Finding;
-
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 pub const MAX_SCORE: usize = 100;
 pub const MIN_SCORE: usize = 1;
+
+pub struct FileHealth {
+    pub path: PathBuf,
+    pub code_lines: usize,
+    pub score: usize,
+}
 
 pub fn rule_penalty(count: usize) -> usize {
     let mut penalty = 0;
@@ -27,6 +33,17 @@ pub fn file_score(findings: &[Finding]) -> usize {
     MAX_SCORE.saturating_sub(total).max(MIN_SCORE)
 }
 
+pub fn project_score(files: &[FileHealth]) -> usize {
+    // total_lines: sum of f.code_lines   (iter().map(...).sum(), like print_summary's totals)
+    let total_lines: usize = files.iter().map(|f| f.code_lines).sum();
+    if total_lines == 0 {
+        return MAX_SCORE;
+    }
+
+    let weighted: usize = files.iter().map(|f| f.code_lines * f.score).sum();
+    weighted / total_lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,6 +56,14 @@ mod tests {
             function: "f".to_string(),
             line: 1,
             message: String::new(),
+        }
+    }
+
+    fn file(score: usize, code_lines: usize) -> FileHealth {
+        FileHealth {
+            path: PathBuf::from("a.c"),
+            code_lines,
+            score,
         }
     }
 
@@ -76,5 +101,16 @@ mod tests {
         }
 
         assert_eq!(file_score(&findings), 1);
+    }
+
+    #[test]
+    fn project_score_is_weighted_by_lines() {
+        // (100 * 100 + 60 * 300) / 400 = 70
+        assert_eq!(project_score(&[file(100, 100), file(60, 300)]), 70);
+    }
+
+    #[test]
+    fn empty_project_scores_hundred() {
+        assert_eq!(project_score(&[]), 100);
     }
 }
