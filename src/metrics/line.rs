@@ -59,6 +59,14 @@ pub fn count_lines(root: Node, source: &str) -> LineCounts {
     count
 }
 
+pub fn count_code_lines(node: Node) -> usize {
+    let rows = node.end_position().row + 1;
+    let mut has_code = vec![false; rows];
+    let mut has_comments = vec![false; rows];
+    mark_lines(node, &mut has_code, &mut has_comments);
+    has_code.iter().filter(|&&c| c).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +129,14 @@ mod tests {
             assert_eq!(counts.code, 0);
             assert_eq!(counts.blank, counts.total);
         }
+    }
+
+    #[test]
+    fn counts_code_lines_of_one_function() {
+        let src = "int x;\n\nint add(int a, int b)\n{\n    // sum\n\n    return a + b;\n}\n";
+        let tree = parse_c(src);
+        let func = tree.root_node().child(1).unwrap();
+        assert_eq!(func.kind(), "function_definition");
+        assert_eq!(count_code_lines(func), 4);
     }
 }
