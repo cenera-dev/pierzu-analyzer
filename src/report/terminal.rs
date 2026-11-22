@@ -1,13 +1,13 @@
 use crate::analysis::{FileSummary, FunctionRow};
-use crate::health::{FileHealth, project_score};
-use crate::rules::Finding;
+use crate::project::ProjectReport;
 
-pub fn print_summary(summaries: &[FileSummary], skipped: usize) {
+pub fn print_summary(report: &ProjectReport) {
+    let summaries: Vec<&FileSummary> = report.files.iter().map(|f| &f.summary).collect();
     println!(
         "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
         "File", "Lines", "Code", "Comment", "Blank", "Functions"
     );
-    for s in summaries {
+    for s in &summaries {
         println!(
             "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
             s.path.display(),
@@ -35,11 +35,16 @@ pub fn print_summary(summaries: &[FileSummary], skipped: usize) {
         total_functions
     );
 
-    println!("Total files {}. Skipped files: {skipped}", summaries.len());
+    println!(
+        "Total files {}. Skipped files: {}",
+        summaries.len(),
+        report.skipped.len()
+    );
 }
 
-pub fn print_findings(findings: &[Finding]) {
-    if findings.is_empty() {
+pub fn print_findings(report: &ProjectReport) {
+    let count: usize = report.files.iter().map(|f| f.findings.len()).sum();
+    if count == 0 {
         println!("No findings");
         return;
     }
@@ -49,7 +54,7 @@ pub fn print_findings(findings: &[Finding]) {
         "Rule", "Function", "Location"
     );
 
-    for finding in findings {
+    for finding in report.files.iter().flat_map(|f| &f.findings) {
         let location = format!("{}:{}", finding.file.display(), finding.line);
         println!(
             "{:<22} {:<16} {:<26} {}",
@@ -61,15 +66,19 @@ pub fn print_findings(findings: &[Finding]) {
     }
 }
 
-pub fn print_health(files: &[FileHealth]) {
+pub fn print_health(report: &ProjectReport) {
     println!();
     println!("{:<30} {:>6}", "File", "Health");
 
-    for file in files {
-        println!("{:<30} {:>6}", file.path.display(), file.score);
+    for file in &report.files {
+        println!(
+            "{:<30} {:>6}",
+            file.summary.path.display(),
+            file.health.score
+        );
     }
 
-    println!("Project health: {}", project_score(files));
+    println!("Project health: {}", report.score);
 }
 
 pub fn print_functions(rows: &[FunctionRow]) {

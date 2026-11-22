@@ -1,12 +1,11 @@
 use crate::rules::Finding;
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 pub const MAX_SCORE: usize = 100;
 pub const MIN_SCORE: usize = 1;
 
+#[derive(Clone, Copy)]
 pub struct FileHealth {
-    pub path: PathBuf,
     pub code_lines: usize,
     pub score: usize,
 }
@@ -34,7 +33,6 @@ pub fn file_score(findings: &[Finding]) -> usize {
 }
 
 pub fn project_score(files: &[FileHealth]) -> usize {
-    // total_lines: sum of f.code_lines   (iter().map(...).sum(), like print_summary's totals)
     let total_lines: usize = files.iter().map(|f| f.code_lines).sum();
     if total_lines == 0 {
         return MAX_SCORE;
@@ -60,11 +58,7 @@ mod tests {
     }
 
     fn file(score: usize, code_lines: usize) -> FileHealth {
-        FileHealth {
-            path: PathBuf::from("a.c"),
-            code_lines,
-            score,
-        }
+        FileHealth { code_lines, score }
     }
 
     #[test]

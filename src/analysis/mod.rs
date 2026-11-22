@@ -5,6 +5,7 @@ use crate::syntax::parse_c;
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
+
 pub struct FileSummary {
     pub path: PathBuf,
     pub lines: LineCounts,
@@ -36,28 +37,26 @@ pub fn read_source(path: &Path) -> Result<String> {
     fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))
 }
 
-pub fn summarize_file(path: &Path) -> Result<FileSummary> {
+pub struct FileAnalysis {
+    pub summary: FileSummary,
+    pub rows: Vec<FunctionRow>,
+}
+
+pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
     let source = read_source(path)?;
     let tree = parse_c(&source);
     let root = tree.root_node();
-    let lines = count_lines(root, &source);
+
     let mut functions = Vec::new();
     find_functions(root, &source, &mut functions);
-    Ok(FileSummary {
-        path: path.to_path_buf(),
-        lines,
-        functions: functions.len(),
-    })
-}
 
-pub fn function_rows(path: &Path) -> Result<Vec<FunctionRow>> {
-    let source = read_source(path)?;
-    let tree = parse_c(&source);
+    let summary = FileSummary {
+        path: path.to_path_buf(),
+        lines: count_lines(root, &source),
+        functions: functions.len(),
+    };
 
     let metrics = all_metrics();
-    let mut functions = Vec::new();
-    find_functions(tree.root_node(), &source, &mut functions);
-
     let rows: Vec<FunctionRow> = functions
         .iter()
         .map(|f| FunctionRow {
@@ -74,7 +73,7 @@ pub fn function_rows(path: &Path) -> Result<Vec<FunctionRow>> {
         })
         .collect();
 
-    Ok(rows)
+    Ok(FileAnalysis { summary, rows })
 }
 
 #[cfg(test)]

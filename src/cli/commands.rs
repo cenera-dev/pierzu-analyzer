@@ -1,68 +1,27 @@
-use anyhow::{Result, bail};
-use pierzu::analysis::{FileSummary, FunctionRow, function_rows, read_source, summarize_file};
+use anyhow::Result;
+use pierzu::analysis::{FunctionRow, read_source};
 use pierzu::debug::print_tree;
-use pierzu::health::{FileHealth, file_score};
 use pierzu::metrics::cognitive::Cognitive;
 use pierzu::metrics::cyclomatic::Cyclomatic;
+use pierzu::project::{ProjectReport, analyze_path};
 use pierzu::report::terminal::{print_findings, print_functions, print_health, print_summary};
-use pierzu::rules::{all_rules, check_all, check_file, file_rules};
 use pierzu::syntax::parse_c;
-use pierzu::walk::find_source_files;
 use std::path::Path;
 
 pub fn analyze(path: &Path) -> Result<()> {
-    if !path.exists() {
-        bail!("path not found: {}", path.display());
-    }
-
-    let mut summaries: Vec<FileSummary> = Vec::new();
-    let mut skipped = 0;
-    let rules = all_rules();
-    let file_rules = file_rules();
-    let mut findings = Vec::new();
-    let mut health = Vec::new();
-
-    for file in find_source_files(path) {
-        let summary = match summarize_file(&file) {
-            Ok(summary) => summary,
-            Err(err) => {
-                eprintln!("warning {err:#}");
-                skipped += 1;
-                continue;
-            }
-        };
-        let rows = function_rows(&file).unwrap_or_default();
-        let mut file_findings = check_all(&rules, &rows);
-        file_findings.extend(check_file(&file_rules, &summary, &rows));
-
-        health.push(FileHealth {
-            path: file.clone(),
-            code_lines: summary.lines.code,
-            score: file_score(&file_findings),
-        });
-        summaries.push(summary);
-        findings.extend(file_findings);
-    }
-    print_summary(&summaries, skipped);
-    print_findings(&findings);
-    print_health(&health);
+    let report = analyze_path(path)?;
+    warn_skipped(&report);
+    print_summary(&report);
+    print_findings(&report);
+    print_health(&report);
     Ok(())
 }
 
 pub fn functions(path: &Path) -> Result<()> {
-    if !path.exists() {
-        bail!("path not found: {}", path.display());
-    }
+    let report = analyze_path(path)?;
+    warn_skipped(&report);
 
-    let mut rows: Vec<FunctionRow> = Vec::new();
-    for file in find_source_files(path) {
-        match function_rows(&file) {
-            Ok(file_rows) => rows.extend(file_rows),
-            Err(err) => {
-                eprintln!("warning {err:#}");
-            }
-        }
-    }
+    let mut rows: Vec<FunctionRow> = report.files.into_iter().flat_map(|f| f.rows).collect();
     rows.sort_by(|a, b| {
         b.value(Cognitive::NAME)
             .cmp(&a.value(Cognitive::NAME))
@@ -78,4 +37,10 @@ pub fn show_tree(path: &Path) -> Result<()> {
     let root = tree.root_node();
     print_tree(root, None, &source, 0);
     Ok(())
+}
+
+fn warn_skipped(report: &ProjectReport) {
+    for err in &report.skipped {
+        eprintln!("warning {err:#}");
+    }
 }
