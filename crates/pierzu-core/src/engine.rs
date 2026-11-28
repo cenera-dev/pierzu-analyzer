@@ -4,7 +4,6 @@ use crate::{
     AnalyzedFile, Ctx, Finding, Location, Metric, MetricConfig, RepoPath, Scope, Severity, Unit,
 };
 use rayon::prelude::*;
-use tree_sitter::Node;
 
 /// Reported once per file whose code the parser could not fully read; the units holding the errors are skipped.
 pub const PARSE_ERROR: &str = "PZ-PARSE";
@@ -110,10 +109,8 @@ fn run_on_file(
 }
 
 fn parse_error_finding(file: &AnalyzedFile) -> Option<Finding> {
-    if !file.parsed().has_parse_errors() {
-        return None;
-    }
-    let error = first_error(file.parsed().tree().root_node())?;
+    let parsed = file.parsed();
+    let error = parsed.first_unaccepted_error(parsed.tree().root_node())?;
     let line = error.start_position().row + 1;
     let location = Location {
         line,
@@ -131,16 +128,4 @@ fn parse_error_finding(file: &AnalyzedFile) -> Option<Finding> {
             "code the parser cannot read (first at line {line}); units containing it were not measured"
         ),
     ))
-}
-
-/// The first `ERROR` or `MISSING` node in source order, descending only into subtrees that contain one.
-fn first_error(root: Node) -> Option<Node> {
-    let mut node = root;
-    loop {
-        if node.is_error() || node.is_missing() {
-            return Some(node);
-        }
-        let mut cursor = node.walk();
-        node = node.children(&mut cursor).find(|child| child.has_error())?;
-    }
 }

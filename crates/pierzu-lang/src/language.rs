@@ -26,10 +26,10 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// The file's function units in source order, with qualified names (no `#N` suffixes yet).
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit>;
 
-    /// Whether the parser had to recover from code it could not read. A language may accept shapes its grammar
-    /// can't express (C++: the Catch2 `TEST_CASE(...) {}` form).
-    fn has_parse_errors(&self, file: &ParsedFile) -> bool {
-        file.has_parse_errors()
+    /// Ids of `ERROR` / `MISSING` nodes that are valid code the grammar can't express (C++: the Catch2
+    /// `TEST_CASE(...) {}` form), recorded in the `ParsedFile` at parse time. Default: none.
+    fn accepted_errors(&self, _file: &ParsedFile) -> Vec<usize> {
+        Vec::new()
     }
 
     /// The file unit first, then the functions in source order, repeated names numbered.

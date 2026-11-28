@@ -10,7 +10,7 @@ pub enum UnitKind {
 }
 
 /// Something metrics measure: a whole file or one function. Units own their data (no tree nodes), so they can
-/// outlive the parse; `bytes` finds the node again in the file's tree.
+/// outlive the parse; `node_bytes` finds the node again in the file's tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unit {
     pub kind: UnitKind,
@@ -21,7 +21,11 @@ pub struct Unit {
     pub end_line: usize,
     /// The line a finding points at: the function's name (the first line for a file).
     pub name_line: usize,
+    /// The unit's span: for a function from its first attribute or `template` line (spec SZ-01).
     pub bytes: Range<usize>,
+    /// The function node's own range, which finds the node again (`descendant_for_byte_range`); the root node's
+    /// range for a file.
+    pub node_bytes: Range<usize>,
 }
 
 impl Unit {
@@ -33,6 +37,7 @@ impl Unit {
             end_line: file.source().lines().count().max(1),
             name_line: 1,
             bytes: 0..file.source().len(),
+            node_bytes: file.tree().root_node().byte_range(),
         }
     }
 
@@ -45,6 +50,7 @@ impl Unit {
             end_line: function.end_position().row + 1,
             name_line: name_node.start_position().row + 1,
             bytes: first.start_byte()..function.end_byte(),
+            node_bytes: function.byte_range(),
         }
     }
 }
@@ -75,6 +81,7 @@ mod tests {
             end_line: 1,
             name_line: 1,
             bytes: 0..0,
+            node_bytes: 0..0,
         }
     }
 

@@ -61,7 +61,9 @@ pub fn parse_source(
     let Some(tree) = parser.parse(&source, None) else {
         return Err(ParseError::NoTree { path });
     };
-    Ok(ParsedFile::new(path, language.name(), source, tree))
+    let file = ParsedFile::new(path, language.name(), source, tree);
+    let accepted = language.accepted_errors(&file);
+    Ok(file.with_accepted_errors(accepted))
 }
 
 /// Turns a file's bytes into text, so every file is analyzed instead of skipped:

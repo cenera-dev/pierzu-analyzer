@@ -42,7 +42,7 @@ impl AnalyzedFile {
         match unit.kind {
             UnitKind::File => root,
             UnitKind::Function => root
-                .descendant_for_byte_range(unit.bytes.start, unit.bytes.end)
+                .descendant_for_byte_range(unit.node_bytes.start, unit.node_bytes.end)
                 .unwrap_or(root),
         }
     }
@@ -51,7 +51,7 @@ impl AnalyzedFile {
     /// every error of its file). The engine applies this to per-unit and per-file metrics; cross-file metrics
     /// apply it themselves.
     pub fn is_measurable(&self, unit: &Unit) -> bool {
-        !is_test_code(unit) && !self.node(unit).has_error()
+        !is_test_code(unit) && !self.parsed.has_unaccepted_error(self.node(unit))
     }
 
     /// Where a finding on `unit` points: its name line.

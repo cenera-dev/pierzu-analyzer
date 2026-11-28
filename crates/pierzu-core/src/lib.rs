@@ -14,6 +14,6 @@ pub use engine::{PARSE_ERROR, Registry, run_metrics};
 pub use finding::{Finding, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};
 pub use metric::{Ctx, Metric, MetricConfig, Scope, Thresholds};
-pub use parsed_file::ParsedFile;
+pub use parsed_file::{ErrorNodes, ParsedFile, error_nodes};
 pub use repo_path::{RepoPath, RepoPathError};
 pub use unit::{Unit, UnitKind, number_duplicate_names};

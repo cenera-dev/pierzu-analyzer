@@ -1,8 +1,7 @@
 mod units;
 
 use crate::Language;
-use crate::walk::next_outside_subtree;
-use pierzu_core::{ParsedFile, Unit};
+use pierzu_core::{ParsedFile, Unit, error_nodes};
 
 #[derive(Debug)]
 pub struct Cpp;
@@ -29,25 +28,18 @@ impl Language for Cpp {
         units::function_units(file)
     }
 
-    /// The MISSING `;` of a Catch2 / doctest test macro call before its block is not an error (spec C1).
-    fn has_parse_errors(&self, file: &ParsedFile) -> bool {
-        let root = file.tree().root_node();
-        let mut cursor = root.walk();
-        loop {
-            let node = cursor.node();
-            let accepted_missing = || {
-                node.parent()
-                    .and_then(|statement| statement.next_named_sibling())
-                    .is_some_and(|block| units::is_block_test(block, file.source()))
-            };
-            if node.is_error() || (node.is_missing() && !accepted_missing()) {
-                return true;
-            }
-            let entered = node.has_error() && cursor.goto_first_child();
-            if !entered && !next_outside_subtree(&mut cursor, root) {
-                return false;
-            }
-        }
+    /// The MISSING `;` of a Catch2 / doctest test macro call before its block (spec C1).
+    fn accepted_errors(&self, file: &ParsedFile) -> Vec<usize> {
+        error_nodes(file.tree().root_node())
+            .filter(|node| {
+                node.is_missing()
+                    && node
+                        .parent()
+                        .and_then(|statement| statement.next_named_sibling())
+                        .is_some_and(|block| units::is_block_test(block, file.source()))
+            })
+            .map(|node| node.id())
+            .collect()
     }
 }
 
@@ -58,7 +50,7 @@ mod tests {
 
     fn has_errors(source: &str) -> bool {
         let file = parse_source(&Cpp, "a.cpp".into(), source.to_string()).unwrap();
-        Cpp.has_parse_errors(&file)
+        file.has_parse_errors()
     }
 
     #[test]
