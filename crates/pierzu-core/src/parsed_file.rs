@@ -14,8 +14,7 @@ pub struct ParsedFile {
     language: &'static str,
     source: String,
     tree: Tree,
-    /// Ids of the ERROR / MISSING nodes the language accepts as valid code (C++: the Catch2 `;`). Ids, not
-    /// ranges: two zero-width MISSING nodes can share a position.
+    /// Ids, not ranges: two zero-width MISSING nodes can share a position.
     accepted_errors: Vec<usize>,
 }
 
@@ -67,12 +66,7 @@ impl ParsedFile {
     /// True when the parser had to recover from code it could not read (`ERROR` or `MISSING` nodes), except where
     /// the language accepts it.
     pub fn has_parse_errors(&self) -> bool {
-        self.has_unaccepted_error(self.tree.root_node())
-    }
-
-    /// True when `node` holds an `ERROR` or `MISSING` node the language does not accept.
-    pub fn has_unaccepted_error(&self, node: Node) -> bool {
-        self.first_unaccepted_error(node).is_some()
+        self.first_unaccepted_error(self.tree.root_node()).is_some()
     }
 
     /// The first `ERROR` or `MISSING` node inside `node`, in source order, that the language does not accept.
@@ -82,30 +76,23 @@ impl ParsedFile {
 }
 
 /// The `ERROR` and `MISSING` nodes inside a subtree, in source order. Only subtrees holding an error are
-/// entered, so an error-free tree costs one check.
-pub fn error_nodes(root: Node<'_>) -> ErrorNodes<'_> {
-    ErrorNodes { stack: vec![root] }
-}
-
-pub struct ErrorNodes<'tree> {
-    stack: Vec<Node<'tree>>,
-}
-
-impl<'tree> Iterator for ErrorNodes<'tree> {
-    type Item = Node<'tree>;
-
-    fn next(&mut self) -> Option<Node<'tree>> {
-        while let Some(node) = self.stack.pop() {
-            if node.has_error() {
-                let start = self.stack.len();
-                let mut cursor = node.walk();
-                self.stack.extend(node.children(&mut cursor));
-                self.stack[start..].reverse();
-            }
+/// entered; an error-free subtree costs one check and no allocation.
+pub fn error_nodes(root: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+    let mut stack = if root.has_error() {
+        vec![root]
+    } else {
+        Vec::new()
+    };
+    std::iter::from_fn(move || {
+        while let Some(node) = stack.pop() {
+            let start = stack.len();
+            let mut cursor = node.walk();
+            stack.extend(node.children(&mut cursor).filter(|child| child.has_error()));
+            stack[start..].reverse();
             if node.is_error() || node.is_missing() {
                 return Some(node);
             }
         }
         None
-    }
+    })
 }

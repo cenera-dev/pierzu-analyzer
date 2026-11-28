@@ -51,7 +51,11 @@ impl AnalyzedFile {
     /// every error of its file). The engine applies this to per-unit and per-file metrics; cross-file metrics
     /// apply it themselves.
     pub fn is_measurable(&self, unit: &Unit) -> bool {
-        !is_test_code(unit) && !self.parsed.has_unaccepted_error(self.node(unit))
+        !is_test_code(unit)
+            && self
+                .parsed
+                .first_unaccepted_error(self.node(unit))
+                .is_none()
     }
 
     /// Where a finding on `unit` points: its name line.
