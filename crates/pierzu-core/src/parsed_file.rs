@@ -6,7 +6,11 @@ use tree_sitter::Tree;
 /// The fields are private so the tree always belongs to the source it was parsed from.
 #[derive(Debug)]
 pub struct ParsedFile {
+    /// The path reports show (relative to the analyzed root when found by discovery).
     path: PathBuf,
+    /// The path unit names are built from, chosen by the language so names don't depend on the analyzed folder
+    /// (Rust: relative to the nearest crate). Defaults to the file name.
+    name_path: PathBuf,
     language: &'static str,
     source: String,
     tree: Tree,
@@ -15,8 +19,10 @@ pub struct ParsedFile {
 impl ParsedFile {
     /// `tree` must be the result of parsing `source`; byte offsets in the tree index into it.
     pub fn new(path: PathBuf, language: &'static str, source: String, tree: Tree) -> Self {
+        let name_path = path.file_name().map(PathBuf::from).unwrap_or_default();
         Self {
             path,
+            name_path,
             language,
             source,
             tree,
@@ -27,7 +33,15 @@ impl ParsedFile {
         &self.path
     }
 
-    /// Name of the language that parsed it (e.g. `"rust"`, `"cpp"`).
+    pub fn with_name_path(mut self, name_path: PathBuf) -> Self {
+        self.name_path = name_path;
+        self
+    }
+
+    pub fn name_path(&self) -> &Path {
+        &self.name_path
+    }
+
     pub fn language(&self) -> &'static str {
         self.language
     }

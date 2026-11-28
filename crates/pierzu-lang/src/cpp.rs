@@ -1,4 +1,5 @@
 use crate::Language;
+use pierzu_core::{ParsedFile, Unit};
 
 #[derive(Debug)]
 pub struct Cpp;
@@ -19,5 +20,9 @@ impl Language for Cpp {
 
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_cpp::LANGUAGE.into()
+    }
+
+    fn function_units(&self, _file: &ParsedFile) -> Vec<Unit> {
+        Vec::new()
     }
 }

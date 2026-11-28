@@ -1,0 +1,14 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: "render(&units(&Rust, fixture_name, path))"
+---
+File parser lines 1-61 name@1
+Function parser::Parser::new lines 9-11 name@9
+Function parser::Parser::parse_expr lines 13-13 name@13
+Function parser::<Parser as fmt::Display>::fmt lines 17-19 name@17
+Function parser::<Parser as Iterator>::next lines 28-30 name@28
+Function parser::<crate::config::Config as Default>::default lines 34-36 name@34
+Function parser::<&mut Buffer as From>::from lines 40-42 name@40
+Function parser::<dyn Shape>::describe_dyn lines 46-46 name@46
+Function parser::Shape::describe lines 53-55 name@53
+Function parser::Type::raw lines 60-60 name@60

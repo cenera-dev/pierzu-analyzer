@@ -1,0 +1,87 @@
+use crate::ParsedFile;
+use std::collections::HashMap;
+use std::ops::Range;
+use tree_sitter::Node;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnitKind {
+    File,
+    Function,
+}
+
+/// Something metrics measure: a whole file or one function. Units own their data (no tree nodes), so they can
+/// outlive the parse; `bytes` finds the node again in the file's tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unit {
+    pub kind: UnitKind,
+    /// File unit: chosen by the language (Rust: module path, C++: file name). Function: the qualified name.
+    pub name: String,
+    /// 1-based, inclusive.
+    pub start_line: usize,
+    pub end_line: usize,
+    /// The line a finding points at: the function's name (the first line for a file).
+    pub name_line: usize,
+    pub bytes: Range<usize>,
+}
+
+impl Unit {
+    pub fn file(name: String, file: &ParsedFile) -> Self {
+        Self {
+            kind: UnitKind::File,
+            name,
+            start_line: 1,
+            end_line: file.source().lines().count().max(1),
+            name_line: 1,
+            bytes: 0..file.source().len(),
+        }
+    }
+
+    pub fn function(name: String, node: Node, name_node: Node) -> Self {
+        Self {
+            kind: UnitKind::Function,
+            name,
+            start_line: node.start_position().row + 1,
+            end_line: node.end_position().row + 1,
+            name_line: name_node.start_position().row + 1,
+            bytes: node.byte_range(),
+        }
+    }
+}
+
+/// Gives repeated names a `#2`, `#3`... suffix in source order (`units` must be in source order), so every unit
+/// of a file has a distinct name: e.g. two `impl` blocks with the same method under different `cfg`s, or C++
+/// overloads.
+pub fn number_duplicate_names(units: &mut [Unit]) {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for unit in units {
+        let count = seen.entry(unit.name.clone()).or_default();
+        *count += 1;
+        if *count > 1 {
+            unit.name = format!("{}#{count}", unit.name);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(name: &str) -> Unit {
+        Unit {
+            kind: UnitKind::Function,
+            name: name.to_string(),
+            start_line: 1,
+            end_line: 1,
+            name_line: 1,
+            bytes: 0..0,
+        }
+    }
+
+    #[test]
+    fn repeated_names_get_numbered_in_order() {
+        let mut units = vec![named("a::f"), named("a::g"), named("a::f"), named("a::f")];
+        number_duplicate_names(&mut units);
+        let names: Vec<_> = units.iter().map(|unit| unit.name.as_str()).collect();
+        assert_eq!(names, ["a::f", "a::g", "a::f#2", "a::f#3"]);
+    }
+}

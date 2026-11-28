@@ -1,4 +1,4 @@
-use crate::{Language, language_for_path};
+use crate::{Language, language_for_path, project_root};
 use pierzu_core::ParsedFile;
 use std::path::{Path, PathBuf};
 use tree_sitter::Parser;
@@ -23,12 +23,14 @@ pub enum ParseError {
     NoTree { path: PathBuf },
 }
 
-/// Reads and parses `path` with the language its extension selects.
+/// Reads and parses `path` with the language its extension selects; unit names come from the language's
+/// [`Language::name_path`], so they don't depend on how `path` was written.
 pub fn parse_file(path: &Path) -> Result<ParsedFile, ParseError> {
     let language = language_for_path(path).ok_or_else(|| ParseError::Unsupported {
         path: path.to_path_buf(),
     })?;
-    parse_source(language, path.to_path_buf(), read_source(path)?)
+    let file = parse_source(language, path.to_path_buf(), read_source(path)?)?;
+    Ok(file.with_name_path(language.name_path(path, &project_root(path))))
 }
 
 /// Reads `path` as text whatever its encoding: byte-order marks are honoured and invalid UTF-8 is read as
@@ -42,7 +44,8 @@ pub fn read_source(path: &Path) -> Result<String, ParseError> {
 }
 
 /// Parses `source` as `language`. Code the parser cannot read still gives a tree: see
-/// [`ParsedFile::has_parse_errors`].
+/// [`ParsedFile::has_parse_errors`]. Nothing is read from disk, so unit names are built from the file name only
+/// unless the caller sets [`ParsedFile::with_name_path`].
 pub fn parse_source(
     language: &dyn Language,
     path: PathBuf,

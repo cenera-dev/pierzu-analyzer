@@ -1,17 +1,19 @@
-use crate::{Language, ParseError, language_for_path, read_source};
+use crate::{Language, ParseError, language_for_path, parse_source, project_root, read_source};
 use ignore::{DirEntry, WalkBuilder};
+use pierzu_core::ParsedFile;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// A file Pierzu will analyze, found under the analyzed root.
 #[derive(Debug)]
 pub struct SourceFile {
-    /// Where to read it: the root joined with `relative`.
     pub path: PathBuf,
     /// Path from the analyzed root with `/` separators on every OS; this is what reports show.
     pub relative: String,
     pub language: &'static dyn Language,
+    pub project_root: Arc<Path>,
 }
 
 impl SourceFile {
@@ -19,6 +21,16 @@ impl SourceFile {
     pub fn read(&self) -> Result<Option<String>, ParseError> {
         let source = read_source(&self.path)?;
         Ok((!is_generated(&source)).then_some(source))
+    }
+
+    /// `None` when the file is generated.
+    pub fn parse(&self) -> Result<Option<ParsedFile>, ParseError> {
+        let Some(source) = self.read()? else {
+            return Ok(None);
+        };
+        let file = parse_source(self.language, PathBuf::from(&self.relative), source)?;
+        let name_path = self.language.name_path(&self.path, &self.project_root);
+        Ok(Some(file.with_name_path(name_path)))
     }
 }
 
@@ -45,10 +57,13 @@ pub fn discover(root: &Path) -> Discovery {
         .git_exclude(false)
         .filter_entry(|entry| !is_build_output(entry))
         .build();
+    let project_root: Arc<Path> = project_root(root).into();
     let mut discovery = Discovery::default();
     for entry in walk {
         match entry {
-            Ok(entry) => discovery.files.extend(source_file(root, entry)),
+            Ok(entry) => discovery
+                .files
+                .extend(source_file(root, &project_root, entry)),
             Err(error) => discovery.errors.push(error),
         }
     }
@@ -76,7 +91,7 @@ fn has_cache_tag(dir: &Path) -> bool {
         .is_ok_and(|()| start == SIGNATURE)
 }
 
-fn source_file(root: &Path, entry: DirEntry) -> Option<SourceFile> {
+fn source_file(root: &Path, project_root: &Arc<Path>, entry: DirEntry) -> Option<SourceFile> {
     if !entry.file_type().is_some_and(|kind| kind.is_file()) {
         return None;
     }
@@ -86,6 +101,7 @@ fn source_file(root: &Path, entry: DirEntry) -> Option<SourceFile> {
         path: entry.into_path(),
         relative,
         language,
+        project_root: Arc::clone(project_root),
     })
 }
 

@@ -1,0 +1,10 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: "render(&units(&Rust, fixture_name, path))"
+---
+File crate lines 1-20 name@1
+Function crate::run lines 3-14 name@3
+Function crate::run::helper lines 7-11 name@7
+Function crate::run::helper::deeper lines 8-8 name@8
+Function crate::fetch lines 16-16 name@16
+Function crate::answer lines 18-20 name@18

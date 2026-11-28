@@ -13,6 +13,10 @@ pierzu-core = { path = "crates/pierzu-core" }
 thiserror = "2.0.21"
 # File discovery that follows .gitignore.
 ignore = "0.4.34"
+# Reading Cargo.toml (to find a file's crate).
+toml = "1.2.3"
+# Snapshot tests (dev only).
+insta = "1.49.0"
 
 # Parsing. Exact pins: a grammar built for another tree-sitter ABI only fails at runtime.
 # `pierzu-lang` has a smoke test that loads both grammars.

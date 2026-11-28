@@ -77,6 +77,15 @@ fn generated_files_read_as_nothing() {
     let files = discover(&root).files;
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].read().unwrap(), None);
+    assert!(files[0].parse().unwrap().is_none());
+}
+
+#[test]
+fn parsed_files_carry_the_relative_path() {
+    let root = project("discover-parse", &[("src/main.rs", "fn main() {}")]);
+    let parsed = discover(&root).files[0].parse().unwrap().unwrap();
+    assert_eq!(parsed.path(), Path::new("src/main.rs"));
+    assert!(!parsed.has_parse_errors());
 }
 
 #[test]
@@ -122,4 +131,123 @@ fn skips_build_output_and_hidden_directories() {
 fn a_single_file_root_is_found_by_its_name() {
     let root = project("discover-single-file", &[("src/main.rs", "")]);
     assert_eq!(found(&root.join("src/main.rs")), ["main.rs"]);
+}
+
+/// Unit names of every file found from `root`, as `relative: names`.
+fn unit_names(root: &Path) -> Vec<String> {
+    discover(root)
+        .files
+        .iter()
+        .map(|file| {
+            let parsed = file.parse().unwrap().unwrap();
+            let names: Vec<String> = file
+                .language
+                .extract_units(&parsed)
+                .into_iter()
+                .map(|unit| unit.name)
+                .collect();
+            format!("{}: {}", file.relative, names.join(", "))
+        })
+        .collect()
+}
+
+#[test]
+fn rust_names_come_from_the_nearest_crate_whatever_folder_is_analyzed() {
+    let root = project(
+        "discover-crate-names",
+        &[
+            (".git/HEAD", "ref: refs/heads/main\n"),
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("crates/geo/Cargo.toml", "[package]\nname = \"geo\"\n"),
+            ("crates/geo/src/lib.rs", "fn root() {}"),
+            ("crates/geo/src/shape/area.rs", "fn area() {}"),
+            ("crates/geo/src/bin/tool.rs", "fn main() {}"),
+            ("crates/geo/tests/cli.rs", "fn cli() {}"),
+            // Under a workspace-only manifest: in no crate, named by its stem.
+            ("scripts/gen.rs", "fn gen() {}"),
+        ],
+    );
+    assert_eq!(
+        unit_names(&root),
+        [
+            "crates/geo/src/bin/tool.rs: crate, crate::main",
+            "crates/geo/src/lib.rs: crate, crate::root",
+            "crates/geo/src/shape/area.rs: shape::area, shape::area::area",
+            "crates/geo/tests/cli.rs: tests::cli, tests::cli::cli",
+            "scripts/gen.rs: gen, gen::gen",
+        ]
+    );
+    assert_eq!(
+        unit_names(&root.join("crates/geo/src/shape")),
+        ["area.rs: shape::area, shape::area::area"]
+    );
+    assert_eq!(
+        unit_names(&root.join("crates/geo/src/shape/area.rs")),
+        ["area.rs: shape::area, shape::area::area"]
+    );
+}
+
+#[test]
+fn cpp_file_units_are_named_by_file_name() {
+    let root = project("discover-cpp-names", &[("include/geo/util.h", "int f();")]);
+    assert_eq!(unit_names(&root), ["include/geo/util.h: util.h"]);
+}
+
+#[test]
+fn crate_manifests_are_read_as_toml() {
+    let root = project(
+        "discover-crate-manifests",
+        &[
+            ("bom/Cargo.toml", "\u{feff}[package]\nname = \"bom\"\n"),
+            ("bom/src/lib.rs", "fn a() {}"),
+            (
+                "spaced/Cargo.toml",
+                "[ package ] # the crate\nname = \"spaced\"\n",
+            ),
+            ("spaced/src/lib.rs", "fn b() {}"),
+            ("dotted/Cargo.toml", "package.name = \"dotted\"\n"),
+            ("dotted/src/lib.rs", "fn c() {}"),
+            ("broken/Cargo.toml", "[package\n"),
+            ("broken/src/lib.rs", "fn d() {}"),
+        ],
+    );
+    assert_eq!(
+        unit_names(&root),
+        [
+            "bom/src/lib.rs: crate, crate::a",
+            // An unreadable manifest is no crate: the file is named by its stem.
+            "broken/src/lib.rs: lib, lib::d",
+            "dotted/src/lib.rs: crate, crate::c",
+            "spaced/src/lib.rs: crate, crate::b",
+        ]
+    );
+}
+
+#[test]
+fn the_crate_search_stops_at_the_repository_root() {
+    let root = project(
+        "discover-crate-boundary",
+        &[
+            // A crate around the repository must not name the repository's loose files.
+            ("Cargo.toml", "[package]\nname = \"outside\"\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/scripts/gen.rs", "fn gen() {}"),
+        ],
+    );
+    assert_eq!(
+        unit_names(&root.join("repo")),
+        ["scripts/gen.rs: gen, gen::gen"]
+    );
+}
+
+#[test]
+fn src_mod_rs_is_the_crate_root_module() {
+    let root = project(
+        "discover-src-mod",
+        &[
+            ("Cargo.toml", "[package]\nname = \"m\"\n"),
+            ("src/mod.rs", "fn f() {}"),
+        ],
+    );
+    assert_eq!(unit_names(&root), ["src/mod.rs: crate, crate::f"]);
 }

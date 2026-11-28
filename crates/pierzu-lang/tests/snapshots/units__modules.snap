@@ -1,0 +1,10 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: "render(&units(&Rust, fixture_name, path))"
+---
+File app lines 1-22 name@1
+Function app::outer::top lines 5-5 name@5
+Function app::outer::inner::deep lines 8-8 name@8
+Function app::outer::inner::super::Thing::method lines 11-11 name@11
+Function app::holder lines 16-22 name@16
+Function app::holder::Local::local_method lines 20-20 name@20

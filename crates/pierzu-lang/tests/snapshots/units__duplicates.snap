@@ -1,0 +1,12 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: "render(&units(&Rust, fixture_name, path))"
+---
+File clock::sys lines 1-43 name@1
+Function clock::sys::Clock::now lines 6-8 name@6
+Function clock::sys::Clock::now#2 lines 13-15 name@13
+Function clock::sys::Clock::now#3 lines 20-22 name@20
+Function clock::sys::now lines 25-25 name@25
+Function clock::sys::<Id as From>::from lines 31-33 name@31
+Function clock::sys::<Id as From>::from#2 lines 37-39 name@37
+Function clock::sys::match lines 43-43 name@43

@@ -1,14 +1,38 @@
 use crate::{Cpp, Rust};
-use std::path::Path;
+use pierzu_core::{ParsedFile, Unit, number_duplicate_names};
+use std::path::{Path, PathBuf};
 
 /// Everything Pierzu needs to know about one programming language. Code above this crate never looks at a
 /// language's node kinds; it asks through this trait.
 pub trait Language: Send + Sync + std::fmt::Debug {
-    /// Short lowercase name, used in output (e.g. `"rust"`).
     fn name(&self) -> &'static str;
     /// File extensions without the dot, lowercase; matched case-insensitively (`.CPP` is C++).
     fn extensions(&self) -> &'static [&'static str];
     fn grammar(&self) -> tree_sitter::Language;
+
+    /// Must not depend on the folder being analyzed; lookups stop at `project_root`. Default: the file name.
+    fn name_path(&self, path: &Path, _project_root: &Path) -> PathBuf {
+        path.file_name().map(PathBuf::from).unwrap_or_default()
+    }
+
+    /// Default: the file name with its extension (`util.h`).
+    fn file_unit_name(&self, file: &ParsedFile) -> String {
+        file.name_path()
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    /// The file's function units in source order, with qualified names (no `#N` suffixes yet).
+    fn function_units(&self, file: &ParsedFile) -> Vec<Unit>;
+
+    /// The file unit first, then the functions in source order, repeated names numbered.
+    fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
+        let mut units = vec![Unit::file(self.file_unit_name(file), file)];
+        units.extend(self.function_units(file));
+        number_duplicate_names(&mut units[1..]);
+        units
+    }
 }
 
 /// Every supported language. The extension lists must not overlap.
