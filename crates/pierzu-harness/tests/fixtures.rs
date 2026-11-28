@@ -19,6 +19,11 @@ fn cyclomatic_complexity() {
 }
 
 #[test]
+fn cognitive_complexity() {
+    assert_fixtures_pass(pierzu_metrics::Cognitive);
+}
+
+#[test]
 fn function_length() {
     assert_fixtures_pass(pierzu_metrics::FunctionLength);
 }

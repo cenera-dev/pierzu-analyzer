@@ -7,9 +7,9 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
   "tool_version": "<version>",
   "summary": {
     "files": 21,
-    "findings": 16,
+    "findings": 19,
     "errors": 4,
-    "warnings": 12,
+    "warnings": 15,
     "info": 0
   },
   "findings": [
@@ -86,6 +86,18 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "fingerprint": "9ac6593573e7a01d39acd6fb2ccb335c288dc9f3"
     },
     {
+      "metric": "CX-02",
+      "metric_version": 1,
+      "file": "fixtures/CX-01/negative/cx01_not_counted.rs",
+      "line": 4,
+      "unit": "cx01_not_counted::drain",
+      "value": 15.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 15 (threshold 15)",
+      "fingerprint": "c93ca2f5104e00cafdfbfccd00c8f40e80f4e780"
+    },
+    {
       "metric": "CX-01",
       "metric_version": 1,
       "file": "fixtures/CX-01/positive/cx01_above_error.cpp",
@@ -108,6 +120,18 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "severity": "Error",
       "message": "cyclomatic complexity 24 (threshold 20)",
       "fingerprint": "6cf67993aed3a64bb87970479aee49e52c6e55c7"
+    },
+    {
+      "metric": "CX-02",
+      "metric_version": 1,
+      "file": "fixtures/CX-01/positive/cx01_above_error.rs",
+      "line": 3,
+      "unit": "cx01_above_error::opcode_name",
+      "value": 16.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 16 (threshold 15)",
+      "fingerprint": "61bcff06d0985ff05ee845c97c70184c45a75f89"
     },
     {
       "metric": "CX-01",
@@ -144,6 +168,18 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "severity": "Error",
       "message": "cyclomatic complexity 20 (threshold 20)",
       "fingerprint": "a90da6b840f9e50f21c0e8c03b774a6df63c00a2"
+    },
+    {
+      "metric": "CX-02",
+      "metric_version": 1,
+      "file": "fixtures/CX-01/positive/cx01_at_error.cpp",
+      "line": 7,
+      "unit": "geo::Parser::parse",
+      "value": 20.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 20 (threshold 15)",
+      "fingerprint": "613d21a14e14b31b8686e5fa3d495b1b67910e7c"
     },
     {
       "metric": "CX-01",

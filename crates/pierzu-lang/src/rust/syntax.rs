@@ -1,4 +1,5 @@
-use crate::Syntax;
+use crate::walk::{child_of_kind, has_parent_of_kind};
+use crate::{BooleanOperator, Construct, ConstructKind, Syntax};
 use tree_sitter::Node;
 
 pub(super) struct RustSyntax;
@@ -30,20 +31,96 @@ impl Syntax for RustSyntax {
         }
     }
 
-    fn boolean_operators(&self, node: Node) -> usize {
+    fn boolean_operator(&self, node: Node) -> Option<BooleanOperator> {
         match node.kind() {
-            "binary_expression" => usize::from(
-                node.child_by_field_name("operator")
-                    .is_some_and(|operator| matches!(operator.kind(), "&&" | "||")),
-            ),
-            // `if let Some(a) = x && cond`: the `&&` of a let chain is a token of the chain, not an expression.
-            "let_chain" => {
-                let mut cursor = node.walk();
-                node.children(&mut cursor)
-                    .filter(|child| child.kind() == "&&")
-                    .count()
-            }
-            _ => 0,
+            "binary_expression" => match node.child_by_field_name("operator")?.kind() {
+                "&&" => Some(BooleanOperator::And),
+                "||" => Some(BooleanOperator::Or),
+                _ => None,
+            },
+            "let_chain" => Some(BooleanOperator::And),
+            _ => None,
         }
     }
+
+    // `if let Some(a) = x && cond`: the `&&` of a let chain is a token of the chain, not an expression.
+    fn boolean_operators(&self, node: Node) -> usize {
+        if node.kind() != "let_chain" {
+            return usize::from(self.boolean_operator(node).is_some());
+        }
+        let mut cursor = node.walk();
+        node.children(&mut cursor)
+            .filter(|child| child.kind() == "&&")
+            .count()
+    }
+
+    fn construct<'tree>(&self, node: Node<'tree>) -> Option<Construct<'tree>> {
+        let field = |name| node.child_by_field_name(name);
+        let (kind, body) = match node.kind() {
+            "if_expression" if has_parent_of_kind(node, "else_clause") => {
+                (ConstructKind::ElseIf, field("consequence"))
+            }
+            "if_expression" => (ConstructKind::If, field("consequence")),
+            "else_clause" => (ConstructKind::Else, Some(child_of_kind(node, "block")?)),
+            "match_expression" => (ConstructKind::Switch, field("body")),
+            "for_expression" | "while_expression" | "loop_expression" => {
+                (ConstructKind::Loop, field("body"))
+            }
+            "let_declaration" => (ConstructKind::LetElse, Some(field("alternative")?)),
+            "closure_expression" => (ConstructKind::Closure, field("body")),
+            _ => return None,
+        };
+        Some(Construct {
+            kind,
+            bodies: body.into_iter().collect(),
+        })
+    }
+
+    fn is_labeled_jump(&self, node: Node) -> bool {
+        matches!(node.kind(), "break_expression" | "continue_expression")
+            && child_of_kind(node, "label").is_some()
+    }
+
+    fn is_recursive_call(
+        &self,
+        function: Node,
+        own_path: &[&str],
+        node: Node,
+        source: &str,
+    ) -> bool {
+        let text = |node: Node| &source[node.byte_range()];
+        let Some(mut callee) = node
+            .child_by_field_name("function")
+            .filter(|_| node.kind() == "call_expression")
+        else {
+            return false;
+        };
+        if callee.kind() == "generic_function"
+            && let Some(inner) = callee.child_by_field_name("function")
+        {
+            callee = inner;
+        }
+        let field = |name| callee.child_by_field_name(name);
+        let called = match callee.kind() {
+            // In a method, a plain `f()` calls a free function, never the method itself.
+            "identifier" if own_path.last() == Some(&text(callee)) && !is_method(function) => {
+                Some(callee)
+            }
+            "scoped_identifier" if field("path").is_some_and(|path| text(path) == "Self") => {
+                field("name")
+            }
+            "field_expression" if field("value").is_some_and(|value| value.kind() == "self") => {
+                field("field")
+            }
+            _ => None,
+        };
+        called.is_some_and(|called| own_path.last() == Some(&text(called)))
+    }
+}
+
+fn is_method(function: Node) -> bool {
+    function
+        .parent()
+        .and_then(|items| items.parent())
+        .is_some_and(|owner| matches!(owner.kind(), "impl_item" | "trait_item"))
 }

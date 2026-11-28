@@ -1,5 +1,5 @@
-use pierzu_core::{AnalyzedFile, RepoPath, Unit, UnitKind};
-use pierzu_lang::{Language, language_for_path, parse_file};
+use pierzu_core::{AnalyzedFile, ParsedFile, RepoPath, Unit, UnitKind};
+use pierzu_lang::{Language, language_for_path, parse_file, parse_source};
 use std::path::Path;
 
 /// `(unit, value)` of every function in `fixtures/<metric>/<fixture>`, below threshold or not: negative fixtures
@@ -14,9 +14,29 @@ pub(crate) fn function_values(
         .join(metric)
         .join(fixture);
     let language = language_for_path(&path).unwrap();
-    let parsed = parse_file(&path).unwrap();
+    values(language, fixture, parse_file(&path).unwrap(), measure)
+}
+
+/// `(unit, value)` of every function in `source`, which must parse without errors.
+pub(crate) fn source_values(
+    language: &dyn Language,
+    source: &str,
+    measure: impl Fn(&dyn Language, &AnalyzedFile, &Unit) -> usize,
+) -> Vec<(String, usize)> {
+    let name = format!("a.{}", language.extensions()[0]);
+    let parsed = parse_source(language, name.clone().into(), source.to_string()).unwrap();
+    assert!(!parsed.has_parse_errors(), "{source}");
+    values(language, &name, parsed, measure)
+}
+
+fn values(
+    language: &dyn Language,
+    path: &str,
+    parsed: ParsedFile,
+    measure: impl Fn(&dyn Language, &AnalyzedFile, &Unit) -> usize,
+) -> Vec<(String, usize)> {
     let units = language.extract_units(&parsed);
-    let file = AnalyzedFile::new(RepoPath::new(fixture).unwrap(), parsed, units);
+    let file = AnalyzedFile::new(RepoPath::new(path).unwrap(), parsed, units);
     file.units()
         .iter()
         .filter(|unit| unit.kind == UnitKind::Function)

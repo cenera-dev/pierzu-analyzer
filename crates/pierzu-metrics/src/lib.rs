@@ -1,17 +1,24 @@
 //! One module per metric and the list of all metrics.
 
 mod cx01;
+mod cx02;
+mod nesting;
 mod sz01;
 #[cfg(test)]
 mod test_support;
 mod threshold;
 
 pub use cx01::Cyclomatic;
+pub use cx02::Cognitive;
 use pierzu_core::{Metric, Registry};
 pub use sz01::FunctionLength;
 
 pub fn all() -> Vec<Box<dyn Metric>> {
-    vec![Box::new(Cyclomatic), Box::new(FunctionLength)]
+    vec![
+        Box::new(Cyclomatic),
+        Box::new(Cognitive),
+        Box::new(FunctionLength),
+    ]
 }
 
 /// Every metric with its default configuration.

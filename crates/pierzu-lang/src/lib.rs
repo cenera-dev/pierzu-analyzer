@@ -19,5 +19,5 @@ pub use loc::{CodeLines, production_loc};
 pub use parse::{ParseError, parse_file, parse_source, read_source};
 pub use paths::project_root;
 pub use rust::Rust;
-pub use syntax::Syntax;
+pub use syntax::{BooleanOperator, Construct, ConstructKind, Syntax};
 pub use walk::next_outside_subtree;

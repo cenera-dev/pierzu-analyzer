@@ -104,3 +104,13 @@ pub(crate) fn collapsed_text(source: &str, node: Node) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+
+pub(crate) fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
+        .find(|child| child.kind() == kind)
+}
+
+pub(crate) fn has_parent_of_kind(node: Node, kind: &str) -> bool {
+    node.parent().is_some_and(|parent| parent.kind() == kind)
+}
