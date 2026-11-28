@@ -4,9 +4,9 @@ use crate::presence;
 use pierzu_core::{Ctx, Finding, Metric, Scope};
 use pierzu_lang::Pattern;
 
-pub struct TypeEscapes;
+pub struct UnsafeCode;
 
-impl Metric for TypeEscapes {
+impl Metric for UnsafeCode {
     fn id(&self) -> &'static str {
         "EH-01"
     }
@@ -20,6 +20,6 @@ impl Metric for TypeEscapes {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        presence::findings(self, ctx, Pattern::TypeEscapes, |_| true)
+        presence::findings(self, ctx, Pattern::UnsafeCode, |_| true)
     }
 }

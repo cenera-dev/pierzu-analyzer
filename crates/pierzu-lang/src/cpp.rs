@@ -49,7 +49,7 @@ impl Language for Cpp {
 
     fn pattern_source(&self, pattern: Pattern) -> Option<&'static str> {
         Some(match pattern {
-            Pattern::TypeEscapes => include_str!("../queries/cpp/type_escapes.scm"),
+            Pattern::UnsafeCode => include_str!("../queries/cpp/unsafe_code.scm"),
             Pattern::SwallowedErrors => include_str!("../queries/cpp/swallowed_errors.scm"),
         })
     }

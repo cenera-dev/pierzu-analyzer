@@ -44,8 +44,8 @@ fn parameter_count() {
 }
 
 #[test]
-fn unsafe_and_type_escapes() {
-    assert_fixtures_pass(pierzu_metrics::TypeEscapes);
+fn unsafe_code() {
+    assert_fixtures_pass(pierzu_metrics::UnsafeCode);
 }
 
 #[test]

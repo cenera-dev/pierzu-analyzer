@@ -12,13 +12,13 @@ use tree_sitter::{CaptureQuantifier, Node, Query, QueryCapture, QueryCursor};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Pattern {
     /// Unsafe code and casts that can break types or truncate values.
-    TypeEscapes,
+    UnsafeCode,
     /// Errors and exceptions thrown away without being looked at.
     SwallowedErrors,
 }
 
 impl Pattern {
-    pub const ALL: [Self; 2] = [Self::TypeEscapes, Self::SwallowedErrors];
+    pub const ALL: [Self; 2] = [Self::UnsafeCode, Self::SwallowedErrors];
 
     fn index(self) -> usize {
         self as usize

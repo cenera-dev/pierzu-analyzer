@@ -50,7 +50,7 @@ impl Language for Rust {
 
     fn pattern_source(&self, pattern: Pattern) -> Option<&'static str> {
         Some(match pattern {
-            Pattern::TypeEscapes => include_str!("../queries/rust/type_escapes.scm"),
+            Pattern::UnsafeCode => include_str!("../queries/rust/unsafe_code.scm"),
             Pattern::SwallowedErrors => include_str!("../queries/rust/swallowed_errors.scm"),
         })
     }
