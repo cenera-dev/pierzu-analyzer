@@ -64,6 +64,7 @@ impl Language for Rust {
             Pattern::PanickingShortcuts => {
                 include_str!("../queries/rust/panicking_shortcuts.scm")
             }
+            Pattern::Stubs => include_str!("../queries/rust/stubs.scm"),
         })
     }
 

@@ -3,10 +3,11 @@
 
 use crate::{LANGUAGES, Language, next_outside_subtree};
 use pierzu_core::Severity;
+use regex::Regex;
 use std::ops::Range;
 use std::sync::OnceLock;
 use streaming_iterator::StreamingIterator;
-use tree_sitter::{CaptureQuantifier, Node, Query, QueryCapture, QueryCursor};
+use tree_sitter::{CaptureQuantifier, Node, Query, QueryCapture, QueryCursor, QueryPredicateArg};
 
 /// A presence rule a language can describe with a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -17,13 +18,16 @@ pub enum Pattern {
     SwallowedErrors,
     /// Calls that crash the program instead of handling an error.
     PanickingShortcuts,
+    /// Unfinished code (`todo!`, "not implemented" throws) and marker comments.
+    Stubs,
 }
 
 impl Pattern {
-    pub const ALL: [Self; 3] = [
+    pub const ALL: [Self; 4] = [
         Self::UnsafeCode,
         Self::SwallowedErrors,
         Self::PanickingShortcuts,
+        Self::Stubs,
     ];
 
     fn index(self) -> usize {
@@ -53,7 +57,9 @@ pub struct PatternMatch<'a> {
 /// (the called function, for rules that let users skip calls by name). A pattern capturing `@exclude` instead
 /// marks code whose matches are dropped (Rust `const` initializers for panics), one capturing `@include` code
 /// inside such code whose matches are kept again (a closure in a `static`, which runs when the program does):
-/// the innermost of them decides. Captures starting with `_` are free for predicates.
+/// the innermost of them decides. Captures starting with `_` are free for predicates. Besides tree-sitter's
+/// text predicates, `(#has-descendant? @capture "kind" "regex")` keeps a match only when a node of that kind
+/// somewhere inside the capture has text matching the regex (queries alone match direct children only).
 #[derive(Debug)]
 pub struct PatternQuery {
     language: &'static dyn Language,
@@ -74,9 +80,41 @@ struct Captures {
 
 #[derive(Debug)]
 enum Role {
-    Report(Severity, Box<str>),
+    Report(Report),
     Exclude,
     Include,
+}
+
+#[derive(Debug)]
+struct Report {
+    severity: Severity,
+    message: Box<str>,
+    descendant: Option<Descendant>,
+}
+
+/// A `#has-descendant?` condition.
+#[derive(Debug)]
+struct Descendant {
+    capture: u32,
+    kind: Box<str>,
+    text: Regex,
+}
+
+impl Descendant {
+    fn holds(&self, captures: &[QueryCapture], source: &str) -> bool {
+        captured(captures, Some(self.capture)).any(|node| {
+            let mut cursor = node.walk();
+            let mut more = true;
+            while more {
+                let inner = cursor.node();
+                if inner.kind() == &*self.kind && self.text.is_match(&source[inner.byte_range()]) {
+                    return true;
+                }
+                more = cursor.goto_first_child() || next_outside_subtree(&mut cursor, node);
+            }
+            false
+        })
+    }
 }
 
 impl PatternQuery {
@@ -117,8 +155,14 @@ impl PatternQuery {
         while let Some(found) = matches.next() {
             let captures = found.captures();
             match &self.roles[found.pattern_index] {
-                Role::Report(severity, message) => {
-                    candidates.push((captures.to_vec(), *severity, message));
+                Role::Report(report) => {
+                    if report
+                        .descendant
+                        .as_ref()
+                        .is_none_or(|descendant| descendant.holds(captures, source))
+                    {
+                        candidates.push((captures.to_vec(), report));
+                    }
                 }
                 role => marked.extend(self.marks(role, captures)),
             }
@@ -134,7 +178,7 @@ impl PatternQuery {
         let text = |node: Node| &source[node.byte_range()];
         let mut found: Vec<PatternMatch> = candidates
             .into_iter()
-            .filter_map(|(captures, severity, message)| {
+            .filter_map(|(captures, report)| {
                 let node = captured(&captures, self.captures.matched).next()?;
                 let start = node.start_byte();
                 if skip.iter().any(|range| range.contains(&start)) || is_excluded(start) {
@@ -152,8 +196,8 @@ impl PatternQuery {
                     callee: captured(&captures, self.captures.callee)
                         .next()
                         .map(|callee| self.call_path(callee, source)),
-                    severity,
-                    message,
+                    severity: report.severity,
+                    message: &report.message,
                 })
             })
             .collect();
@@ -225,8 +269,28 @@ fn captured<'a, 'tree>(
 /// What pattern `index` does: report a finding (with the severity and message it sets) or mark code.
 fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String> {
     let problem = |what: &str| Err(format!("query pattern {index}: {what}"));
-    if !query.general_predicates(index).is_empty() {
-        return problem("unknown predicate");
+    let mut descendant = None;
+    for predicate in query.general_predicates(index) {
+        match (&*predicate.operator, &predicate.args[..]) {
+            (
+                "has-descendant?",
+                [
+                    QueryPredicateArg::Capture(capture),
+                    QueryPredicateArg::String(kind),
+                    QueryPredicateArg::String(text),
+                ],
+            ) if descendant.is_none() => {
+                let Ok(text) = Regex::new(text) else {
+                    return problem("bad regex in #has-descendant?");
+                };
+                descendant = Some(Descendant {
+                    capture: *capture,
+                    kind: kind.clone(),
+                    text,
+                });
+            }
+            _ => return problem("unknown predicate"),
+        }
     }
     let quantifier = |capture: Option<u32>| {
         capture
@@ -260,7 +324,11 @@ fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String
     let Some(message) = property("message") else {
         return problem("needs (#set! message \"...\")");
     };
-    Ok(Role::Report(severity, message.into()))
+    Ok(Role::Report(Report {
+        severity,
+        message: message.into(),
+        descendant,
+    }))
 }
 
 /// The query for `pattern` in `language` (one of [`LANGUAGES`]), compiled on first use. `None` when the language
@@ -405,6 +473,25 @@ mod tests {
                     .collect()
             })
             .collect()
+    }
+
+    #[test]
+    fn descendant_conditions_look_inside_the_whole_capture() {
+        let query = r#"
+            ((throw_statement) @match
+              (#has-descendant? @match "string_literal" "(?i)stub")
+              (#set! severity "Error") (#set! message "stub"))
+        "#;
+        let code = "void f() {\n  throw E(a + std::string(\"a STUB\"));\n  throw E(\"x\" /* stub */);\n  throw Stub{};\n}\n";
+        let query = PatternQuery::new(&Cpp, query).unwrap();
+        let file = parse_source(&Cpp, "a.cpp".into(), code.to_owned()).unwrap();
+        let lines: Vec<usize> = query
+            .matches(file.tree().root_node(), file.source(), &[])
+            .iter()
+            .map(|found| found.node.start_position().row + 1)
+            .collect();
+        assert_eq!(lines, [2]);
+        assert!(PatternQuery::new(&Cpp, "((comment) @match (#has-descendant? @match \"comment\" \"(\") (#set! severity \"Info\") (#set! message \"m\"))").is_err());
     }
 
     #[test]

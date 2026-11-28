@@ -72,3 +72,8 @@ fn renamed_clones() {
 fn lint_suppressions() {
     assert_fixtures_pass(pierzu_metrics::LintSuppressions);
 }
+
+#[test]
+fn stubs() {
+    assert_fixtures_pass(pierzu_metrics::Stubs);
+}
