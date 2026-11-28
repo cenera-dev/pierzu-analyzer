@@ -24,6 +24,11 @@ fn cognitive_complexity() {
 }
 
 #[test]
+fn nesting_depth() {
+    assert_fixtures_pass(pierzu_metrics::NestingDepth);
+}
+
+#[test]
 fn function_length() {
     assert_fixtures_pass(pierzu_metrics::FunctionLength);
 }

@@ -124,7 +124,11 @@ pub enum ConstructKind {
     LetElse,
     /// C++ `?:`.
     Ternary,
+    /// A C++ `try` statement.
+    Try,
     Catch,
     /// Closures and lambdas.
     Closure,
+    /// A block with a keyword of its own: Rust `unsafe { }`, `async { }`. Not a plain `{ }`.
+    MarkedBlock,
 }

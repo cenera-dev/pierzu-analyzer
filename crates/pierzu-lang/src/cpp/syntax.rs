@@ -52,6 +52,10 @@ impl Syntax for CppSyntax {
                 ConstructKind::Ternary,
                 vec![field("consequence"), field("alternative")],
             ),
+            // A function-try-block (`void f() try { }`) is the function body, which is not a construct.
+            "try_statement" if !has_parent_of_kind(node, "function_definition") => {
+                (ConstructKind::Try, vec![field("body")])
+            }
             "catch_clause" => (ConstructKind::Catch, vec![field("body")]),
             "lambda_expression" => (ConstructKind::Closure, vec![field("body")]),
             _ => return None,

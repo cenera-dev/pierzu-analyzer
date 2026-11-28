@@ -68,6 +68,9 @@ impl Syntax for RustSyntax {
             }
             "let_declaration" => (ConstructKind::LetElse, Some(field("alternative")?)),
             "closure_expression" => (ConstructKind::Closure, field("body")),
+            "unsafe_block" | "async_block" => {
+                (ConstructKind::MarkedBlock, child_of_kind(node, "block"))
+            }
             _ => return None,
         };
         Some(Construct {

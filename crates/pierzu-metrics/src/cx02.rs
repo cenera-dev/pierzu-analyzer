@@ -71,7 +71,7 @@ fn increment(kind: ConstructKind, level: usize) -> usize {
         | ConstructKind::Ternary
         | ConstructKind::Catch => 1 + level,
         ConstructKind::ElseIf | ConstructKind::Else => 1,
-        ConstructKind::Closure => 0,
+        ConstructKind::Try | ConstructKind::Closure | ConstructKind::MarkedBlock => 0,
     }
 }
 
@@ -86,6 +86,7 @@ fn nests(kind: ConstructKind) -> bool {
         | ConstructKind::Ternary
         | ConstructKind::Catch
         | ConstructKind::Closure => true,
+        ConstructKind::Try | ConstructKind::MarkedBlock => false,
     }
 }
 

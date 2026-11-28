@@ -4,6 +4,7 @@ mod cx01;
 mod cx02;
 mod eh01;
 mod nesting;
+mod nesting_depth;
 mod presence;
 mod sz01;
 mod sz03;
@@ -14,6 +15,7 @@ mod threshold;
 pub use cx01::Cyclomatic;
 pub use cx02::Cognitive;
 pub use eh01::TypeEscapes;
+pub use nesting_depth::NestingDepth;
 use pierzu_core::Metric;
 pub use sz01::FunctionLength;
 pub use sz03::ParameterCount;
@@ -22,6 +24,7 @@ pub fn all() -> Vec<Box<dyn Metric>> {
     vec![
         Box::new(Cyclomatic),
         Box::new(Cognitive),
+        Box::new(NestingDepth),
         Box::new(FunctionLength),
         Box::new(ParameterCount),
         Box::new(TypeEscapes),

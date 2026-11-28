@@ -10,6 +10,18 @@ pub(crate) fn per_function(
     what: &str,
     measure: impl FnOnce(&dyn Language, &AnalyzedFile, &Unit) -> usize,
 ) -> Vec<Finding> {
+    per_function_at(metric, ctx, what, |language, file, unit| {
+        (measure(language, file, unit), unit.name_line)
+    })
+}
+
+/// Like [`per_function`], for a finding that points at a line of its own: `measure` gives the value and the line.
+pub(crate) fn per_function_at(
+    metric: &dyn Metric,
+    ctx: &Ctx,
+    what: &str,
+    measure: impl FnOnce(&dyn Language, &AnalyzedFile, &Unit) -> (usize, usize),
+) -> Vec<Finding> {
     let (Some(file), Some(unit)) = (ctx.file, ctx.unit) else {
         return Vec::new();
     };
@@ -19,8 +31,12 @@ pub(crate) fn per_function(
     if unit.kind != UnitKind::Function {
         return Vec::new();
     }
-    let value = measure(language, file, unit);
-    finding(metric, ctx, file.location(unit), value, what)
+    let (value, line) = measure(language, file, unit);
+    let location = Location {
+        line,
+        ..file.location(unit)
+    };
+    finding(metric, ctx, location, value, what)
 }
 
 /// The finding for `value` at `location` when it reaches a threshold, described as `"<what> <value> (threshold

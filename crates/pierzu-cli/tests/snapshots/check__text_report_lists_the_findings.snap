@@ -16,9 +16,10 @@ fixtures/CX-01/positive/cx01_above_warn.cpp:8: Warning CX-01 shapes::Grid::count
 fixtures/CX-01/positive/cx01_above_warn.rs:9: Warning CX-01 cx01_above_warn::Parser::next_token: cyclomatic complexity 14 (threshold 10)
 fixtures/CX-01/positive/cx01_at_error.cpp:7: Error CX-01 geo::Parser::parse: cyclomatic complexity 20 (threshold 20)
 fixtures/CX-01/positive/cx01_at_error.cpp:7: Warning CX-02 geo::Parser::parse: cognitive complexity 20 (threshold 15)
+fixtures/CX-01/positive/cx01_at_error.cpp:19: Warning CX-03 geo::Parser::parse: nesting depth 4 (threshold 4)
 fixtures/CX-01/positive/cx01_at_error.rs:8: Error CX-01 cx01_at_error::<Token as Display>::fmt: cyclomatic complexity 20 (threshold 20)
 fixtures/CX-01/positive/cx01_at_warn.cpp:3: Warning CX-01 classify: cyclomatic complexity 10 (threshold 10)
 fixtures/CX-01/positive/cx01_at_warn.rs:3: Warning CX-01 cx01_at_warn::classify: cyclomatic complexity 10 (threshold 10)
 fixtures/CX-01/positive/cx01_closure_counts.rs:4: Warning CX-01 cx01_closure_counts::keep_valid: cyclomatic complexity 10 (threshold 10)
 fixtures/CX-01/positive/cx01_lambda_counts.cpp:6: Warning CX-01 keep_valid: cyclomatic complexity 10 (threshold 10)
-19 findings (4 errors, 15 warnings, 0 info) in 21 files
+20 findings (4 errors, 16 warnings, 0 info) in 21 files

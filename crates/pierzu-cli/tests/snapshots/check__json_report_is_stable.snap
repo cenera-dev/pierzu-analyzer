@@ -7,9 +7,9 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
   "tool_version": "<version>",
   "summary": {
     "files": 21,
-    "findings": 19,
+    "findings": 20,
     "errors": 4,
-    "warnings": 15,
+    "warnings": 16,
     "info": 0
   },
   "findings": [
@@ -180,6 +180,18 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "severity": "Warning",
       "message": "cognitive complexity 20 (threshold 15)",
       "fingerprint": "613d21a14e14b31b8686e5fa3d495b1b67910e7c"
+    },
+    {
+      "metric": "CX-03",
+      "metric_version": 1,
+      "file": "fixtures/CX-01/positive/cx01_at_error.cpp",
+      "line": 19,
+      "unit": "geo::Parser::parse",
+      "value": 4.0,
+      "threshold": 4.0,
+      "severity": "Warning",
+      "message": "nesting depth 4 (threshold 4)",
+      "fingerprint": "e37dc1edd393b52d071070bc9899723015ce29b6"
     },
     {
       "metric": "CX-01",
