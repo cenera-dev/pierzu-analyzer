@@ -1,0 +1,14 @@
+[
+  { "file": "positive/cx03_at_warn.rs", "unit": "cx03_at_warn::find", "line": 8, "value": 4, "severity": "Warning" },
+  { "file": "positive/cx03_above_warn.rs", "unit": "cx03_above_warn::Decoder::run", "line": 15, "value": 5, "severity": "Warning" },
+  { "file": "positive/cx03_at_error.rs", "unit": "cx03_at_error::poll_all", "line": 13, "value": 6, "severity": "Error" },
+  { "file": "positive/cx03_above_error.rs", "unit": "cx03_above_error::deep", "line": 11, "value": 7, "severity": "Error" },
+  { "file": "edge/cx03_edge_expression_closure.rs", "unit": "cx03_edge_expression_closure::scale", "line": 8, "value": 4, "severity": "Warning" },
+  { "file": "edge/cx03_edge_match_arm_expression.rs", "unit": "cx03_edge_match_arm_expression::pick", "line": 9, "value": 4, "severity": "Warning" },
+  { "file": "positive/cx03_at_warn.cpp", "unit": "find", "line": 10, "value": 4, "severity": "Warning" },
+  { "file": "positive/cx03_above_warn.cpp", "unit": "codec::Decoder::run", "line": 18, "value": 5, "severity": "Warning" },
+  { "file": "positive/cx03_at_error.cpp", "unit": "poll_all", "line": 20, "value": 6, "severity": "Error" },
+  { "file": "positive/cx03_above_error.cpp", "unit": "deep", "line": 13, "value": 7, "severity": "Error" },
+  { "file": "edge/cx03_edge_braceless_bodies.cpp", "unit": "count", "line": 10, "value": 4, "severity": "Warning" },
+  { "file": "edge/cx03_edge_try_catch.cpp", "unit": "load", "line": 14, "value": 4, "severity": "Warning" }
+]
