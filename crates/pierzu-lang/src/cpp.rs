@@ -1,5 +1,6 @@
 use crate::Language;
 
+#[derive(Debug)]
 pub struct Cpp;
 
 impl Language for Cpp {

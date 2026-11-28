@@ -28,11 +28,17 @@ pub fn parse_file(path: &Path) -> Result<ParsedFile, ParseError> {
     let language = language_for_path(path).ok_or_else(|| ParseError::Unsupported {
         path: path.to_path_buf(),
     })?;
+    parse_source(language, path.to_path_buf(), read_source(path)?)
+}
+
+/// Reads `path` as text whatever its encoding: byte-order marks are honoured and invalid UTF-8 is read as
+/// Latin-1.
+pub fn read_source(path: &Path) -> Result<String, ParseError> {
     let bytes = std::fs::read(path).map_err(|cause| ParseError::Read {
         path: path.to_path_buf(),
         cause,
     })?;
-    parse_source(language, path.to_path_buf(), decode(bytes))
+    Ok(decode(bytes))
 }
 
 /// Parses `source` as `language`. Code the parser cannot read still gives a tree: see

@@ -3,7 +3,7 @@ use std::path::Path;
 
 /// Everything Pierzu needs to know about one programming language. Code above this crate never looks at a
 /// language's node kinds; it asks through this trait.
-pub trait Language: Send + Sync {
+pub trait Language: Send + Sync + std::fmt::Debug {
     /// Short lowercase name, used in output (e.g. `"rust"`).
     fn name(&self) -> &'static str;
     /// File extensions without the dot, lowercase; matched case-insensitively (`.CPP` is C++).

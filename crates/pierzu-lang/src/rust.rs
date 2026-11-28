@@ -1,5 +1,6 @@
 use crate::Language;
 
+#[derive(Debug)]
 pub struct Rust;
 
 impl Language for Rust {
