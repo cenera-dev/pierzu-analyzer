@@ -1,13 +1,19 @@
 //! Language-neutral models and engine: units, findings, the Metric trait, fingerprints.
 
+mod analyzed_file;
+mod engine;
 mod finding;
 mod fingerprint;
+mod metric;
 mod parsed_file;
 mod repo_path;
 mod unit;
 
+pub use analyzed_file::AnalyzedFile;
+pub use engine::{PARSE_ERROR, Registry, run_metrics};
 pub use finding::{Finding, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};
+pub use metric::{Ctx, Metric, MetricConfig, Scope, Thresholds};
 pub use parsed_file::ParsedFile;
 pub use repo_path::{RepoPath, RepoPathError};
 pub use unit::{Unit, UnitKind, number_duplicate_names};

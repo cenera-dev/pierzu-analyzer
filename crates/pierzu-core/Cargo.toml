@@ -9,6 +9,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+rayon.workspace = true
 sha1.workspace = true
 thiserror.workspace = true
 tree-sitter.workspace = true
+
+[dev-dependencies]
+tree-sitter-rust.workspace = true
