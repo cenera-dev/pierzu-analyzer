@@ -1,0 +1,13 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: render(&units)
+---
+File tests_and_overloads.cpp lines 1-32 name@1
+Function add lines 4-4 name@4
+Function add#2 lines 5-5 name@5
+Function add#3 lines 6-6 name@6
+Function conditional lines 13-13 name@13
+Function commented_reference lines 23-23 name@23
+Function operator== lines 24-24 name@24
+Function member_pointer lines 25-25 name@25
+Function geo::Rect::f lines 31-31 name@31

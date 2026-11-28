@@ -36,14 +36,15 @@ impl Unit {
         }
     }
 
-    pub fn function(name: String, node: Node, name_node: Node) -> Self {
+    /// Spans from `first` (the first attribute or `template` line, spec SZ-01) to the end of `function`.
+    pub fn function(name: String, first: Node, function: Node, name_node: Node) -> Self {
         Self {
             kind: UnitKind::Function,
             name,
-            start_line: node.start_position().row + 1,
-            end_line: node.end_position().row + 1,
+            start_line: first.start_position().row + 1,
+            end_line: function.end_position().row + 1,
             name_line: name_node.start_position().row + 1,
-            bytes: node.byte_range(),
+            bytes: first.start_byte()..function.end_byte(),
         }
     }
 }

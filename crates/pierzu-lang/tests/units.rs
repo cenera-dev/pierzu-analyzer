@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used)]
 
 use pierzu_core::Unit;
-use pierzu_lang::{Language, Rust, parse_source};
+use pierzu_lang::{Cpp, Language, Rust, parse_source};
 use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ fn units(language: &dyn Language, fixture_name: &str, path: &str) -> Vec<Unit> {
         .unwrap()
         .with_name_path(PathBuf::from(path));
     assert!(
-        !file.has_parse_errors(),
+        !language.has_parse_errors(&file),
         "{fixture_name} must parse cleanly"
     );
     language.extract_units(&file)
@@ -54,5 +54,14 @@ fn rust_units() {
     for (fixture_name, path) in cases {
         let name = fixture_name.trim_end_matches(".rs");
         insta::assert_snapshot!(name, render(&units(&Rust, fixture_name, path)));
+    }
+}
+
+#[test]
+fn cpp_units() {
+    for fixture_name in ["classes.cpp", "declarators.cpp", "tests_and_overloads.cpp"] {
+        let name = fixture_name.replace('.', "_");
+        let units = units(&Cpp, fixture_name, &format!("src/{fixture_name}"));
+        insta::assert_snapshot!(name, render(&units));
     }
 }

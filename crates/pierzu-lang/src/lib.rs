@@ -6,6 +6,7 @@ mod language;
 mod parse;
 mod paths;
 mod rust;
+mod walk;
 
 pub use cpp::Cpp;
 pub use discover::{Discovery, SourceFile, discover, is_generated};

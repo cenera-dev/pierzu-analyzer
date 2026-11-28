@@ -26,6 +26,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// The file's function units in source order, with qualified names (no `#N` suffixes yet).
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit>;
 
+    /// Whether the parser had to recover from code it could not read. A language may accept shapes its grammar
+    /// can't express (C++: the Catch2 `TEST_CASE(...) {}` form).
+    fn has_parse_errors(&self, file: &ParsedFile) -> bool {
+        file.has_parse_errors()
+    }
+
     /// The file unit first, then the functions in source order, repeated names numbered.
     fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
         let mut units = vec![Unit::file(self.file_unit_name(file), file)];

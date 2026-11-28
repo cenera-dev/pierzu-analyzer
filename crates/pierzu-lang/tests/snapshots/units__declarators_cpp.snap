@@ -1,0 +1,28 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: render(&units)
+---
+File declarators.cpp lines 1-53 name@1
+Function plain lines 2-2 name@2
+Function pointer lines 3-3 name@3
+Function reference lines 4-4 name@4
+Function function_pointer lines 5-5 name@5
+Function trailing lines 6-6 name@6
+Function specialized lines 8-9 name@9
+Function Box::operator new lines 13-13 name@13
+Function Box::operator() lines 14-14 name@14
+Function Box::operator< lines 15-15 name@15
+Function Box::only_char lines 20-20 name@20
+Function geo::Rect::operator bool lines 23-23 name@23
+Function exported lines 26-26 name@26
+Function outer lines 29-33 name@29
+Function outer::Local::method lines 31-31 name@31
+Function (anonymous)::anonymous_member lines 36-36 name@36
+Function Conversions::operator char lines 40-40 name@40
+Function Conversions::operator const char* lines 41-41 name@41
+Function Conversions::operator int& lines 42-42 name@42
+Function Conversions::Conversions lines 43-43 name@43
+Function calling_convention lines 47-47 name@47
+Function operator new[] lines 48-48 name@48
+Function Callbacks::operator std::function<void(int)> lines 51-51 name@51
+Function Callbacks::operator std::function<void(double)> lines 52-52 name@52

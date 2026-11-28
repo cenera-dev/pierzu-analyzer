@@ -1,0 +1,106 @@
+//! A tree walk that knows the names enclosing each node (modules, namespaces, types, functions), shared by the
+//! languages' unit extraction.
+
+use tree_sitter::{Node, TreeCursor};
+
+pub(crate) struct Visit<'tree> {
+    /// Names added for everything inside the node, outermost first.
+    pub scope: Vec<String>,
+    /// The node whose children are walked next; `None` skips everything inside.
+    pub inside: Option<Node<'tree>>,
+}
+
+impl<'tree> Visit<'tree> {
+    pub fn descend(node: Node<'tree>) -> Self {
+        Self::enter(Vec::new(), node)
+    }
+
+    pub fn enter(scope: Vec<String>, inside: Node<'tree>) -> Self {
+        Self {
+            scope,
+            inside: Some(inside),
+        }
+    }
+
+    pub fn skip() -> Self {
+        Self {
+            scope: Vec::new(),
+            inside: None,
+        }
+    }
+}
+
+enum Step<'tree> {
+    Visit(Node<'tree>),
+    Leave(usize),
+}
+
+/// Visits the named nodes below `root` in source order, telling `visit` the names around each one. It keeps its
+/// own stack instead of recursing, so a deeply nested file (a long `else if` chain, a huge expression) can't
+/// overflow the thread's stack.
+pub(crate) fn walk_scopes<'tree>(
+    root: Node<'tree>,
+    mut scope: Vec<String>,
+    mut visit: impl FnMut(Node<'tree>, &[String]) -> Visit<'tree>,
+) {
+    let mut stack = Vec::new();
+    push_children(&mut stack, root);
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::Leave(count) => scope.truncate(scope.len() - count),
+            Step::Visit(node) => {
+                let Visit {
+                    scope: added,
+                    inside,
+                } = visit(node, &scope);
+                let Some(inside) = inside else {
+                    continue;
+                };
+                if !added.is_empty() {
+                    stack.push(Step::Leave(added.len()));
+                    scope.extend(added);
+                }
+                push_children(&mut stack, inside);
+            }
+        }
+    }
+}
+
+fn push_children<'tree>(stack: &mut Vec<Step<'tree>>, node: Node<'tree>) {
+    let start = stack.len();
+    let mut cursor = node.walk();
+    stack.extend(node.named_children(&mut cursor).map(Step::Visit));
+    stack[start..].reverse();
+}
+
+/// Moves `cursor` past the current node's subtree to the next node inside `root`; `false` when there is none.
+pub(crate) fn next_outside_subtree(cursor: &mut TreeCursor, root: Node) -> bool {
+    loop {
+        if cursor.node() == root {
+            return false;
+        }
+        if cursor.goto_next_sibling() {
+            return true;
+        }
+        if !cursor.goto_parent() {
+            return false;
+        }
+    }
+}
+
+/// `name` under `scope`, joined with `::`; just `name` when nothing encloses it.
+pub(crate) fn qualified(scope: &[String], name: &str) -> String {
+    if scope.is_empty() {
+        name.to_string()
+    } else {
+        format!("{}::{name}", scope.join("::"))
+    }
+}
+
+/// Source text with runs of whitespace collapsed to one space, so a name never spans lines.
+pub(crate) fn collapsed_text(source: &str, node: Node) -> String {
+    source[node.byte_range()]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}

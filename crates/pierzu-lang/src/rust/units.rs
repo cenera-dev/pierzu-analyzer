@@ -1,6 +1,7 @@
 //! Function units of a Rust file and their qualified names.
 
 use crate::paths::normalize;
+use crate::walk::{Visit, collapsed_text, qualified, walk_scopes};
 use pierzu_core::{ParsedFile, Unit};
 use std::path::{Component, Path, PathBuf};
 use tree_sitter::Node;
@@ -9,78 +10,51 @@ use tree_sitter::Node;
 /// Trait method signatures have no body and are not units; closures are part of their function. Macro bodies are
 /// opaque token trees, so functions written inside a macro are not seen.
 pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
-    let mut walk = Walk {
+    let names = Names {
         source: file.source(),
-        scope: module_path(file.name_path()),
-        units: Vec::new(),
     };
-    walk.run(file.tree().root_node());
-    walk.units
-}
-
-struct Walk<'a> {
-    source: &'a str,
-    /// Names enclosing the current node: module path, then modules, impls, traits and functions.
-    scope: Vec<String>,
-    units: Vec<Unit>,
-}
-
-/// Work left to do. The walk keeps its own stack instead of recursing, so a deeply nested file (a long
-/// `else if` chain, a huge expression) can't overflow the thread's stack.
-enum Step<'tree> {
-    Visit(Node<'tree>),
-    PopScope,
-}
-
-impl Walk<'_> {
-    fn run(&mut self, root: Node) {
-        let mut stack = Vec::new();
-        push_children(&mut stack, root);
-        while let Some(step) = stack.pop() {
-            match step {
-                Step::PopScope => {
-                    self.scope.pop();
-                }
-                Step::Visit(node) => self.visit(node, &mut stack),
+    let mut units = Vec::new();
+    let scope = module_path(file.name_path());
+    walk_scopes(file.tree().root_node(), scope, |node, scope| {
+        let field = |name| node.child_by_field_name(name);
+        match node.kind() {
+            "function_item" => {
+                let Some(name_node) = field("name") else {
+                    return Visit::descend(node);
+                };
+                let name = names.identifier(name_node);
+                units.push(Unit::function(
+                    qualified(scope, &name),
+                    first_attribute(node).unwrap_or(node),
+                    node,
+                    name_node,
+                ));
+                Visit::enter(vec![name], node)
             }
+            // A `mod x;` declaration has no body and adds nothing. A body whose owner has no readable name (code the
+            // parser had to recover from) is still walked, without an extra scope, so its functions stay units.
+            "mod_item" | "trait_item" => Visit {
+                scope: field("name")
+                    .map(|name| names.identifier(name))
+                    .into_iter()
+                    .collect(),
+                inside: field("body"),
+            },
+            "impl_item" => Visit {
+                scope: names.impl_name(node).into_iter().collect(),
+                inside: field("body"),
+            },
+            _ => Visit::descend(node),
         }
-    }
+    });
+    units
+}
 
-    fn visit<'tree>(&mut self, node: Node<'tree>, stack: &mut Vec<Step<'tree>>) {
-        let (scope, body) = match node.kind() {
-            "function_item" => (self.function(node), Some(node)),
-            "mod_item" | "trait_item" => (
-                node.child_by_field_name("name")
-                    .map(|name| self.identifier(name)),
-                node.child_by_field_name("body"),
-            ),
-            "impl_item" => (self.impl_name(node), node.child_by_field_name("body")),
-            _ => (None, Some(node)),
-        };
-        // A `mod x;` declaration has no body and adds nothing. A body whose owner has no readable name (code the
-        // parser had to recover from) is still walked, just without an extra scope, so its functions stay units.
-        let Some(body) = body else {
-            return;
-        };
-        if let Some(scope) = scope {
-            self.scope.push(scope);
-            stack.push(Step::PopScope);
-        }
-        push_children(stack, body);
-    }
+struct Names<'a> {
+    source: &'a str,
+}
 
-    fn function(&mut self, node: Node) -> Option<String> {
-        let name_node = node.child_by_field_name("name")?;
-        let name = self.identifier(name_node);
-        self.units
-            .push(Unit::function(self.qualified(&name), node, name_node));
-        Some(name)
-    }
-
-    fn qualified(&self, name: &str) -> String {
-        format!("{}::{name}", self.scope.join("::"))
-    }
-
+impl Names<'_> {
     /// `Parser` for an inherent impl, `<Parser as Display>` for a trait impl; generic arguments are dropped.
     fn impl_name(&self, node: Node) -> Option<String> {
         let ty = self.type_name(node.child_by_field_name("type")?);
@@ -132,18 +106,24 @@ impl Walk<'_> {
         text.strip_prefix("r#").unwrap_or(text).to_string()
     }
 
-    /// Source text with runs of whitespace collapsed to one space, so a name never spans lines.
     fn text(&self, node: Node) -> String {
-        let text = &self.source[node.byte_range()];
-        text.split_whitespace().collect::<Vec<_>>().join(" ")
+        collapsed_text(self.source, node)
     }
 }
 
-fn push_children<'tree>(stack: &mut Vec<Step<'tree>>, node: Node<'tree>) {
-    let start = stack.len();
-    let mut cursor = node.walk();
-    stack.extend(node.named_children(&mut cursor).map(Step::Visit));
-    stack[start..].reverse();
+/// The earliest `#[...]` directly above `item`; doc comments between attributes don't end the run.
+fn first_attribute(item: Node) -> Option<Node> {
+    let mut first = None;
+    let mut sibling = item.prev_sibling();
+    while let Some(node) = sibling {
+        match node.kind() {
+            "attribute_item" => first = Some(node),
+            "line_comment" | "block_comment" => {}
+            _ => break,
+        }
+        sibling = node.prev_sibling();
+    }
+    first
 }
 
 fn has_child(node: Node, kind: &str) -> bool {
