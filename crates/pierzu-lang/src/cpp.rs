@@ -29,6 +29,10 @@ impl Language for Cpp {
         &syntax::CppSyntax
     }
 
+    fn is_comment(&self, node: tree_sitter::Node) -> bool {
+        node.kind() == "comment"
+    }
+
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit> {
         units::function_units(file)
     }

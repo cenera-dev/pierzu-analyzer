@@ -12,6 +12,9 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     fn grammar(&self) -> tree_sitter::Language;
     fn syntax(&self) -> &'static dyn Syntax;
 
+    /// Doc comments are comments too; lines of code are counted around them.
+    fn is_comment(&self, node: tree_sitter::Node) -> bool;
+
     /// Must not depend on the folder being analyzed; lookups stop at `project_root`. Default: the file name.
     fn name_path(&self, path: &Path, _project_root: &Path) -> PathBuf {
         path.file_name().map(PathBuf::from).unwrap_or_default()

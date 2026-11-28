@@ -27,6 +27,10 @@ impl Language for Rust {
         &syntax::RustSyntax
     }
 
+    fn is_comment(&self, node: tree_sitter::Node) -> bool {
+        matches!(node.kind(), "line_comment" | "block_comment")
+    }
+
     fn name_path(&self, path: &Path, project_root: &Path) -> PathBuf {
         units::crate_relative_path(path, project_root)
     }
