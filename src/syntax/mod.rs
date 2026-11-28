@@ -1,6 +1,7 @@
 pub mod c;
 pub mod functions;
 pub mod parameters;
+pub mod rust;
 
 use std::path::Path;
 use tree_sitter::{Node, Parser, Tree};

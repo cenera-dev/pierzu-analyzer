@@ -1,0 +1,64 @@
+use super::Syntax;
+use tree_sitter::Node;
+
+pub struct RustSyntax;
+
+impl Syntax for RustSyntax {
+    fn is_function(&self, node: Node) -> bool {
+        node.kind() == "function_item"
+    }
+
+    fn function_name(&self, func: Node, source: &str) -> String {
+        func.child_by_field_name("name")
+            .and_then(|n| n.utf8_text(source.as_bytes()).ok())
+            .unwrap_or("?")
+            .to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+
+    use super::*;
+    use crate::syntax::functions::find_functions;
+    use crate::syntax::{Language, parse};
+
+    const SAMPLE: &str = r#"
+fn add(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+struct Point;
+
+impl Point {
+    fn new() -> Self {
+        Point
+    }
+}
+"#;
+
+    #[test]
+    fn finds_free_functions_and_methods() {
+        let tree = parse(Language::Rust, SAMPLE);
+        let mut functions = Vec::new();
+        find_functions(&RustSyntax, tree.root_node(), SAMPLE, &mut functions);
+
+        let names: Vec<&str> = functions.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["add", "new"]);
+        assert_eq!(functions[1].start_line, 9);
+    }
+
+    #[test]
+    fn trait_signatures_are_not_functions() {
+        let src = r#"
+trait Shape {
+    fn area(&self) -> u32;
+}
+"#;
+        let tree = parse(Language::Rust, src);
+        let mut functions = Vec::new();
+        find_functions(&RustSyntax, tree.root_node(), src, &mut functions);
+
+        assert!(functions.is_empty());
+    }
+}
