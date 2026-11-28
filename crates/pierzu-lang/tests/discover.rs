@@ -1,7 +1,7 @@
 //! File discovery on a real directory tree.
 
-// Helpers outside `#[test]` functions aren't covered by clippy.toml's test allowance; this whole file is a test.
-#![allow(clippy::unwrap_used)]
+// Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
+#![cfg(test)]
 
 use pierzu_lang::{PathPatterns, discover, discover_ignoring};
 use std::fs;

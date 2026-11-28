@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use pierzu_core::{AnalyzedFile, Finding, Metric, Registry, RepoPath, Unit, UnitKind, run_metrics};
 use pierzu_lang::{Language, Rust, language_for_path, parse_file, parse_source};
 use std::path::Path;

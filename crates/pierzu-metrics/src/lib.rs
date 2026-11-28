@@ -16,7 +16,6 @@ mod renamed_clones;
 mod skipped_tests;
 mod stubs;
 mod swallowed_errors;
-#[cfg(test)]
 mod test_support;
 mod threshold;
 mod unsafe_code;

@@ -1,7 +1,7 @@
 //! pierzu-git against real temporary repositories.
 
-// Shared helpers below fail the test at once (clippy.toml only allows unwrap inside `#[test]` fns).
-#![allow(clippy::unwrap_used)]
+// Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
+#![cfg(test)]
 
 mod support;
 

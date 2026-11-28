@@ -1,4 +1,5 @@
-#![allow(clippy::unwrap_used)]
+// Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
+#![cfg(test)]
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
