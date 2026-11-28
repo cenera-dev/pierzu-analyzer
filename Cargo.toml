@@ -9,6 +9,9 @@ license = "Unlicense"
 publish = false
 
 [workspace.dependencies]
+pierzu-core = { path = "crates/pierzu-core" }
+thiserror = "2.0.21"
+
 # Parsing. Exact pins: a grammar built for another tree-sitter ABI only fails at runtime.
 # `pierzu-lang` has a smoke test that loads both grammars.
 tree-sitter = "=0.27.2"

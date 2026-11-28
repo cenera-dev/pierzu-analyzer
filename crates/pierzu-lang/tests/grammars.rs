@@ -1,20 +1,14 @@
 //! The pinned grammars load with the pinned tree-sitter and parse realistic Rust and C++ cleanly.
 
-use tree_sitter::{Language, Parser};
+use pierzu_lang::{Cpp, Language, Rust, parse_source};
 
 /// Loading a grammar fails if it was built for another tree-sitter ABI; parsing the samples below without
-/// ERROR nodes checks that the pinned grammar versions handle the syntax Pierzu relies on.
-fn assert_parses_cleanly(language: Language, source: &str) {
-    let mut parser = Parser::new();
-    assert!(
-        parser.set_language(&language).is_ok(),
-        "grammar was built for another tree-sitter ABI"
-    );
-    let tree = parser.parse(source, None);
-    assert!(
-        tree.is_some_and(|t| !t.root_node().has_error()),
-        "sample has parse errors"
-    );
+/// ERROR nodes checks that the pinned grammar versions handle the syntax Pierzu relies on. Going through
+/// `parse_source` checks the grammar each `Language` actually hands out.
+fn assert_parses_cleanly(language: &dyn Language, source: &str) {
+    let file = parse_source(language, "sample".into(), source.to_string())
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(!file.has_parse_errors(), "sample has parse errors");
 }
 
 const RUST_SAMPLE: &str = r#"
@@ -130,10 +124,10 @@ return sum;
 
 #[test]
 fn rust_grammar_parses_realistic_code() {
-    assert_parses_cleanly(tree_sitter_rust::LANGUAGE.into(), RUST_SAMPLE);
+    assert_parses_cleanly(&Rust, RUST_SAMPLE);
 }
 
 #[test]
 fn cpp_grammar_parses_realistic_code() {
-    assert_parses_cleanly(tree_sitter_cpp::LANGUAGE.into(), CPP_SAMPLE);
+    assert_parses_cleanly(&Cpp, CPP_SAMPLE);
 }
