@@ -1,0 +1,5 @@
+# One exact toolchain for local builds and CI, so a new Rust release can't turn `clippy -D warnings` red on
+# unchanged code. Upgrade on purpose by editing this file.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
