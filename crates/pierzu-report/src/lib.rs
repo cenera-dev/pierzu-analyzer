@@ -6,7 +6,7 @@ mod text;
 pub use json::json;
 pub use text::text;
 
-use pierzu_core::{Finding, Health, Severity};
+use pierzu_core::{Comparison, Finding, Health, Severity};
 
 /// What one analysis found. `findings` must be in the engine's order (sorted by file, line, metric), so every
 /// report of the same code is byte-identical.
@@ -20,6 +20,10 @@ pub struct Analysis<'a> {
     pub health: &'a Health,
     /// How many findings inline suppressions removed.
     pub suppressed: usize,
+    /// The comparison with the baseline; `None` when there is no baseline to compare with.
+    pub ratchet: Option<&'a Comparison>,
+    /// The findings and files cover part of the project (a change); the score still covers all of it.
+    pub scoped: bool,
 }
 
 #[derive(Default)]
@@ -46,7 +50,9 @@ impl Analysis<'_> {
 #[cfg(test)]
 pub(crate) mod sample {
     use super::*;
-    use pierzu_core::{FindingBasics, Location, RepoPath};
+    use pierzu_core::{
+        BaselineEntry, Change, FindingBasics, Location, MetricVersionChange, RepoPath,
+    };
 
     pub fn finding(file: &str, line: usize, value: f64, severity: Severity) -> Finding {
         Finding::measured(
@@ -74,6 +80,8 @@ pub(crate) mod sample {
             skipped: &[],
             health,
             suppressed: 1,
+            ratchet: None,
+            scoped: false,
         }
     }
 
@@ -88,6 +96,41 @@ pub(crate) mod sample {
         let files =
             sizes.map(|(file, lines_of_code)| (RepoPath::new(file).unwrap(), lines_of_code));
         Health::new(files, findings)
+    }
+
+    /// One of each kind of change, a new finding whose metric changed version, and that version change.
+    pub fn comparison() -> Comparison {
+        let change = |unit: &str, baseline_value, value, fails| Change {
+            fingerprint: format!("{unit}-fingerprint"),
+            metric: "CX-01",
+            file: "src/a.rs".to_owned(),
+            line: 3,
+            unit: unit.to_owned(),
+            value,
+            baseline_value,
+            fails,
+        };
+        Comparison {
+            new: vec![
+                change("crate::added", None, 12.0, true),
+                change("crate::recounted", None, 11.0, false),
+            ],
+            worse: vec![change("crate::grown", Some(12.0), 15.0, true)],
+            improved: vec![change("crate::shrunk", Some(15.0), 12.5, false)],
+            fixed: vec![BaselineEntry {
+                fingerprint: "gone-fingerprint".to_owned(),
+                metric: "ER-02".to_owned(),
+                file: "src/b.rs".to_owned(),
+                unit: "crate::gone".to_owned(),
+                value: 1.0,
+            }],
+            version_changes: vec![MetricVersionChange {
+                metric: "CX-01".to_owned(),
+                baseline_version: Some(1),
+                version: 2,
+            }],
+            unmeasured_in_baseline: vec!["src/c.rs".to_owned()],
+        }
     }
 
     pub fn findings() -> Vec<Finding> {

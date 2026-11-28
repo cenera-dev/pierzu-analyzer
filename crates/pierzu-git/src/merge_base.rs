@@ -33,6 +33,19 @@ impl Repo {
         Err(self.failed(&args, &output))
     }
 
+    /// Whether a tracked file differs from `HEAD` in the working tree or the index. Untracked files (build
+    /// output, reports) and submodules don't count; the index is not refreshed.
+    pub fn has_uncommitted_changes(&self) -> Result<bool, GitError> {
+        let stdout = self.run_ok(&[
+            "--no-optional-locks",
+            "status",
+            "--porcelain",
+            "--untracked-files=no",
+            "--ignore-submodules",
+        ])?;
+        Ok(!stdout.is_empty())
+    }
+
     fn is_shallow(&self) -> Result<bool, GitError> {
         let stdout = self.run_ok(&["rev-parse", "--is-shallow-repository"])?;
         Ok(first_line(&stdout) == "true")

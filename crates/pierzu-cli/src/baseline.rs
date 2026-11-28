@@ -110,9 +110,13 @@ fn write(path: &Path, baseline: &Baseline) -> Result<(), String> {
     }
     std::fs::write(&partial, json)
         .and_then(|()| std::fs::rename(&partial, path))
-        .map_err(|error| {
-            let _ = std::fs::remove_file(&partial);
-            cannot(&error)
+        .map_err(|error| match std::fs::remove_file(&partial) {
+            Err(left) if left.kind() != ErrorKind::NotFound => format!(
+                "{}; {} is left behind: {left}",
+                cannot(&error),
+                partial.display()
+            ),
+            _ => cannot(&error),
         })
 }
 

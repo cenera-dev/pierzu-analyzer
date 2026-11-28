@@ -37,6 +37,11 @@ pub enum GitError {
     UnrelatedHistories { base: String },
     #[error("`{path}` is a submodule at {commit}: it has no file contents in this repository")]
     Submodule { path: String, commit: Commit },
+    #[error("{}: cannot write the files of a commit there: {cause}", dest.display())]
+    Export {
+        dest: PathBuf,
+        cause: std::io::Error,
+    },
     #[error("unexpected output from `git {command}`: {detail}")]
     UnexpectedOutput {
         command: &'static str,

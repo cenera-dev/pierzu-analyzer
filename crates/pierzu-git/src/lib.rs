@@ -6,6 +6,7 @@
 mod diff;
 mod error;
 mod exclude;
+mod export;
 mod merge_base;
 mod repo;
 

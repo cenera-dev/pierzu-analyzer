@@ -1,5 +1,5 @@
 //! Language-neutral models and engine: units, findings, the Metric trait, fingerprints, suppressions, the
-//! baseline.
+//! baseline and the ratchet.
 
 mod analyzed_file;
 mod baseline;
@@ -10,6 +10,7 @@ mod fingerprint;
 mod health_score;
 mod metric;
 mod parsed_file;
+mod ratchet;
 mod repo_path;
 mod suppression;
 mod unit;
@@ -23,6 +24,7 @@ pub use fingerprint::{Occurrence, fingerprint};
 pub use health_score::{BEST_SCORE, FileHealth, Health};
 pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};
 pub use parsed_file::{ParsedFile, error_nodes};
+pub use ratchet::{Change, Comparison, MetricVersionChange, compare};
 pub use repo_path::{RepoPath, RepoPathError};
 pub use suppression::{
     BAD_SUPPRESSION, BAD_SUPPRESSION_VERSION, BUILT_IN_METRICS, MetricIds, SUPPRESSION_MARKER,

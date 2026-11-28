@@ -14,7 +14,8 @@ pub struct Analyzed {
     pub loaded: Loaded,
     /// In the engine's order, after suppressions and `allow_in`.
     pub findings: Vec<Finding>,
-    pub suppressed: usize,
+    /// The findings inline suppressions removed.
+    pub suppressed: Vec<Finding>,
     /// Every metric Pierzu has (enabled or not) and the built-in findings, with their versions.
     pub metric_versions: BTreeMap<String, u32>,
     config: Config,
@@ -26,20 +27,27 @@ pub struct Analyzed {
 /// Unreadable files are printed as warnings on stderr. Finding no file to analyze is an error, so a wrong path
 /// can't pass a CI gate.
 pub fn analyze(path: &Path) -> Result<Analyzed, String> {
-    let project_root = pierzu_lang::project_root(path);
-    let metrics = pierzu_metrics::all();
-    let config = Config::load(&project_root, &metrics)?;
-    let loaded =
-        pierzu_lang::load_ignoring(path, &config.ignore).map_err(|error| error.to_string())?;
-    for error in &loaded.errors {
+    let analyzed = analyze_any(path)?;
+    for error in &analyzed.loaded.errors {
         eprintln!("pierzu: warning: {error}");
     }
-    if loaded.files.is_empty() {
+    if analyzed.loaded.files.is_empty() {
         return Err(format!(
             "{}: no Rust or C++ files to analyze",
             path.display()
         ));
     }
+    Ok(analyzed)
+}
+
+/// [`analyze`], where finding no file is a valid answer (a folder a pull request adds had none at its base),
+/// leaving the unreadable files (`loaded.errors`) for the caller to report.
+pub fn analyze_any(path: &Path) -> Result<Analyzed, String> {
+    let project_root = pierzu_lang::project_root(path);
+    let metrics = pierzu_metrics::all();
+    let config = Config::load(&project_root, &metrics)?;
+    let loaded =
+        pierzu_lang::load_ignoring(path, &config.ignore).map_err(|error| error.to_string())?;
     let mut metric_versions: BTreeMap<String, u32> = metrics
         .iter()
         .map(|metric| (metric.id().to_owned(), metric.version()))
@@ -73,6 +81,11 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
 }
 
 impl Analyzed {
+    /// Files with code the parser could not read.
+    pub fn unparsed(&self) -> &BTreeSet<String> {
+        &self.unparsed
+    }
+
     /// Whether this run would have found the findings of `metric` in `file`: the file is under the analyzed
     /// path and fully parsed, the metric ran, and `allow_in` doesn't hide it there.
     pub fn observes(&self, metric: &str, file: &str) -> bool {

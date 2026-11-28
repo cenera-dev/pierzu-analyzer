@@ -4,12 +4,16 @@ mod analysis;
 mod baseline;
 mod check;
 mod config;
+mod pull_request;
 
 use clap::{Parser, Subcommand};
 use std::io::{ErrorKind, Write};
 use std::process::ExitCode;
 
-/// Exit code for a tool error (bad arguments, a path that can't be analyzed). Clap uses it for usage errors too.
+/// Exit code when the findings are new or worse than the baseline's.
+const RATCHET_FAILED: u8 = 1;
+/// Exit code for a tool error (bad arguments, a path that can't be analyzed, git failures). Clap uses it for
+/// usage errors too.
 const TOOL_ERROR: u8 = 2;
 
 #[derive(Parser)]
@@ -25,7 +29,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Analyze the files under a path and print the findings.
+    /// Analyze the files under a path, print the findings and compare them with the baseline.
     Check(check::Args),
     /// Write `.pierzu/baseline.json`: the findings the ratchet accepts.
     Baseline(baseline::Args),
@@ -34,10 +38,11 @@ enum Command {
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Check(args) => check::run(&args),
-        Command::Baseline(args) => baseline::run(&args),
+        Command::Baseline(args) => baseline::run(&args).map(|()| true),
     };
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(RATCHET_FAILED),
         Err(error) => {
             eprintln!("pierzu: {error}");
             ExitCode::from(TOOL_ERROR)

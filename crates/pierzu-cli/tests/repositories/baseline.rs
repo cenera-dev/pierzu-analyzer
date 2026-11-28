@@ -1,10 +1,6 @@
 //! `pierzu baseline` and `pierzu baseline --prune` on real temporary repositories.
 
-#![allow(clippy::unwrap_used)]
-
-mod support;
-
-use support::{InRepo, TempRepo, stderr, stdout};
+use crate::support::{TempRepo, pierzu, read, stderr, stdout};
 
 /// Cyclomatic complexity 4: a Warning with `warn = 4`.
 fn complex(name: &str) -> String {
@@ -31,7 +27,7 @@ fn said(what: &str) -> String {
 }
 
 fn baseline(repo: &TempRepo) -> serde_json::Value {
-    serde_json::from_str(&repo.read(".pierzu/baseline.json")).unwrap()
+    serde_json::from_str(&read(repo, ".pierzu/baseline.json")).unwrap()
 }
 
 #[test]
@@ -44,7 +40,7 @@ fn writes_every_warning_with_the_commit_and_metric_versions() {
         "pub fn g(x: Option<u8>) -> u8 {\n    x.unwrap()\n}\n",
     );
     repo.commit("start");
-    let output = repo.pierzu(&["baseline", "."]);
+    let output = pierzu(&repo, &["baseline", "."]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), said("wrote 2 entries"));
     let baseline = baseline(&repo);
@@ -71,10 +67,10 @@ fn writes_the_same_bytes_twice() {
     repo.write("pierzu.toml", CONFIG);
     repo.write("src/a.rs", complex("f"));
     repo.commit("start");
-    repo.pierzu(&["baseline", "."]);
-    let first = repo.read(".pierzu/baseline.json");
-    repo.pierzu(&["baseline", "src"]);
-    assert_eq!(repo.read(".pierzu/baseline.json"), first);
+    pierzu(&repo, &["baseline", "."]);
+    let first = read(&repo, ".pierzu/baseline.json");
+    pierzu(&repo, &["baseline", "src"]);
+    assert_eq!(read(&repo, ".pierzu/baseline.json"), first);
 }
 
 #[test]
@@ -84,9 +80,9 @@ fn a_baseline_of_a_folder_keeps_the_entries_of_other_folders() {
     repo.write("src/a.rs", complex("f"));
     repo.write("lib/b.rs", complex("g"));
     repo.commit("start");
-    repo.pierzu(&["baseline", "."]);
+    pierzu(&repo, &["baseline", "."]);
     repo.write("src/a.rs", format!("{}{}", complex("f"), complex("h")));
-    let output = repo.pierzu(&["baseline", "src"]);
+    let output = pierzu(&repo, &["baseline", "src"]);
     assert_eq!(stdout(&output), said("wrote 3 entries"));
     assert_eq!(
         entries(&baseline(&repo)),
@@ -106,14 +102,14 @@ fn prune_removes_fixed_entries_only() {
     repo.write("src/b.rs", complex("kept"));
     repo.write("lib/c.rs", complex("outside"));
     repo.commit("start");
-    repo.pierzu(&["baseline", "."]);
+    pierzu(&repo, &["baseline", "."]);
     let commit = baseline(&repo)["commit"].clone();
 
     repo.write("src/a.rs", "pub fn fixed() {}\n");
     repo.write("src/b.rs", format!("{}{}", complex("kept"), complex("new")));
     repo.write("lib/c.rs", "pub fn outside() {}\n");
     repo.commit("fix one, add one");
-    let output = repo.pierzu(&["baseline", "src", "--prune"]);
+    let output = pierzu(&repo, &["baseline", "src", "--prune"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), said("removed 1 fixed entry"));
     let pruned = baseline(&repo);
@@ -132,7 +128,7 @@ fn prune_removes_fixed_entries_only() {
 fn prune_without_a_baseline_is_a_tool_error() {
     let repo = TempRepo::new("baseline-prune-missing");
     repo.write("src/a.rs", complex("f"));
-    let output = repo.pierzu(&["baseline", ".", "--prune"]);
+    let output = pierzu(&repo, &["baseline", ".", "--prune"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
         stderr(&output).contains("no baseline to prune"),
@@ -146,7 +142,7 @@ fn an_unreadable_baseline_is_a_tool_error() {
     let repo = TempRepo::new("baseline-corrupt");
     repo.write("src/a.rs", complex("f"));
     repo.write(".pierzu/baseline.json", "{\"version\": 7}");
-    let output = repo.pierzu(&["baseline", ".", "--prune"]);
+    let output = pierzu(&repo, &["baseline", ".", "--prune"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
         stderr(&output).contains("baseline format version 7 is not supported"),
@@ -163,7 +159,7 @@ fn entries_the_run_could_not_observe_are_kept() {
     repo.write("src/b.rs", complex("allowed"));
     repo.write("src/c.rs", complex("unparsed"));
     repo.commit("start");
-    repo.pierzu(&["baseline", "."]);
+    pierzu(&repo, &["baseline", "."]);
     let all = entries(&baseline(&repo));
     assert_eq!(all.len(), 3);
 
@@ -174,12 +170,12 @@ fn entries_the_run_could_not_observe_are_kept() {
         "pierzu.toml",
         "[metrics.CX-01]\nwarn = 4\nallow_in = [\"/src/b.rs\"]\n",
     );
-    let output = repo.pierzu(&["baseline", ".", "--prune"]);
+    let output = pierzu(&repo, &["baseline", ".", "--prune"]);
     assert_eq!(stdout(&output), said("removed 0 fixed entries"));
     repo.write("pierzu.toml", "[metrics.CX-01]\nenabled = false\n");
-    let output = repo.pierzu(&["baseline", ".", "--prune"]);
+    let output = pierzu(&repo, &["baseline", ".", "--prune"]);
     assert_eq!(stdout(&output), said("removed 0 fixed entries"));
-    let output = repo.pierzu(&["baseline", "."]);
+    let output = pierzu(&repo, &["baseline", "."]);
     assert_eq!(stdout(&output), said("wrote 3 entries"));
     assert_eq!(entries(&baseline(&repo)), all);
 }
@@ -191,12 +187,10 @@ fn a_folder_baseline_is_refused_when_a_kept_metric_changed_version() {
     repo.write("src/a.rs", complex("f"));
     repo.write("lib/b.rs", complex("g"));
     repo.commit("start");
-    repo.pierzu(&["baseline", "."]);
-    let older = repo
-        .read(".pierzu/baseline.json")
-        .replace("\"CX-01\": 1", "\"CX-01\": 0");
+    pierzu(&repo, &["baseline", "."]);
+    let older = read(&repo, ".pierzu/baseline.json").replace("\"CX-01\": 1", "\"CX-01\": 0");
     repo.write(".pierzu/baseline.json", &older);
-    let output = repo.pierzu(&["baseline", "src"]);
+    let output = pierzu(&repo, &["baseline", "src"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
         stderr(&output).contains(
@@ -205,15 +199,15 @@ fn a_folder_baseline_is_refused_when_a_kept_metric_changed_version() {
         "{}",
         stderr(&output)
     );
-    assert_eq!(repo.read(".pierzu/baseline.json"), older);
-    assert_eq!(repo.pierzu(&["baseline", "."]).status.code(), Some(0));
+    assert_eq!(read(&repo, ".pierzu/baseline.json"), older);
+    assert_eq!(pierzu(&repo, &["baseline", "."]).status.code(), Some(0));
 }
 
 #[test]
 fn a_repository_without_commits_records_no_commit_and_no_warning() {
     let repo = TempRepo::new("baseline-unborn");
     repo.write("src/a.rs", complex("f"));
-    let output = repo.pierzu(&["baseline", "."]);
+    let output = pierzu(&repo, &["baseline", "."]);
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(stderr(&output), "");
     assert!(baseline(&repo)["commit"].is_null());

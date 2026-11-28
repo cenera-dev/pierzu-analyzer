@@ -1,0 +1,134 @@
+---
+source: crates/pierzu-report/src/json.rs
+expression: json(&analysis).unwrap()
+---
+{
+  "version": 4,
+  "tool_version": "0.0.0-test",
+  "summary": {
+    "files": 4,
+    "findings": 2,
+    "errors": 1,
+    "warnings": 1,
+    "info": 0,
+    "suppressed": 1,
+    "score": 96
+  },
+  "findings": [
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "src/a.rs",
+      "line": 3,
+      "unit": "crate::run",
+      "value": 12.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 12 (threshold 10)",
+      "fingerprint": "6a581bbed042a1c3439a92176a8df888be6f394f"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "src/b.rs",
+      "line": 7,
+      "unit": "crate::run",
+      "value": 25.0,
+      "threshold": 10.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 25 (threshold 10)",
+      "fingerprint": "12c319e993572b03c07169815b0bba313cbb8148"
+    }
+  ],
+  "files": [
+    {
+      "file": "src/a.rs",
+      "lines_of_code": 120,
+      "score": 97
+    },
+    {
+      "file": "src/b.rs",
+      "lines_of_code": 40,
+      "score": 90
+    },
+    {
+      "file": "src/c.rs",
+      "lines_of_code": 30,
+      "score": 100
+    },
+    {
+      "file": "tests/t.rs",
+      "lines_of_code": 0,
+      "score": 100
+    }
+  ],
+  "skipped": [],
+  "ratchet": {
+    "passed": false,
+    "new": [
+      {
+        "fingerprint": "crate::added-fingerprint",
+        "metric": "CX-01",
+        "file": "src/a.rs",
+        "line": 3,
+        "unit": "crate::added",
+        "value": 12.0,
+        "baseline_value": null,
+        "fails": true
+      },
+      {
+        "fingerprint": "crate::recounted-fingerprint",
+        "metric": "CX-01",
+        "file": "src/a.rs",
+        "line": 3,
+        "unit": "crate::recounted",
+        "value": 11.0,
+        "baseline_value": null,
+        "fails": false
+      }
+    ],
+    "worse": [
+      {
+        "fingerprint": "crate::grown-fingerprint",
+        "metric": "CX-01",
+        "file": "src/a.rs",
+        "line": 3,
+        "unit": "crate::grown",
+        "value": 15.0,
+        "baseline_value": 12.0,
+        "fails": true
+      }
+    ],
+    "improved": [
+      {
+        "fingerprint": "crate::shrunk-fingerprint",
+        "metric": "CX-01",
+        "file": "src/a.rs",
+        "line": 3,
+        "unit": "crate::shrunk",
+        "value": 12.5,
+        "baseline_value": 15.0,
+        "fails": false
+      }
+    ],
+    "fixed": [
+      {
+        "fingerprint": "gone-fingerprint",
+        "metric": "ER-02",
+        "file": "src/b.rs",
+        "unit": "crate::gone",
+        "value": 1.0
+      }
+    ],
+    "version_changes": [
+      {
+        "metric": "CX-01",
+        "baseline_version": 1,
+        "version": 2
+      }
+    ],
+    "unmeasured_in_baseline": [
+      "src/c.rs"
+    ]
+  }
+}

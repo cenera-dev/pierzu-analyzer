@@ -93,11 +93,27 @@ impl Baseline {
         findings: impl IntoIterator<Item = &'a Finding>,
         observed: impl Fn(&BaselineEntry) -> bool,
     ) -> usize {
-        let current: HashSet<&str> = accepted(findings).map(Finding::fingerprint).collect();
-        let before = self.entries.len();
+        let fixed: HashSet<String> = self
+            .fixed(findings, observed)
+            .into_iter()
+            .map(|entry| entry.fingerprint.clone())
+            .collect();
         self.entries
-            .retain(|entry| !observed(entry) || current.contains(entry.fingerprint.as_str()));
-        before - self.entries.len()
+            .retain(|entry| !fixed.contains(&entry.fingerprint));
+        fixed.len()
+    }
+
+    /// The entries `observed` accepts that no finding at Warning or above matches any more.
+    pub fn fixed<'a>(
+        &self,
+        findings: impl IntoIterator<Item = &'a Finding>,
+        observed: impl Fn(&BaselineEntry) -> bool,
+    ) -> Vec<&BaselineEntry> {
+        let current: HashSet<&str> = accepted(findings).map(Finding::fingerprint).collect();
+        self.entries
+            .iter()
+            .filter(|entry| observed(entry) && !current.contains(entry.fingerprint.as_str()))
+            .collect()
     }
 
     /// The metrics whose version in this baseline is not the one in `current`, or that it doesn't list.
@@ -156,7 +172,7 @@ impl From<&Finding> for BaselineEntry {
 }
 
 /// The findings a baseline holds: Warning and above.
-fn accepted<'a>(
+pub(crate) fn accepted<'a>(
     findings: impl IntoIterator<Item = &'a Finding>,
 ) -> impl Iterator<Item = &'a Finding> {
     findings

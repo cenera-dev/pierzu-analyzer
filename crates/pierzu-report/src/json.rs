@@ -1,9 +1,9 @@
 use crate::Analysis;
-use pierzu_core::{FileHealth, Finding};
+use pierzu_core::{BaselineEntry, Change, Comparison, FileHealth, Finding};
 use serde::Serialize;
 
 /// The version of the JSON shape. Any change to the shape bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 3;
+const JSON_VERSION: u32 = 4;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -14,6 +14,95 @@ struct Output<'a> {
     files: Vec<JsonFile<'a>>,
     /// Files or folders that could not be analyzed, so a consumer knows the result is incomplete.
     skipped: &'a [String],
+    ratchet: Option<JsonRatchet<'a>>,
+}
+
+#[derive(Serialize)]
+struct JsonRatchet<'a> {
+    passed: bool,
+    new: Vec<JsonChange<'a>>,
+    worse: Vec<JsonChange<'a>>,
+    improved: Vec<JsonChange<'a>>,
+    fixed: Vec<JsonFixed<'a>>,
+    version_changes: Vec<JsonVersionChange<'a>>,
+    unmeasured_in_baseline: &'a [String],
+}
+
+#[derive(Serialize)]
+struct JsonChange<'a> {
+    fingerprint: &'a str,
+    metric: &'a str,
+    file: &'a str,
+    line: usize,
+    unit: &'a str,
+    value: f64,
+    baseline_value: Option<f64>,
+    fails: bool,
+}
+
+#[derive(Serialize)]
+struct JsonFixed<'a> {
+    fingerprint: &'a str,
+    metric: &'a str,
+    file: &'a str,
+    unit: &'a str,
+    value: f64,
+}
+
+impl<'a> From<&'a BaselineEntry> for JsonFixed<'a> {
+    fn from(entry: &'a BaselineEntry) -> Self {
+        Self {
+            fingerprint: &entry.fingerprint,
+            metric: &entry.metric,
+            file: &entry.file,
+            unit: &entry.unit,
+            value: entry.value,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct JsonVersionChange<'a> {
+    metric: &'a str,
+    baseline_version: Option<u32>,
+    version: u32,
+}
+
+impl<'a> From<&'a Comparison> for JsonRatchet<'a> {
+    fn from(comparison: &'a Comparison) -> Self {
+        let changes = |changes: &'a [Change]| {
+            changes
+                .iter()
+                .map(|change| JsonChange {
+                    fingerprint: &change.fingerprint,
+                    metric: change.metric,
+                    file: &change.file,
+                    line: change.line,
+                    unit: &change.unit,
+                    value: change.value,
+                    baseline_value: change.baseline_value,
+                    fails: change.fails,
+                })
+                .collect()
+        };
+        Self {
+            passed: comparison.passed(),
+            new: changes(&comparison.new),
+            worse: changes(&comparison.worse),
+            improved: changes(&comparison.improved),
+            fixed: comparison.fixed.iter().map(JsonFixed::from).collect(),
+            version_changes: comparison
+                .version_changes
+                .iter()
+                .map(|change| JsonVersionChange {
+                    metric: &change.metric,
+                    baseline_version: change.baseline_version,
+                    version: change.version,
+                })
+                .collect(),
+            unmeasured_in_baseline: &comparison.unmeasured_in_baseline,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -95,6 +184,7 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
         findings: analysis.findings.iter().map(JsonFinding::from).collect(),
         files: analysis.health.files.iter().map(JsonFile::from).collect(),
         skipped: analysis.skipped,
+        ratchet: analysis.ratchet.map(JsonRatchet::from),
     };
     let mut text = serde_json::to_string_pretty(&output)?;
     text.push('\n');
@@ -104,12 +194,24 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sample;
+    use crate::{Analysis, sample};
 
     #[test]
     fn shape_is_stable() {
         let findings = sample::findings();
         let health = sample::health(&findings);
         insta::assert_snapshot!(json(&sample::analysis(&findings, &health)).unwrap());
+    }
+
+    #[test]
+    fn ratchet_shape_is_stable() {
+        let findings = sample::findings();
+        let health = sample::health(&findings);
+        let comparison = sample::comparison();
+        let analysis = Analysis {
+            ratchet: Some(&comparison),
+            ..sample::analysis(&findings, &health)
+        };
+        insta::assert_snapshot!(json(&analysis).unwrap());
     }
 }

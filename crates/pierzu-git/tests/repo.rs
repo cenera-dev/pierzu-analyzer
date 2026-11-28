@@ -370,3 +370,36 @@ fn exclusions_apply_to_a_real_diff() {
         ]
     );
 }
+
+#[test]
+fn exports_a_commit_without_touching_the_working_tree_or_index() {
+    let repo = repo_with_feature_branch("export", [("src/a.rs", "old\n"), ("docs/b.md", "b\n")]);
+    repo.write("src/a.rs", "new\n");
+    repo.write("src/c.rs", "c\n");
+    repo.commit("feature work");
+    repo.write("src/a.rs", "uncommitted\n");
+    repo.git(&["add", "src/a.rs"]);
+    let opened = open(&repo);
+    let base = opened.merge_base("main").unwrap();
+    let dest = repo.path().with_extension("exported");
+    let _ = std::fs::remove_dir_all(&dest);
+
+    opened.export(&base, &dest).unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(dest.join("src/a.rs")).unwrap(),
+        "old\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dest.join("docs/b.md")).unwrap(),
+        "b\n"
+    );
+    assert!(!dest.join("src/c.rs").exists());
+    assert!(dest.join(".git").is_dir());
+    assert_eq!(
+        std::fs::read_to_string(repo.path().join("src/a.rs")).unwrap(),
+        "uncommitted\n"
+    );
+    assert_eq!(repo.git(&["diff", "--cached", "--name-only"]), "src/a.rs");
+    std::fs::remove_dir_all(&dest).unwrap();
+}

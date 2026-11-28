@@ -119,6 +119,24 @@ impl Repo {
     ///
     /// Messages are in English (`LC_ALL=C`) so warnings can be recognised.
     pub(crate) fn run(&self, args: &[&str]) -> Result<Output, GitError> {
+        self.command(args).output().map_err(spawn_error)
+    }
+
+    /// [`run_ok`](Self::run_ok) on the index file `index` instead of the repository's own.
+    pub(crate) fn run_ok_with_index(
+        &self,
+        args: &[&str],
+        index: &Path,
+    ) -> Result<Vec<u8>, GitError> {
+        let output = self
+            .command(args)
+            .env("GIT_INDEX_FILE", index)
+            .output()
+            .map_err(spawn_error)?;
+        self.stdout_of_success(args, output)
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
         let mut command = Command::new("git");
         command
             .arg("-C")
@@ -130,17 +148,15 @@ impl Repo {
         for var in REPO_ENV_VARS {
             command.env_remove(var);
         }
-        command.output().map_err(|cause| {
-            if cause.kind() == std::io::ErrorKind::NotFound {
-                GitError::GitNotFound
-            } else {
-                GitError::Spawn { cause }
-            }
-        })
+        command
     }
 
     pub(crate) fn run_ok(&self, args: &[&str]) -> Result<Vec<u8>, GitError> {
         let output = self.run(args)?;
+        self.stdout_of_success(args, output)
+    }
+
+    fn stdout_of_success(&self, args: &[&str], output: Output) -> Result<Vec<u8>, GitError> {
         if output.status.success() {
             Ok(output.stdout)
         } else {
@@ -191,6 +207,14 @@ impl Repo {
         } else {
             Err(self.failed(&args, &output))
         }
+    }
+}
+
+fn spawn_error(cause: std::io::Error) -> GitError {
+    if cause.kind() == std::io::ErrorKind::NotFound {
+        GitError::GitNotFound
+    } else {
+        GitError::Spawn { cause }
     }
 }
 

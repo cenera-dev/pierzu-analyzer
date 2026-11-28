@@ -132,7 +132,8 @@ pub struct Suppressed {
     /// malformed, misplaced or names an unknown metric, an Info when it is well formed but covers no finding of
     /// an enabled metric. In the engine's order.
     pub findings: Vec<Finding>,
-    pub suppressed: usize,
+    /// The findings suppressions removed, in the engine's order.
+    pub suppressed: Vec<Finding>,
 }
 
 /// Applies the suppression comments of `files` (sorted by path, as loaded) to `findings` (see
@@ -146,12 +147,9 @@ pub fn apply_suppressions(
         .iter()
         .map(|file| vec![false; file.suppression_comments().len()])
         .collect();
-    let before = findings.len();
-    let mut kept: Vec<Finding> = findings
+    let (suppressed, mut kept): (Vec<Finding>, Vec<Finding>) = findings
         .into_iter()
-        .filter(|finding| !suppress(files, finding, &mut used))
-        .collect();
-    let suppressed = before - kept.len();
+        .partition(|finding| suppress(files, finding, &mut used));
     let problems: Vec<Finding> = files
         .iter()
         .zip(&used)
@@ -428,7 +426,7 @@ mod tests {
             finding("CX-01", "c", 7),
         ];
         let result = apply(&files, findings);
-        assert_eq!(result.suppressed, 3);
+        assert_eq!(result.suppressed.len(), 3);
         assert_eq!(
             kept(&result),
             [("CX-02", "a", 2, WARNING), ("CX-01", "c", 7, WARNING)]
@@ -444,7 +442,7 @@ mod tests {
             finding("ER-02", "c", 8),
         ];
         let result = apply(&files, findings);
-        assert_eq!(result.suppressed, 2);
+        assert_eq!(result.suppressed.len(), 2);
         assert_eq!(kept(&result), [("ER-02", "c", 8, WARNING)]);
     }
 
@@ -455,7 +453,7 @@ mod tests {
             " pierzu-ignore ER-02: checked above",
         )])];
         let result = apply(&files, vec![finding("ER-02", "b", 9)]);
-        assert_eq!(result.suppressed, 1);
+        assert_eq!(result.suppressed.len(), 1);
         assert!(result.findings.is_empty());
     }
 
@@ -464,7 +462,7 @@ mod tests {
         let files = [file(vec![above(8, " pierzu-ignore ER-02: r", 9..=10)])];
         let findings = vec![finding("ER-02", "c", 10), finding("ER-02", "c", 11)];
         let result = apply(&files, findings);
-        assert_eq!(result.suppressed, 1);
+        assert_eq!(result.suppressed.len(), 1);
         assert_eq!(kept(&result), [("ER-02", "c", 11, WARNING)]);
     }
 
@@ -477,10 +475,10 @@ mod tests {
         )])];
         let findings = vec![finding("ER-02", "crate", 7), finding("CX-01", "c", 7)];
         let result = apply(&files, findings);
-        assert_eq!(result.suppressed, 2);
+        assert_eq!(result.suppressed.len(), 2);
         let impl_below = [file(vec![above(16, " pierzu-ignore ER-02: r", 17..=21)])];
         let result = apply(&impl_below, vec![finding("ER-02", "d", 20)]);
-        assert_eq!(result.suppressed, 0);
+        assert_eq!(result.suppressed.len(), 0);
     }
 
     #[test]
@@ -488,7 +486,7 @@ mod tests {
         let files = [file(vec![above(1, " pierzu-ignore IN-01: tracked", 3..=3)])];
         let findings = vec![finding("IN-01", "crate", 2), finding("IN-01", "crate", 4)];
         let result = apply(&files, findings);
-        assert_eq!(result.suppressed, 1);
+        assert_eq!(result.suppressed.len(), 1);
         assert_eq!(kept(&result), [("IN-01", "crate", 4, WARNING)]);
     }
 
@@ -500,7 +498,7 @@ mod tests {
         ])];
         let findings = vec![finding("CX-01", "d", 20), finding("ER-02", "d", 20)];
         let result = apply(&files, findings);
-        assert_eq!(result.suppressed, 2);
+        assert_eq!(result.suppressed.len(), 2);
         assert!(result.findings.is_empty());
     }
 
@@ -514,7 +512,7 @@ mod tests {
             comment(17, " pierzu-ignore DU-01: disabled"),
         ])];
         let result = apply(&files, vec![finding("CX-01", "d", 20)]);
-        assert_eq!(result.suppressed, 0);
+        assert_eq!(result.suppressed.len(), 0);
         assert_eq!(
             kept(&result),
             [
@@ -536,7 +534,7 @@ mod tests {
             comment(19, " pierzu-ignore XX-01, YY-02: typos"),
         ])];
         let result = apply(&files, vec![finding("CX-02", "a", 2)]);
-        assert_eq!(result.suppressed, 1);
+        assert_eq!(result.suppressed.len(), 1);
         let messages: Vec<_> = result.findings.iter().map(Finding::message).collect();
         assert_eq!(
             messages,
@@ -552,7 +550,7 @@ mod tests {
                 .unwrap();
         let files = [file(vec![comment(1, " pierzu-ignore CX-01"), trailing])];
         let result = apply(&files, vec![finding("CX-01", "a", 2)]);
-        assert_eq!(result.suppressed, 0);
+        assert_eq!(result.suppressed.len(), 0);
         assert_eq!(
             kept(&result),
             [
