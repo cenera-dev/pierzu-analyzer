@@ -1,14 +1,31 @@
-[package]
-name = "pierzu"
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "Unlicense"
+publish = false
 
-[dependencies]
-anyhow = "1.0.104"
-clap = { version = "4.6.9", features = ["derive"] }
-ignore = "0.4.34"
-rayon = "1.12"
-streaming-iterator = "0.1.9"
-tree-sitter = "0.27.2"
-tree-sitter-c = "0.24.2"
-tree-sitter-rust = "0.24.2"
+[workspace.dependencies]
+# Parsing. Exact pins: a grammar built for another tree-sitter ABI only fails at runtime.
+# `pierzu-lang` has a smoke test that loads both grammars.
+tree-sitter = "=0.27.2"
+tree-sitter-rust = "=0.24.2"
+tree-sitter-cpp = "=0.23.4"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# No panicking shortcuts outside tests (clippy.toml allows them in tests).
+unwrap_used = "warn"
+expect_used = "warn"
+
+# The grammars' generated parser.c files are huge; debug info for them only slows linking and grows target/.
+[profile.dev.package.tree-sitter-rust]
+debug = false
+
+[profile.dev.package.tree-sitter-cpp]
+debug = false
