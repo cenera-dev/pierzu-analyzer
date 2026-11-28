@@ -1,6 +1,7 @@
+mod syntax;
 mod units;
 
-use crate::Language;
+use crate::{Language, Syntax};
 use pierzu_core::{ParsedFile, Unit};
 use std::path::{Path, PathBuf};
 
@@ -18,6 +19,10 @@ impl Language for Rust {
 
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_rust::LANGUAGE.into()
+    }
+
+    fn syntax(&self) -> &'static dyn Syntax {
+        &syntax::RustSyntax
     }
 
     fn name_path(&self, path: &Path, project_root: &Path) -> PathBuf {

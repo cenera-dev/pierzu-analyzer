@@ -52,8 +52,8 @@ impl fmt::Display for Outcome {
     }
 }
 
-/// The languages whose fixtures are checked. C++ joins when C++ function units are extracted.
-pub const CHECKED_LANGUAGES: &[&str] = &["rust"];
+/// The languages whose fixtures are checked.
+pub const CHECKED_LANGUAGES: &[&str] = &["rust", "cpp"];
 
 /// Runs `metric` on the fixture files in `dir` written in one of `languages` (language names, e.g. `"rust"`)
 /// and compares its findings with the matching entries of `dir/expected.json`.

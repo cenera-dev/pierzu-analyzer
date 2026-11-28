@@ -74,7 +74,7 @@ fn push_children<'tree>(stack: &mut Vec<Step<'tree>>, node: Node<'tree>) {
 }
 
 /// Moves `cursor` past the current node's subtree to the next node inside `root`; `false` when there is none.
-pub(crate) fn next_outside_subtree(cursor: &mut TreeCursor, root: Node) -> bool {
+pub fn next_outside_subtree(cursor: &mut TreeCursor, root: Node) -> bool {
     loop {
         if cursor.node() == root {
             return false;

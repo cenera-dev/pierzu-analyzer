@@ -1,4 +1,4 @@
-use crate::{Cpp, Rust};
+use crate::{Cpp, Rust, Syntax};
 use pierzu_core::{ParsedFile, Unit, number_duplicate_names};
 use std::path::{Path, PathBuf};
 
@@ -9,6 +9,7 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// File extensions without the dot, lowercase; matched case-insensitively (`.CPP` is C++).
     fn extensions(&self) -> &'static [&'static str];
     fn grammar(&self) -> tree_sitter::Language;
+    fn syntax(&self) -> &'static dyn Syntax;
 
     /// Must not depend on the folder being analyzed; lookups stop at `project_root`. Default: the file name.
     fn name_path(&self, path: &Path, _project_root: &Path) -> PathBuf {
@@ -44,6 +45,15 @@ pub trait Language: Send + Sync + std::fmt::Debug {
 /// Every supported language. The extension lists must not overlap.
 pub static LANGUAGES: &[&dyn Language] = &[&Rust, &Cpp];
 
+/// The language whose [`Language::name`] is `name` (what `ParsedFile::language` holds).
+/// `None` for a name no language has.
+pub fn language_named(name: &str) -> Option<&'static dyn Language> {
+    LANGUAGES
+        .iter()
+        .copied()
+        .find(|language| language.name() == name)
+}
+
 /// The language that handles `path`, chosen by its extension.
 pub fn language_for_path(path: &Path) -> Option<&'static dyn Language> {
     let extension = path.extension()?.to_str()?;
@@ -71,6 +81,15 @@ mod tests {
         ] {
             assert_eq!(name_for(path), Some("cpp"), "{path}");
         }
+    }
+
+    #[test]
+    fn languages_are_found_by_their_unique_name() {
+        for language in LANGUAGES {
+            let found = language_named(language.name()).map(|found| found.name());
+            assert_eq!(found, Some(language.name()));
+        }
+        assert!(language_named("cobol").is_none());
     }
 
     #[test]

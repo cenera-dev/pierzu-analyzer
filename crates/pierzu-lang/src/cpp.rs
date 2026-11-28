@@ -1,6 +1,7 @@
+mod syntax;
 mod units;
 
-use crate::Language;
+use crate::{Language, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
 
 #[derive(Debug)]
@@ -22,6 +23,10 @@ impl Language for Cpp {
 
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_cpp::LANGUAGE.into()
+    }
+
+    fn syntax(&self) -> &'static dyn Syntax {
+        &syntax::CppSyntax
     }
 
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit> {

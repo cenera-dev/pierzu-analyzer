@@ -2,6 +2,7 @@
 //! functions and macro arguments excluded).
 
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Thresholds, UnitKind};
+use pierzu_lang::{Syntax, language_named, next_outside_subtree};
 use tree_sitter::Node;
 
 pub struct Cyclomatic;
@@ -34,13 +35,13 @@ impl Metric for Cyclomatic {
         let (Some(file), Some(unit)) = (ctx.file, ctx.unit) else {
             return Vec::new();
         };
-        let Some(rules) = rules_for(file.parsed().language()) else {
+        let Some(language) = language_named(file.parsed().language()) else {
             return Vec::new();
         };
         if unit.kind != UnitKind::Function {
             return Vec::new();
         }
-        let value = complexity(rules, file.node(unit)) as f64;
+        let value = complexity(language.syntax(), file.node(unit)) as f64;
         let Some((severity, threshold)) = ctx.config.thresholds.and_then(|t| t.classify(value))
         else {
             return Vec::new();
@@ -58,135 +59,66 @@ impl Metric for Cyclomatic {
     }
 }
 
-struct Rules {
-    /// Nodes whose content belongs to another unit or is opaque (macros).
-    opaque: &'static [&'static str],
-    decisions: fn(Node) -> usize,
-}
-
-fn rules_for(language: &str) -> Option<&'static Rules> {
-    match language {
-        "rust" => Some(&RUST),
-        "cpp" => Some(&CPP),
-        _ => None,
-    }
-}
-
-/// One cursor walks the function depth-first: no recursion, no allocation per node.
-fn complexity(rules: &Rules, function: Node) -> usize {
+fn complexity(syntax: &dyn Syntax, function: Node) -> usize {
     let mut total = 1;
     let mut cursor = function.walk();
-    if !cursor.goto_first_child() {
-        return total;
-    }
-    loop {
+    let mut more = cursor.goto_first_child();
+    while more {
         let node = cursor.node();
-        if !rules.opaque.contains(&node.kind()) {
-            total += (rules.decisions)(node);
-            if cursor.goto_first_child() {
-                continue;
-            }
+        let opaque = syntax.is_opaque(node);
+        if !opaque {
+            total += decisions(syntax, node);
         }
-        while !cursor.goto_next_sibling() {
-            if !cursor.goto_parent() || cursor.node() == function {
-                return total;
-            }
-        }
+        more =
+            (!opaque && cursor.goto_first_child()) || next_outside_subtree(&mut cursor, function);
     }
+    total
 }
 
-fn is_boolean_operator(node: Node, operators: &[&str]) -> bool {
-    node.child_by_field_name("operator")
-        .is_some_and(|op| operators.contains(&op.kind()))
-}
-
-static RUST: Rules = Rules {
-    opaque: &["function_item", "macro_invocation"],
-    decisions: rust_decisions,
-};
-
-fn rust_decisions(node: Node) -> usize {
-    match node.kind() {
-        "if_expression" | "while_expression" | "for_expression" => 1,
-        "match_block" => node
-            .named_children(&mut node.walk())
-            .filter(|c| c.kind() == "match_arm")
-            .count()
-            .saturating_sub(1),
-        "match_pattern" => usize::from(node.child_by_field_name("condition").is_some()),
-        "let_declaration" => usize::from(node.child_by_field_name("alternative").is_some()),
-        "binary_expression" => usize::from(is_boolean_operator(node, &["&&", "||"])),
-        "let_chain" => node
-            .children(&mut node.walk())
-            .filter(|c| c.kind() == "&&")
-            .count(),
-        _ => 0,
-    }
-}
-
-static CPP: Rules = Rules {
-    opaque: &["function_definition"],
-    decisions: cpp_decisions,
-};
-
-fn cpp_decisions(node: Node) -> usize {
-    match node.kind() {
-        "if_statement"
-        | "for_statement"
-        | "for_range_loop"
-        | "while_statement"
-        | "do_statement"
-        | "conditional_expression"
-        | "catch_clause" => 1,
-        "case_statement" => usize::from(node.child_by_field_name("value").is_some()),
-        "binary_expression" => usize::from(is_boolean_operator(node, &["&&", "||", "and", "or"])),
-        _ => 0,
-    }
+fn decisions(syntax: &dyn Syntax, node: Node) -> usize {
+    usize::from(syntax.is_conditional(node))
+        + syntax.extra_branches(node)
+        + syntax.boolean_operators(node)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pierzu_lang::parse_file;
+    use pierzu_lang::{language_for_path, parse_file};
     use std::path::Path;
 
-    /// `(name line, complexity)` of every C++ function definition in a CX-01 fixture. The fixture harness can't
-    /// check C++ until C++ function units are extracted, so the counting rules are checked here directly.
-    fn cpp_functions(fixture: &str) -> Vec<(usize, usize)> {
+    /// `(unit, complexity)` of every function in a CX-01 fixture, below threshold or not.
+    fn values(fixture: &str) -> Vec<(String, usize)> {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/CX-01")
             .join(fixture);
+        let language = language_for_path(&path).unwrap();
         let file = parse_file(&path).unwrap();
-        assert!(!file.has_parse_errors(), "{fixture}");
-        let mut found = Vec::new();
-        let mut stack = vec![file.tree().root_node()];
-        while let Some(node) = stack.pop() {
-            if node.kind() == "function_definition" {
-                let declarator = node.child_by_field_name("declarator").unwrap();
-                found.push((declarator.start_position().row + 1, complexity(&CPP, node)));
-            }
-            stack.extend(node.children(&mut node.walk()));
-        }
-        found.sort_unstable();
-        found
+        let root = file.tree().root_node();
+        language
+            .extract_units(&file)
+            .into_iter()
+            .filter(|unit| unit.kind == UnitKind::Function)
+            .map(|unit| {
+                let node = root
+                    .descendant_for_byte_range(unit.node_bytes.start, unit.node_bytes.end)
+                    .unwrap();
+                (unit.name, complexity(language.syntax(), node))
+            })
+            .collect()
     }
 
+    /// Negative fixtures give no finding, so the harness can't see an undercount there; check their values.
     #[test]
-    fn cpp_counting_rules_match_the_fixtures() {
+    fn functions_below_the_threshold_have_their_exact_values() {
         let cases = [
-            ("positive/cx01_at_warn.cpp", 3, 10),
-            ("positive/cx01_above_warn.cpp", 8, 13),
-            ("positive/cx01_at_error.cpp", 7, 20),
-            ("positive/cx01_above_error.cpp", 3, 22),
-            ("positive/cx01_lambda_counts.cpp", 6, 10),
-            ("edge/cx01_edge_default_case.cpp", 3, 10),
-            ("edge/cx01_edge_alt_operators.cpp", 3, 10),
-            ("edge/cx01_edge_if_constexpr.cpp", 4, 10),
-            ("negative/cx01_below_warn.cpp", 3, 9),
-            ("negative/cx01_not_counted.cpp", 6, 9),
+            ("negative/cx01_below_warn.cpp", 9),
+            ("negative/cx01_not_counted.cpp", 9),
         ];
-        for (fixture, line, value) in cases {
-            assert_eq!(cpp_functions(fixture), [(line, value)], "{fixture}");
+        for (fixture, expected) in cases {
+            let found = values(fixture);
+            assert_eq!(found.len(), 1, "{fixture}: {found:?}");
+            assert_eq!(found[0].1, expected, "{fixture}");
         }
     }
 }
