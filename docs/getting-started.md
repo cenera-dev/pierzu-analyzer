@@ -1,0 +1,180 @@
+# Getting started
+
+This page shows how to install Pierzu and check your first project.
+
+## Install Pierzu
+
+You need Rust (with `cargo`) and git.
+
+1. Get a copy of the Pierzu repository.
+2. Go to the folder of the copy.
+3. Install the `pierzu` program:
+
+```sh
+cargo install --path crates/pierzu-cli
+```
+
+4. Make sure that the program works:
+
+```sh
+pierzu --version
+```
+
+```text
+pierzu 0.1.0
+```
+
+## Check a Rust project
+
+The example is a small crate, `shop`:
+
+```text
+shop/
+  Cargo.toml
+  src/lib.rs
+  src/orders.rs
+  src/prices.rs
+```
+
+`src/orders.rs` has a function with many `if` statements and a function that calls `.unwrap()`:
+
+```rust
+pub fn first_item(order: &Order) -> u32 {
+    *order.items.first().unwrap()
+}
+```
+
+Go to the project folder. Run `pierzu check` with the folder to analyze:
+
+```sh
+pierzu check .
+```
+
+```text
+src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
+src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/orders.rs: health 88/100
+src/prices.rs: health 91/100
+7 findings (0 errors, 7 warnings, 0 info) in 3 files
+health 89/100
+```
+
+Pierzu found 7 problems. The project health is 89 of 100.
+[Reading the report](reading-the-report.md) explains each line.
+
+## Check a C++ project
+
+Pierzu uses the same command for C++. The example `geometry/src/shapes.cpp` has a complex function, a call to
+`std::abort()`, a `TODO` comment and an empty `catch` block:
+
+```cpp
+double ratio(int width, int height) {
+    try {
+        return static_cast<double>(width) / height;
+    } catch (...) {
+    }
+    return 0;
+}
+```
+
+```sh
+pierzu check .
+```
+
+```text
+src/shapes.cpp:6: Warning CX-01 geo::classify: cyclomatic complexity 10 (threshold 10)
+src/shapes.cpp:6: Error CX-02 geo::classify: cognitive complexity 26 (threshold 25)
+src/shapes.cpp:19: Warning CX-03 geo::classify: nesting depth 5 (threshold 4)
+src/shapes.cpp:31: Warning ER-02 geo::area: the call ends the program
+src/shapes.cpp:33: Info IN-01 geo::area: marker comment (TODO, FIXME, XXX, HACK)
+src/shapes.cpp:39: Info EH-01 geo::ratio: `static_cast` to a number type can truncate the value
+src/shapes.cpp:40: Warning ER-01 geo::ratio: an empty `catch` swallows the exception
+src/shapes.cpp: health 78/100
+7 findings (1 error, 4 warnings, 2 info) in 1 file
+health 78/100
+```
+
+C++ unit names use the namespace and the class, for example `geo::classify`.
+
+## Which files Pierzu reads
+
+- Rust: `.rs` files.
+- C++: `.cpp .cc .cxx .c++ .hpp .hh .hxx .h++ .h .ipp .inl .tpp .cppm .ixx`. Pierzu reads `.h` files as C++.
+
+Pierzu does not read these files:
+
+- files that your `.gitignore` files ignore,
+- hidden files and folders,
+- the `target/` folder and other Cargo build folders,
+- files with `@generated` in their first 5 lines,
+- paths in the `ignore` list of `pierzu.toml` (see [Configuration](configuration.md)).
+
+## Check one file or one folder
+
+Give a file or a folder in place of `.`:
+
+```sh
+pierzu check src/orders.rs
+pierzu check src
+```
+
+File paths in the report are always relative to the root of the git repository. The unit names do not change.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | The check passed. Without a baseline, the findings do not change the exit code. |
+| `1` | The ratchet failed: there are new or worse findings. See [Baseline and ratchet](baseline-and-ratchet.md). |
+| `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, a git error, or no files to analyze. |
+
+Examples of exit code `2`:
+
+```sh
+pierzu check missing
+```
+
+```text
+pierzu: missing: The system cannot find the file specified. (os error 2)
+```
+
+```sh
+pierzu check empty
+```
+
+```text
+pierzu: empty: no Rust or C++ files to analyze
+```
+
+## Get help
+
+```sh
+pierzu check --help
+```
+
+```text
+Analyze the files under a path, print the findings and compare them with the baseline
+
+Usage: pierzu.exe check [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>  A folder or a single file
+
+Options:
+      --format <FORMAT>  [default: text] [possible values: text, json]
+      --base <BASE>      The branch, tag or commit the change is for (e.g. `origin/main`): only the files changed since its merge-base with HEAD are reported, and without a committed baseline the findings are compared with that merge-base's
+  -h, --help             Print help
+```
+
+This output is from Windows, so the program name is `pierzu.exe`. On Linux and macOS, it is `pierzu`.
+
+## Next steps
+
+- [Reading the report](reading-the-report.md)
+- [Baseline and ratchet](baseline-and-ratchet.md)
+- [Continuous integration](continuous-integration.md)
