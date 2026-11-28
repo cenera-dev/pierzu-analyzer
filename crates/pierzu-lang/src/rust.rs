@@ -6,6 +6,7 @@ mod test_code;
 mod units;
 
 use crate::ignore_comments::after_double_slash;
+use crate::pattern::pattern_sources;
 use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit};
 use std::ops::Range;
@@ -72,14 +73,7 @@ impl Language for Rust {
     }
 
     fn pattern_source(&self, pattern: Pattern) -> Option<&'static str> {
-        Some(match pattern {
-            Pattern::UnsafeCode => include_str!("../queries/rust/unsafe_code.scm"),
-            Pattern::SwallowedErrors => include_str!("../queries/rust/swallowed_errors.scm"),
-            Pattern::PanickingShortcuts => {
-                include_str!("../queries/rust/panicking_shortcuts.scm")
-            }
-            Pattern::Stubs => include_str!("../queries/rust/stubs.scm"),
-        })
+        Some(pattern_sources!("rust", pattern))
     }
 
     fn lint_suppressions(&self, file: &ParsedFile) -> Vec<LintSuppression> {

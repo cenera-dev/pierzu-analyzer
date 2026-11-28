@@ -35,6 +35,25 @@ impl Pattern {
     }
 }
 
+/// The query source of `pattern` in `queries/<language>/` of this crate. A macro because `include_str!` only takes
+/// a literal path; the file of each pattern is named once, here.
+macro_rules! pattern_sources {
+    ($language:literal, $pattern:expr) => {
+        match $pattern {
+            $crate::Pattern::UnsafeCode => pattern_sources!(@file $language, "unsafe_code"),
+            $crate::Pattern::SwallowedErrors => pattern_sources!(@file $language, "swallowed_errors"),
+            $crate::Pattern::PanickingShortcuts => {
+                pattern_sources!(@file $language, "panicking_shortcuts")
+            }
+            $crate::Pattern::Stubs => pattern_sources!(@file $language, "stubs"),
+        }
+    };
+    (@file $language:literal, $rule:literal) => {
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/queries/", $language, "/", $rule, ".scm"))
+    };
+}
+pub(crate) use pattern_sources;
+
 /// One match of a [`Pattern`] in a subtree.
 #[derive(Debug, Clone)]
 pub struct PatternMatch<'a> {

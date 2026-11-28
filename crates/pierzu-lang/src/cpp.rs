@@ -7,6 +7,7 @@ mod units;
 
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
+use crate::pattern::pattern_sources;
 use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
 use std::ops::Range;
@@ -62,14 +63,7 @@ impl Language for Cpp {
     }
 
     fn pattern_source(&self, pattern: Pattern) -> Option<&'static str> {
-        Some(match pattern {
-            Pattern::UnsafeCode => include_str!("../queries/cpp/unsafe_code.scm"),
-            Pattern::SwallowedErrors => include_str!("../queries/cpp/swallowed_errors.scm"),
-            Pattern::PanickingShortcuts => {
-                include_str!("../queries/cpp/panicking_shortcuts.scm")
-            }
-            Pattern::Stubs => include_str!("../queries/cpp/stubs.scm"),
-        })
+        Some(pattern_sources!("cpp", pattern))
     }
 
     fn lint_suppressions(&self, file: &ParsedFile) -> Vec<LintSuppression> {
