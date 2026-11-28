@@ -82,7 +82,7 @@ fn project_score(files: &[FileHealth]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Location;
+    use crate::{FindingBasics, Location};
 
     fn finding(file: &str, severity: Severity) -> Finding {
         let location = Location {
@@ -90,7 +90,18 @@ mod tests {
             file: RepoPath::new(file).unwrap(),
             line: 1,
         };
-        Finding::measured("CX-01", 1, location, "", 1.0, None, severity, String::new())
+        Finding::measured(
+            FindingBasics {
+                metric: "CX-01",
+                metric_version: 1,
+                location,
+                severity,
+                message: String::new(),
+            },
+            "",
+            1.0,
+            None,
+        )
     }
 
     fn health(files: &[(&str, usize)], findings: &[Finding]) -> Health {

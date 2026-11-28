@@ -1,6 +1,6 @@
 //! What value metrics share: comparing a measured value with the configured thresholds.
 
-use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, Unit, UnitKind};
+use pierzu_core::{AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, Unit, UnitKind};
 use pierzu_lang::{Language, language_named};
 
 /// The finding of a per-unit metric that measures functions only: `measure` gives the function's value.
@@ -36,42 +36,43 @@ pub(crate) fn per_function_at(
         line,
         ..file.location(unit)
     };
-    finding(metric, ctx, location, value, what)
+    finding(metric, ctx, Measured::new(location, what, value))
 }
 
-/// The finding for `value` at `location` when it reaches a threshold, described as `"<what> <value> (threshold
-/// <threshold>)"`.
-pub(crate) fn finding(
-    metric: &dyn Metric,
-    ctx: &Ctx,
-    location: Location,
-    value: usize,
-    what: &str,
-) -> Vec<Finding> {
-    discriminated_finding(metric, ctx, location, "", value, what)
+/// A value measured at `location`, described as `"<what> <value>"`.
+pub(crate) struct Measured<'a> {
+    pub location: Location,
+    /// Tells apart several findings of one metric in one unit; `""` when there is at most one.
+    pub discriminator: &'a str,
+    pub what: &'a str,
+    pub value: usize,
 }
 
-/// [`finding`] with a fingerprint discriminator, for metrics that report several findings per unit.
-pub(crate) fn discriminated_finding(
-    metric: &dyn Metric,
-    ctx: &Ctx,
-    location: Location,
-    discriminator: &str,
-    value: usize,
-    what: &str,
-) -> Vec<Finding> {
-    let value = value as f64;
+impl<'a> Measured<'a> {
+    /// The one finding a metric reports on a unit.
+    pub fn new(location: Location, what: &'a str, value: usize) -> Self {
+        Self {
+            location,
+            discriminator: "",
+            what,
+            value,
+        }
+    }
+}
+
+/// The finding for a measured value that reaches a threshold, described as `"<what> <value> (threshold
+/// <threshold>)"`. Values beyond `u32::MAX` count as `u32::MAX`.
+pub(crate) fn finding(metric: &dyn Metric, ctx: &Ctx, measured: Measured) -> Vec<Finding> {
+    let value = f64::from(u32::try_from(measured.value).unwrap_or(u32::MAX));
     let Some((severity, threshold)) = ctx.config.thresholds.and_then(|t| t.classify(value)) else {
         return Vec::new();
     };
+    let message = format!("{} {value} (threshold {threshold})", measured.what);
+    let basics = FindingBasics::of(metric, measured.location, severity, message);
     vec![Finding::measured(
-        metric.id(),
-        metric.version(),
-        location,
-        discriminator,
+        basics,
+        measured.discriminator,
         value,
         Some(threshold),
-        severity,
-        format!("{what} {value} (threshold {threshold})"),
     )]
 }

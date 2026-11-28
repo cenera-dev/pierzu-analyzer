@@ -2,8 +2,9 @@
 #![cfg(test)]
 
 use pierzu_core::{
-    AnalyzedFile, Ctx, Finding, Location, Metric, MetricConfig, PARSE_ERROR, ParsedFile, Registry,
-    RepoPath, Scope, Severity, TestCode, Thresholds, Unit, UnitKind, run_metrics,
+    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, PARSE_ERROR,
+    ParsedFile, Registry, RepoPath, Scope, Severity, TestCode, Thresholds, Unit, UnitKind,
+    run_metrics,
 };
 use std::ops::Range;
 use std::path::PathBuf;
@@ -95,14 +96,16 @@ impl Metric for Probe {
             ctx.config.thresholds.unwrap().warn
         );
         vec![Finding::measured(
-            self.id,
-            1,
-            location,
+            FindingBasics {
+                metric: self.id,
+                metric_version: 1,
+                location,
+                severity: Severity::Info,
+                message,
+            },
             "",
             1.0,
             None,
-            Severity::Info,
-            message,
         )]
     }
 }
@@ -160,14 +163,16 @@ impl Metric for EveryLine {
                     ..file.location(file.file_unit().unwrap())
                 };
                 Finding::measured(
-                    self.id,
-                    1,
-                    location,
+                    FindingBasics {
+                        metric: self.id,
+                        metric_version: 1,
+                        location,
+                        severity: Severity::Info,
+                        message: String::new(),
+                    },
                     "",
                     1.0,
                     None,
-                    Severity::Info,
-                    String::new(),
                 )
             })
             .collect()

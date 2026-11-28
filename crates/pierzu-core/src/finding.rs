@@ -1,7 +1,7 @@
 //! What metrics report: findings and their severity.
 
-use crate::RepoPath;
 use crate::fingerprint::{Occurrence, fingerprint};
+use crate::{Metric, RepoPath};
 
 /// How serious a finding is. Ordered: `Info < Warning < Error`, so `severity >= Severity::Warning` works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -58,25 +58,52 @@ pub struct Finding {
     fingerprint: String,
 }
 
+/// What every finding says: which metric reports it, where, how serious it is and why.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FindingBasics {
+    pub metric: &'static str,
+    pub metric_version: u32,
+    pub location: Location,
+    pub severity: Severity,
+    pub message: String,
+}
+
+impl FindingBasics {
+    /// What `metric` reports at `location`.
+    pub fn of(
+        metric: &dyn Metric,
+        location: Location,
+        severity: Severity,
+        message: String,
+    ) -> Self {
+        Self {
+            metric: metric.id(),
+            metric_version: metric.version(),
+            location,
+            severity,
+            message,
+        }
+    }
+}
+
 impl Finding {
     /// A value metric's finding: `value` was measured on the unit, `threshold` is the limit it crossed.
     ///
     /// `discriminator` tells apart several findings of one metric in one unit. Most value metrics have at
     /// most one finding per unit and pass `""`; clone metrics pass the clone group's hash.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "each is a distinct field of the finding; their types keep them from being swapped"
-    )]
     pub fn measured(
-        metric: &'static str,
-        metric_version: u32,
-        location: Location,
+        basics: FindingBasics,
         discriminator: &str,
         value: f64,
         threshold: Option<f64>,
-        severity: Severity,
-        message: String,
     ) -> Self {
+        let FindingBasics {
+            metric,
+            metric_version,
+            location,
+            severity,
+            message,
+        } = basics;
         debug_assert!(location.line >= 1, "finding lines are 1-based");
         let fingerprint = fingerprint(metric, &location.file, &location.unit, discriminator);
         Self {
@@ -93,24 +120,8 @@ impl Finding {
 
     /// A presence rule's finding (value `1.0`, no threshold). `occurrence` tells it apart from other matches
     /// in the same unit; get it from [`Occurrence::number`].
-    pub fn presence(
-        metric: &'static str,
-        metric_version: u32,
-        location: Location,
-        occurrence: &Occurrence,
-        severity: Severity,
-        message: String,
-    ) -> Self {
-        Self::measured(
-            metric,
-            metric_version,
-            location,
-            occurrence.key(),
-            1.0,
-            None,
-            severity,
-            message,
-        )
+    pub fn presence(basics: FindingBasics, occurrence: &Occurrence) -> Self {
+        Self::measured(basics, occurrence.key(), 1.0, None)
     }
 
     /// Metric ID, e.g. `"CX-01"`.
@@ -175,14 +186,16 @@ mod tests {
 
     fn cx(location: Location) -> Finding {
         Finding::measured(
-            "CX-01",
-            1,
-            location,
+            FindingBasics {
+                metric: "CX-01",
+                metric_version: 1,
+                location,
+                severity: Severity::Warning,
+                message: "complex".to_owned(),
+            },
             "",
             12.0,
             Some(10.0),
-            Severity::Warning,
-            "complex".to_owned(),
         )
     }
 
@@ -233,14 +246,16 @@ mod tests {
     fn value_findings_differ_by_discriminator() {
         let group = |hash| {
             Finding::measured(
-                "DU-01",
-                1,
-                at("src/a.rs", 3),
+                FindingBasics {
+                    metric: "DU-01",
+                    metric_version: 1,
+                    location: at("src/a.rs", 3),
+                    severity: Severity::Warning,
+                    message: "clone".to_owned(),
+                },
                 hash,
                 2.0,
                 Some(2.0),
-                Severity::Warning,
-                "clone".to_owned(),
             )
         };
         assert_ne!(group("aa11").fingerprint(), group("bb22").fingerprint());
@@ -251,12 +266,14 @@ mod tests {
         let numbered = Occurrence::number(["x.unwrap()", "x.unwrap()"]);
         let presence = |o| {
             Finding::presence(
-                "ER-02",
-                1,
-                at("src/a.rs", 3),
+                FindingBasics {
+                    metric: "ER-02",
+                    metric_version: 1,
+                    location: at("src/a.rs", 3),
+                    severity: Severity::Error,
+                    message: "unwrap".to_owned(),
+                },
                 o,
-                Severity::Error,
-                "unwrap".to_owned(),
             )
         };
         let (first, second) = (presence(&numbered[0]), presence(&numbered[1]));

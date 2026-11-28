@@ -1,8 +1,8 @@
 //! Runs the registered metrics over analyzed files and returns their findings in a stable order.
 
 use crate::{
-    AnalyzedFile, Ctx, Finding, Location, Metric, MetricConfig, RepoPath, Scope, Severity,
-    TestCode, Unit,
+    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, RepoPath, Scope,
+    Severity, TestCode, Unit,
 };
 use rayon::prelude::*;
 
@@ -171,15 +171,17 @@ fn parse_error_finding(file: &AnalyzedFile) -> Option<Finding> {
         ..file.location(file.file_unit()?)
     };
     Some(Finding::measured(
-        PARSE_ERROR,
-        PARSE_ERROR_VERSION,
-        location,
+        FindingBasics {
+            metric: PARSE_ERROR,
+            metric_version: PARSE_ERROR_VERSION,
+            location,
+            severity: Severity::Info,
+            message: format!(
+                "code the parser cannot read (first at line {line}); units containing it were not measured"
+            ),
+        },
         "",
         1.0,
         None,
-        Severity::Info,
-        format!(
-            "code the parser cannot read (first at line {line}); units containing it were not measured"
-        ),
     ))
 }

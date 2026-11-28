@@ -1,6 +1,6 @@
 //! File length: the lines of code of a file outside its test code.
 
-use crate::threshold;
+use crate::threshold::{self, Measured};
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Thresholds};
 use pierzu_lang::production_loc;
 
@@ -40,9 +40,7 @@ impl Metric for FileLength {
         threshold::finding(
             self,
             ctx,
-            file.location(unit),
-            production_loc(file),
-            "file length",
+            Measured::new(file.location(unit), "file length", production_loc(file)),
         )
     }
 }

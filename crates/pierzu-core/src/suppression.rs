@@ -2,7 +2,10 @@
 //! right below it.
 
 use crate::engine::{PARSE_ERROR_VERSION, sort_findings};
-use crate::{AnalyzedFile, Finding, Location, Occurrence, PARSE_ERROR, Severity, Unit, UnitKind};
+use crate::{
+    AnalyzedFile, Finding, FindingBasics, Location, Occurrence, PARSE_ERROR, Severity, Unit,
+    UnitKind,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
@@ -243,12 +246,14 @@ fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool])
                 ..file.location(unit)
             };
             findings.push(Finding::presence(
-                BAD_SUPPRESSION,
-                BAD_SUPPRESSION_VERSION,
-                location,
+                FindingBasics {
+                    metric: BAD_SUPPRESSION,
+                    metric_version: BAD_SUPPRESSION_VERSION,
+                    location,
+                    severity,
+                    message,
+                },
                 occurrence,
-                severity,
-                message,
             ));
         }
     }
@@ -372,14 +377,16 @@ mod tests {
             line,
         };
         Finding::measured(
-            metric,
-            1,
-            location,
+            FindingBasics {
+                metric,
+                metric_version: 1,
+                location,
+                severity: Severity::Warning,
+                message: String::new(),
+            },
             "",
             12.0,
             Some(10.0),
-            Severity::Warning,
-            String::new(),
         )
     }
 

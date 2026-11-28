@@ -2,11 +2,16 @@
 //! holding two or more exact copies is not reported, even with renamed members (conservative): exact clone
 //! detection reports those copies.
 
-use crate::clones::{self, Fragment, THRESHOLDS};
+use crate::clones::{self, Comparison, Fragment, THRESHOLDS};
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope};
 use pierzu_lang::Stream;
 
 pub struct RenamedClones;
+
+const RENAMED: Comparison = Comparison {
+    stream: Stream::Normalized,
+    what: "renamed clone",
+};
 
 impl Metric for RenamedClones {
     fn id(&self) -> &'static str {
@@ -28,13 +33,9 @@ impl Metric for RenamedClones {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        clones::report(
-            self,
-            ctx,
-            Stream::Normalized,
-            "renamed clone",
-            |fragments, members| !has_exact_copies(fragments, members),
-        )
+        clones::report(self, ctx, RENAMED, |fragments, members| {
+            !has_exact_copies(fragments, members)
+        })
     }
 }
 

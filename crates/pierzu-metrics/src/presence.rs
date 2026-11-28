@@ -2,7 +2,8 @@
 //! a language's pattern; per-file rules report lines of the file unit.
 
 use pierzu_core::{
-    AnalyzedFile, Ctx, Finding, Location, Metric, Occurrence, Severity, TestCode, Unit,
+    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, Occurrence, Severity, TestCode,
+    Unit,
 };
 use pierzu_lang::{Language, Pattern, PatternMatch, language_named, pattern_query};
 
@@ -55,14 +56,8 @@ fn numbered_findings(
                 line: found.line,
                 ..file.location(unit)
             };
-            Finding::presence(
-                metric.id(),
-                metric.version(),
-                location,
-                occurrence,
-                found.severity,
-                found.message,
-            )
+            let basics = FindingBasics::of(metric, location, found.severity, found.message);
+            Finding::presence(basics, occurrence)
         })
         .collect()
 }

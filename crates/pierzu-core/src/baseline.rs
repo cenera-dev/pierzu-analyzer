@@ -171,7 +171,7 @@ fn entry_key(entry: &BaselineEntry) -> (&str, &str, &str, &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Location, RepoPath};
+    use crate::{FindingBasics, Location, RepoPath};
 
     fn finding(metric: &'static str, file: &str, unit: &str, severity: Severity) -> Finding {
         let location = Location {
@@ -180,14 +180,16 @@ mod tests {
             line: 3,
         };
         Finding::measured(
-            metric,
-            1,
-            location,
+            FindingBasics {
+                metric,
+                metric_version: 1,
+                location,
+                severity,
+                message: String::new(),
+            },
             "",
             12.0,
             Some(10.0),
-            severity,
-            String::new(),
         )
     }
 

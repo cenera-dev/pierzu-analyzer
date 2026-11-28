@@ -1,7 +1,7 @@
 //! What exact and renamed clone detection share: the candidates (blocks of measurable functions with enough code),
 //! their groups by token stream, the maximality rule, and the findings of a group.
 
-use crate::threshold;
+use crate::threshold::{self, Measured};
 use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, Thresholds, Unit};
 use pierzu_lang::{CodeLines, Language, Stream, Token, language_named, tokens};
 use rayon::prelude::*;
@@ -46,17 +46,22 @@ impl Fragment<'_> {
     }
 }
 
-/// The findings of a clone metric that compares blocks by `stream`, for the groups `reported` accepts.
+/// How a clone metric compares blocks, and what it calls a copy (`"exact clone"`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Comparison {
+    pub stream: Stream,
+    pub what: &'static str,
+}
+
+/// The findings of a clone metric, for the groups `reported` accepts.
 pub(crate) fn report(
     metric: &dyn Metric,
     ctx: &Ctx,
-    stream: Stream,
-    what: &str,
+    comparison: Comparison,
     reported: impl Fn(&[Fragment], &[usize]) -> bool,
 ) -> Vec<Finding> {
     let fragments = fragments(ctx.all_files);
-    let groups = clone_groups(&fragments, stream, reported);
-    findings(metric, ctx, &fragments, &groups, stream, what)
+    clone_groups(&fragments, comparison.stream, reported).findings(metric, ctx, comparison)
 }
 
 /// The candidates of `files`, file by file in source order.
@@ -148,11 +153,11 @@ fn hash(tokens: &[Token], stream: Stream) -> Hash {
 /// The groups of two or more candidates of one language with the same stream that `reported` accepts, members in
 /// source order, without the groups that maximality leaves to an outer one. A rejected group is dropped first, so
 /// it never hides the groups inside it.
-fn clone_groups(
-    fragments: &[Fragment],
+fn clone_groups<'f, 'a>(
+    fragments: &'f [Fragment<'a>],
     stream: Stream,
     reported: impl Fn(&[Fragment], &[usize]) -> bool,
-) -> Vec<Vec<usize>> {
+) -> CloneGroups<'f, 'a> {
     let mut by_hash: HashMap<(&str, &Hash), Vec<usize>> = HashMap::new();
     for (index, fragment) in fragments.iter().enumerate() {
         by_hash
@@ -171,10 +176,11 @@ fn clone_groups(
             group_of[member] = Some(group);
         }
     }
-    (0..groups.len())
+    let members = (0..groups.len())
         .filter(|&group| !is_implied(fragments, &groups, &group_of, group))
         .map(|group| groups[group].clone())
-        .collect()
+        .collect();
+    CloneGroups { fragments, members }
 }
 
 /// Whether each member of `group` lies inside a different member of one outer group of the same size: the
@@ -208,53 +214,56 @@ fn ancestors<'f>(fragments: &'f [Fragment], index: usize) -> impl Iterator<Item 
     std::iter::successors(fragments[index].parent, |&parent| fragments[parent].parent)
 }
 
-/// One finding per member of each group, valued at the group size, listing the other members. The
-/// discriminator is the stream's hash, numbered (`#1`, ...) when one unit holds several copies.
-fn findings(
-    metric: &dyn Metric,
-    ctx: &Ctx,
-    fragments: &[Fragment],
-    groups: &[Vec<usize>],
-    stream: Stream,
-    what: &str,
-) -> Vec<Finding> {
-    let mut findings = Vec::new();
-    for members in groups {
-        let hash = hex(fragments[members[0]].hash(stream));
-        let described: Vec<String> = members
-            .iter()
-            .map(|&member| describe(&fragments[member]))
-            .collect();
-        for (position, &member) in members.iter().enumerate() {
-            let fragment = &fragments[member];
-            let same_unit = members[..position]
+/// The clone groups found among `fragments`.
+struct CloneGroups<'f, 'a> {
+    fragments: &'f [Fragment<'a>],
+    /// Each group's members (indices into `fragments`), in source order.
+    members: Vec<Vec<usize>>,
+}
+
+impl CloneGroups<'_, '_> {
+    /// One finding per member of each group, valued at the group size, listing the other members. The
+    /// discriminator is the stream's hash, numbered (`#1`, ...) when one unit holds several copies.
+    fn findings(&self, metric: &dyn Metric, ctx: &Ctx, comparison: Comparison) -> Vec<Finding> {
+        let fragments = self.fragments;
+        let mut findings = Vec::new();
+        for members in &self.members {
+            let hash = hex(fragments[members[0]].hash(comparison.stream));
+            let described: Vec<String> = members
                 .iter()
-                .filter(|&&other| same_place(fragment, &fragments[other]))
-                .count();
-            let discriminator = match same_unit {
-                0 => hash.clone(),
-                n => format!("{hash}#{n}"),
-            };
-            let others: Vec<&str> = described
-                .iter()
-                .enumerate()
-                .filter(|&(other, _)| other != position)
-                .map(|(_, text)| text.as_str())
+                .map(|&member| describe(&fragments[member]))
                 .collect();
-            findings.extend(threshold::discriminated_finding(
-                metric,
-                ctx,
-                Location {
-                    line: fragment.line,
-                    ..fragment.file.location(fragment.unit)
-                },
-                &discriminator,
-                members.len(),
-                &format!("{what} of {}; group size", others.join(", ")),
-            ));
+            for (position, &member) in members.iter().enumerate() {
+                let fragment = &fragments[member];
+                let same_unit = members[..position]
+                    .iter()
+                    .filter(|&&other| same_place(fragment, &fragments[other]))
+                    .count();
+                let discriminator = match same_unit {
+                    0 => hash.clone(),
+                    n => format!("{hash}#{n}"),
+                };
+                let others: Vec<&str> = described
+                    .iter()
+                    .enumerate()
+                    .filter(|&(other, _)| other != position)
+                    .map(|(_, text)| text.as_str())
+                    .collect();
+                let what = format!("{} of {}; group size", comparison.what, others.join(", "));
+                let measured = Measured {
+                    location: Location {
+                        line: fragment.line,
+                        ..fragment.file.location(fragment.unit)
+                    },
+                    discriminator: &discriminator,
+                    what: &what,
+                    value: members.len(),
+                };
+                findings.extend(threshold::finding(metric, ctx, measured));
+            }
         }
+        findings
     }
-    findings
 }
 
 fn hex(hash: &Hash) -> String {

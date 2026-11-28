@@ -18,7 +18,7 @@ pub use analyzed_file::AnalyzedFile;
 pub use baseline::{BASELINE_PATH, Baseline, BaselineEntry, BaselineError};
 pub use code_region::CodeRegion;
 pub use engine::{PARSE_ERROR, Registry, run_metrics};
-pub use finding::{Finding, Location, Severity};
+pub use finding::{Finding, FindingBasics, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};
 pub use health_score::{BEST_SCORE, FileHealth, Health};
 pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};

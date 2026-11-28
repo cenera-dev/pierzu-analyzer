@@ -46,22 +46,24 @@ impl Analysis<'_> {
 #[cfg(test)]
 pub(crate) mod sample {
     use super::*;
-    use pierzu_core::{Location, RepoPath};
+    use pierzu_core::{FindingBasics, Location, RepoPath};
 
     pub fn finding(file: &str, line: usize, value: f64, severity: Severity) -> Finding {
         Finding::measured(
-            "CX-01",
-            1,
-            Location {
-                unit: "crate::run".to_owned(),
-                file: RepoPath::new(file).unwrap(),
-                line,
+            FindingBasics {
+                metric: "CX-01",
+                metric_version: 1,
+                location: Location {
+                    unit: "crate::run".to_owned(),
+                    file: RepoPath::new(file).unwrap(),
+                    line,
+                },
+                severity,
+                message: format!("cyclomatic complexity {value} (threshold 10)"),
             },
             "",
             value,
             Some(10.0),
-            severity,
-            format!("cyclomatic complexity {value} (threshold 10)"),
         )
     }
 

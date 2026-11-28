@@ -147,7 +147,7 @@ fn thresholds(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pierzu_core::{Ctx, Location, MetricConfig, RepoPath, Scope, Severity};
+    use pierzu_core::{Ctx, FindingBasics, Location, MetricConfig, RepoPath, Scope, Severity};
 
     struct Fake {
         id: &'static str,
@@ -209,14 +209,16 @@ mod tests {
             line: 1,
         };
         Finding::measured(
-            metric,
-            1,
-            location,
+            FindingBasics {
+                metric,
+                metric_version: 1,
+                location,
+                severity: Severity::Warning,
+                message: String::new(),
+            },
             "",
             1.0,
             None,
-            Severity::Warning,
-            String::new(),
         )
     }
 

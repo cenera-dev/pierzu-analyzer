@@ -1,10 +1,15 @@
 //! Exact clones: blocks with the same tokens, whitespace and comments aside.
 
-use crate::clones::{self, THRESHOLDS};
+use crate::clones::{self, Comparison, THRESHOLDS};
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope};
 use pierzu_lang::Stream;
 
 pub struct ExactClones;
+
+const EXACT: Comparison = Comparison {
+    stream: Stream::Exact,
+    what: "exact clone",
+};
 
 impl Metric for ExactClones {
     fn id(&self) -> &'static str {
@@ -26,7 +31,7 @@ impl Metric for ExactClones {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        clones::report(self, ctx, Stream::Exact, "exact clone", |_, _| true)
+        clones::report(self, ctx, EXACT, |_, _| true)
     }
 }
 
