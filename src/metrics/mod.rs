@@ -4,11 +4,12 @@ pub mod lines;
 pub mod nesting;
 pub mod parameters;
 
+use crate::syntax::Syntax;
 use tree_sitter::Node;
 
 pub trait FunctionMetric {
     fn name(&self) -> &'static str;
-    fn measure(&self, func: Node, source: &str) -> usize;
+    fn measure(&self, syntax: &dyn Syntax, func: Node, source: &str) -> usize;
 }
 
 pub fn all_metrics() -> Vec<Box<dyn FunctionMetric>> {
@@ -24,6 +25,7 @@ pub fn all_metrics() -> Vec<Box<dyn FunctionMetric>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::parse_c;
 
     #[test]
@@ -43,7 +45,10 @@ mod tests {
         let func = tree.root_node().child(0).unwrap();
         assert_eq!(func.kind(), "function_definition");
 
-        let results: Vec<usize> = all_metrics().iter().map(|m| m.measure(func, src)).collect();
+        let results: Vec<usize> = all_metrics()
+            .iter()
+            .map(|m| m.measure(&CSyntax, func, src))
+            .collect();
         assert_eq!(results, [2, 3, 1, 2, 6]);
     }
 }

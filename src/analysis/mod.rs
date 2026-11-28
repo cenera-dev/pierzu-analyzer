@@ -47,11 +47,12 @@ pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
         .with_context(|| format!("unsupported file type: {}", path.display()))?;
 
     let source = read_source(path)?;
+    let syntax = language.syntax();
     let tree = parse(language, &source);
     let root = tree.root_node();
 
     let mut functions = Vec::new();
-    find_functions(language.syntax(), root, &source, &mut functions);
+    find_functions(syntax, root, &source, &mut functions);
 
     let summary = FileSummary {
         path: path.to_path_buf(),
@@ -70,7 +71,7 @@ pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
                 .iter()
                 .map(|m| MetricValue {
                     name: m.name(),
-                    value: m.measure(f.node, &source),
+                    value: m.measure(syntax, f.node, &source),
                 })
                 .collect(),
         })

@@ -1,4 +1,5 @@
 use super::FunctionMetric;
+use crate::syntax::Syntax;
 use crate::syntax::c::is_else_if;
 use tree_sitter::Node;
 
@@ -13,7 +14,7 @@ impl FunctionMetric for Nesting {
         Self::NAME
     }
 
-    fn measure(&self, func: Node, _source: &str) -> usize {
+    fn measure(&self, _syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
         max_nesting_depth(func)
     }
 }
@@ -47,6 +48,7 @@ fn max_depth(node: Node, depth: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::parse_c;
 
     fn depth_of(src: &str) -> usize {
@@ -74,7 +76,7 @@ void f(int a) {
 
         let metric = Nesting;
         assert_eq!(metric.name(), "Nesting");
-        assert_eq!(metric.measure(func, src), 3);
+        assert_eq!(metric.measure(&CSyntax, func, src), 3);
     }
 
     #[test]

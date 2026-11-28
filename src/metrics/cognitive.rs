@@ -1,4 +1,5 @@
 use super::FunctionMetric;
+use crate::syntax::Syntax;
 use crate::syntax::c::{has_operator, is_else_if, is_plain_else};
 use tree_sitter::Node;
 
@@ -13,7 +14,7 @@ impl FunctionMetric for Cognitive {
         Self::NAME
     }
 
-    fn measure(&self, func: Node, _source: &str) -> usize {
+    fn measure(&self, _syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
         cognitive_complexity(func)
     }
 }
@@ -63,6 +64,7 @@ fn cognitive(node: Node, nesting: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::parse_c;
 
     fn cognitive_of(src: &str) -> usize {
@@ -88,7 +90,7 @@ void f(int a) {
         let func = tree.root_node().child(0).unwrap();
         let metric: Cognitive = Cognitive;
         assert_eq!(metric.name(), "Cognitive");
-        assert_eq!(metric.measure(func, src), 6);
+        assert_eq!(metric.measure(&CSyntax, func, src), 6);
     }
 
     #[test]

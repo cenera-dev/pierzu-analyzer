@@ -16,6 +16,20 @@ impl Syntax for CSyntax {
         }
         node.utf8_text(source.as_bytes()).unwrap_or("?").to_string()
     }
+
+    fn is_decision(&self, node: Node) -> bool {
+        match node.kind() {
+            "if_statement"
+            | "for_statement"
+            | "while_statement"
+            | "do_statement"
+            | "conditional_expression"
+            | "&&"
+            | "||" => true,
+            "case_statement" => node.child_by_field_name("value").is_some(),
+            _ => false,
+        }
+    }
 }
 
 pub(crate) fn is_else_if(node: Node) -> bool {

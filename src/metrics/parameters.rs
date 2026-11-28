@@ -1,4 +1,5 @@
 use super::FunctionMetric;
+use crate::syntax::Syntax;
 use crate::syntax::parameters::parameters;
 use tree_sitter::Node;
 pub struct Parameters;
@@ -12,7 +13,7 @@ impl FunctionMetric for Parameters {
         Self::NAME
     }
 
-    fn measure(&self, func: Node, source: &str) -> usize {
+    fn measure(&self, _syntax: &dyn Syntax, func: Node, source: &str) -> usize {
         parameters(func, source).len()
     }
 }
@@ -36,6 +37,6 @@ int two(int a, char *b) { return a; }
 
         let metric = Parameters;
         assert_eq!(metric.name(), "Params");
-        assert_eq!(metric.measure(functions[0].node, src), 2);
+        assert_eq!(metric.measure(&CSyntax, functions[0].node, src), 2);
     }
 }

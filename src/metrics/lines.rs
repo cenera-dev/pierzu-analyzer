@@ -1,4 +1,5 @@
 use super::FunctionMetric;
+use crate::syntax::Syntax;
 use tree_sitter::Node;
 
 #[derive(Debug)]
@@ -21,7 +22,7 @@ impl FunctionMetric for CodeLines {
         Self::NAME
     }
 
-    fn measure(&self, func: Node, _source: &str) -> usize {
+    fn measure(&self, _syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
         count_code_lines(func)
     }
 }
@@ -87,6 +88,7 @@ pub fn count_code_lines(node: Node) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::parse_c;
 
     #[test]
@@ -98,7 +100,7 @@ mod tests {
 
         let metric = CodeLines;
         assert_eq!(metric.name(), "Lines");
-        assert_eq!(metric.measure(func, src), 3);
+        assert_eq!(metric.measure(&CSyntax, func, src), 3);
     }
 
     #[test]

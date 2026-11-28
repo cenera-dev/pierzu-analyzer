@@ -14,6 +14,10 @@ impl Syntax for RustSyntax {
             .unwrap_or("?")
             .to_string()
     }
+
+    fn is_decision(&self, _node: Node) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]

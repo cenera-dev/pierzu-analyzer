@@ -52,6 +52,7 @@ pub fn parse(language: Language, source: &str) -> Tree {
 pub trait Syntax {
     fn is_function(&self, node: Node) -> bool;
     fn function_name(&self, func: Node, source: &str) -> String;
+    fn is_decision(&self, node: Node) -> bool;
 }
 
 /// Kept for the C tests; real code uses `parse`.

@@ -1,6 +1,6 @@
-use tree_sitter::Node;
-
 use super::FunctionMetric;
+use crate::syntax::Syntax;
+use tree_sitter::Node;
 
 pub struct Cyclomatic;
 
@@ -13,35 +13,21 @@ impl FunctionMetric for Cyclomatic {
         Self::NAME
     }
 
-    fn measure(&self, func: Node, _source: &str) -> usize {
-        cyclomatic_complexity(func)
+    fn measure(&self, syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
+        cyclomatic_complexity(syntax, func)
     }
 }
 
-pub fn cyclomatic_complexity(func: Node) -> usize {
-    1 + count_decision(func)
+pub fn cyclomatic_complexity(syntax: &dyn Syntax, func: Node) -> usize {
+    1 + count_decision(syntax, func)
 }
 
-fn is_decision(node: Node) -> bool {
-    match node.kind() {
-        "if_statement"
-        | "for_statement"
-        | "while_statement"
-        | "do_statement"
-        | "conditional_expression"
-        | "&&"
-        | "||" => true,
-        "case_statement" => node.child_by_field_name("value").is_some(),
-        _ => false,
-    }
-}
-
-fn count_decision(node: Node) -> usize {
-    let mut count = if is_decision(node) { 1 } else { 0 };
+fn count_decision(syntax: &dyn Syntax, node: Node) -> usize {
+    let mut count = if syntax.is_decision(node) { 1 } else { 0 };
     let mut cursor = node.walk();
 
     for child in node.children(&mut cursor) {
-        count += count_decision(child);
+        count += count_decision(syntax, child);
     }
     count
 }
@@ -49,6 +35,7 @@ fn count_decision(node: Node) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::syntax::c::CSyntax;
     use crate::syntax::parse_c;
 
     #[test]
@@ -58,14 +45,14 @@ mod tests {
         let func = tree.root_node().child(0).unwrap();
         let metric = Cyclomatic;
         assert_eq!(metric.name(), "Cyclomatic");
-        assert_eq!(metric.measure(func, src), 2);
+        assert_eq!(metric.measure(&CSyntax, func, src), 2);
     }
 
     fn complexity_of(src: &str) -> usize {
         let tree = parse_c(src);
         let func = tree.root_node().child(0).unwrap();
         assert_eq!(func.kind(), "function_definition");
-        cyclomatic_complexity(func)
+        cyclomatic_complexity(&CSyntax, func)
     }
 
     #[test]
