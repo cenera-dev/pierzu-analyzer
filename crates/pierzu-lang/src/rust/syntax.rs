@@ -145,6 +145,22 @@ impl Syntax for RustSyntax {
         };
         Some(TokenRole::Normalized(placeholder))
     }
+
+    /// `self: Box<Self>` is a `parameter` whose pattern is `self`, not a `self_parameter`.
+    fn parameters<'tree>(&self, function: Node<'tree>, _source: &str) -> Vec<Node<'tree>> {
+        let Some(list) = function.child_by_field_name("parameters") else {
+            return Vec::new();
+        };
+        let mut cursor = list.walk();
+        list.named_children(&mut cursor)
+            .filter(|parameter| {
+                parameter.kind() == "parameter"
+                    && parameter
+                        .child_by_field_name("pattern")
+                        .is_none_or(|pattern| pattern.kind() != "self")
+            })
+            .collect()
+    }
 }
 
 fn is_method(function: Node) -> bool {

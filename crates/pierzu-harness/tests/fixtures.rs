@@ -29,6 +29,11 @@ fn function_length() {
 }
 
 #[test]
+fn parameter_count() {
+    assert_fixtures_pass(pierzu_metrics::ParameterCount);
+}
+
+#[test]
 fn unsafe_and_type_escapes() {
     assert_fixtures_pass(pierzu_metrics::TypeEscapes);
 }

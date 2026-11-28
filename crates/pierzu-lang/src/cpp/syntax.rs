@@ -1,4 +1,4 @@
-use super::names::Names;
+use super::names::{Names, parameter_list};
 use crate::walk::has_parent_of_kind;
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
@@ -122,6 +122,39 @@ impl Syntax for CppSyntax {
         };
         Some(TokenRole::Normalized(placeholder))
     }
+
+    /// Plain and defaulted parameter declarations and a C-style `...`; parameter packs (`Ts... rest`) are not
+    /// counted (the spec lists only those).
+    fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>> {
+        let Some(list) = parameter_list(function, source) else {
+            return Vec::new();
+        };
+        let mut cursor = list.walk();
+        let parameters: Vec<_> = list
+            .children(&mut cursor)
+            .filter(|child| {
+                matches!(
+                    child.kind(),
+                    "parameter_declaration" | "optional_parameter_declaration" | "..."
+                )
+            })
+            .collect();
+        if let [only] = parameters[..]
+            && is_void(only, source)
+        {
+            return Vec::new();
+        }
+        parameters
+    }
+}
+
+/// `(void)`: one unnamed parameter of type `void`.
+fn is_void(parameter: Node, source: &str) -> bool {
+    parameter.kind() == "parameter_declaration"
+        && parameter.child_by_field_name("declarator").is_none()
+        && parameter
+            .child_by_field_name("type")
+            .is_some_and(|kind| source.get(kind.byte_range()) == Some("void"))
 }
 
 /// The directive of a conditional block (`#if A`, `#elif B`, `#else`, `#endif`, the line ends), not its code
@@ -189,4 +222,41 @@ fn plain_else_body(else_clause: Node) -> Option<Node> {
         .named_children(&mut cursor)
         .find(|child| child.kind() != "comment")
         .filter(|body| body.kind() != "if_statement")
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Cpp, Language, parse_source};
+
+    /// The parameter count of each function unit of `source`.
+    fn counts(source: &str) -> Vec<usize> {
+        let file = parse_source(&Cpp, "a.cpp".into(), source.to_string()).unwrap();
+        let root = file.tree().root_node();
+        Cpp.function_units(&file)
+            .iter()
+            .map(|unit| {
+                let function = root
+                    .descendant_for_byte_range(unit.node_bytes.start, unit.node_bytes.end)
+                    .unwrap();
+                Cpp.syntax().parameters(function, file.source()).len()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn parameters_are_found_through_the_declarators_around_the_name() {
+        let source = "int* p(int a) { return 0; }\n\
+                      int& r(int a, int b) { return a; }\n\
+                      int (*fp(int a, int b, int c))(double) { return 0; }\n\
+                      void (__cdecl cc)(int a) {}\n\
+                      struct S { operator int() const { return 0; } };\n\
+                      int (S::*pm(int a, int b))() { return 0; }\n\
+                      template <> int t<int>(int a) { return a; }\n";
+        assert_eq!(counts(source), [1, 2, 3, 1, 0, 2, 1]);
+    }
+
+    #[test]
+    fn void_means_no_parameters_but_a_void_pointer_is_one() {
+        assert_eq!(counts("int f(void) {}\nint g(void*) {}\n"), [0, 1]);
+    }
 }

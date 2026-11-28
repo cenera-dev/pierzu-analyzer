@@ -52,7 +52,8 @@ impl<'a> Names<'a> {
                 }
                 // `operator const char*() const`: the name is everything before the parameter list.
                 "operator_cast" => {
-                    let end = parameters_start(node).unwrap_or(node.end_byte());
+                    let end =
+                        cast_declarator(node).map_or(node.end_byte(), |cast| cast.start_byte());
                     path.push(self.tokens(node, end));
                     return Some((path, node));
                 }
@@ -123,11 +124,27 @@ fn inner_declarator(node: Node) -> Option<Node> {
     })
 }
 
-fn parameters_start(operator_cast: Node) -> Option<usize> {
+/// The parameter list of a function definition: the one of the declarator around its name, so
+/// `int (*f(int a))(double)` gives `(int a)`, not the `(double)` of the function pointer it returns.
+pub(super) fn parameter_list<'tree>(function: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+    let declarator = function.child_by_field_name("declarator")?;
+    let (_, name) = Names::new(source).declarator_name(declarator)?;
+    let declarator = if name.kind() == "operator_cast" {
+        cast_declarator(name)?
+    } else {
+        std::iter::successors(name.parent(), |node| node.parent())
+            .take_while(|node| *node != function)
+            .find(|node| node.kind() == "function_declarator")?
+    };
+    declarator.child_by_field_name("parameters")
+}
+
+/// The `()` part of `operator const char*() const`.
+fn cast_declarator(operator_cast: Node) -> Option<Node> {
     let mut node = operator_cast.child_by_field_name("declarator")?;
     loop {
         if node.kind() == "abstract_function_declarator" {
-            return Some(node.start_byte());
+            return Some(node);
         }
         node = node
             .child_by_field_name("declarator")

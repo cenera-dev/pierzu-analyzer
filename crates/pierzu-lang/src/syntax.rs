@@ -88,6 +88,11 @@ pub trait Syntax: Send + Sync {
     /// itself), when it is not a plain token: a name or literal, a macro name, or code clones never compare.
     /// `None`: a leaf is one token as written, any other node is read through its children.
     fn token_role(&self, node: Node, parent: Option<Node>) -> Option<TokenRole>;
+
+    /// The parameters a caller passes to `function`, in order: not the receiver (`self`, C++'s implicit `this`)
+    /// and not template parameters. A destructured parameter is one; C++ `(void)` has none and a C++ C-style
+    /// `...` is one (a Rust C-variadic is not counted). `source` is the file's text.
+    fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
