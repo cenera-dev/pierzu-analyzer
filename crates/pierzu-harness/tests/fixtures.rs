@@ -1,0 +1,19 @@
+#![allow(clippy::unwrap_used)]
+
+use pierzu_core::Metric;
+use pierzu_harness::{CHECKED_LANGUAGES, check_fixture};
+use std::path::Path;
+
+fn assert_fixtures_pass(metric: impl Metric + 'static) {
+    let id = metric.id();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(id);
+    let outcome = check_fixture(Box::new(metric), &dir, CHECKED_LANGUAGES).unwrap();
+    assert!(outcome.passed(), "{id} fixtures failed:\n{outcome}");
+}
+
+#[test]
+fn cyclomatic_complexity() {
+    assert_fixtures_pass(pierzu_metrics::Cyclomatic);
+}
