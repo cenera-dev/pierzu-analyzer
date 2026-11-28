@@ -445,6 +445,7 @@ dependencies = [
  "insta",
  "pierzu-core",
  "rayon",
+ "streaming-iterator",
  "thiserror",
  "toml",
  "tree-sitter",

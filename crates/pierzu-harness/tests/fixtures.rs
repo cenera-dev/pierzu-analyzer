@@ -27,3 +27,8 @@ fn cognitive_complexity() {
 fn function_length() {
     assert_fixtures_pass(pierzu_metrics::FunctionLength);
 }
+
+#[test]
+fn unsafe_and_type_escapes() {
+    assert_fixtures_pass(pierzu_metrics::TypeEscapes);
+}

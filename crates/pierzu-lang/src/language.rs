@@ -1,3 +1,4 @@
+use crate::Pattern;
 use crate::paths::file_name_only;
 use crate::{Cpp, Rust, Syntax};
 use pierzu_core::{ParsedFile, Unit, number_duplicate_names};
@@ -41,6 +42,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// Byte ranges of the file's test code (spec §1.1), in source order; the whole file for a test file.
     fn test_ranges(&self, _file: &ParsedFile) -> Vec<Range<usize>> {
         Vec::new()
+    }
+
+    /// The query source (`queries/<language>/<rule>.scm`) describing `pattern` in this language; see
+    /// [`crate::PatternQuery`] for its conventions, [`crate::pattern_query`] for the compiled query. Default: none.
+    fn pattern_source(&self, _pattern: Pattern) -> Option<&'static str> {
+        None
     }
 
     /// The file unit first, then the functions in source order, repeated names numbered and test code marked.

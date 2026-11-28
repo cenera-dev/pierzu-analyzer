@@ -4,7 +4,7 @@ mod test_code;
 mod units;
 
 use crate::paths::{file_name_only, relative_to};
-use crate::{Language, Syntax};
+use crate::{Language, Pattern, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -45,6 +45,12 @@ impl Language for Cpp {
 
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit> {
         units::function_units(file)
+    }
+
+    fn pattern_source(&self, pattern: Pattern) -> Option<&'static str> {
+        Some(match pattern {
+            Pattern::TypeEscapes => include_str!("../queries/cpp/type_escapes.scm"),
+        })
     }
 
     /// The MISSING `;` of a Catch2 / doctest test macro call before its block (spec C1).

@@ -2,7 +2,7 @@ mod syntax;
 mod test_code;
 mod units;
 
-use crate::{Language, Syntax};
+use crate::{Language, Pattern, Syntax};
 use pierzu_core::{ParsedFile, Unit};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -46,5 +46,11 @@ impl Language for Rust {
 
     fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
         test_code::test_ranges(file)
+    }
+
+    fn pattern_source(&self, pattern: Pattern) -> Option<&'static str> {
+        Some(match pattern {
+            Pattern::TypeEscapes => include_str!("../queries/rust/type_escapes.scm"),
+        })
     }
 }

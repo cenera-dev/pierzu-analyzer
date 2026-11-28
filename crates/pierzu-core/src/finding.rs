@@ -12,6 +12,8 @@ pub enum Severity {
 }
 
 impl Severity {
+    pub const ALL: [Self; 3] = [Self::Info, Self::Warning, Self::Error];
+
     /// The stable name output and `expected.json` use.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -19,6 +21,13 @@ impl Severity {
             Self::Warning => "Warning",
             Self::Error => "Error",
         }
+    }
+
+    /// The severity whose [`as_str`](Self::as_str) is `name`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|severity| severity.as_str() == name)
     }
 }
 
@@ -179,8 +188,12 @@ mod tests {
 
     #[test]
     fn severities_have_stable_capitalised_names() {
-        let names = [Severity::Info, Severity::Warning, Severity::Error].map(Severity::as_str);
+        let names = Severity::ALL.map(Severity::as_str);
         assert_eq!(names, ["Info", "Warning", "Error"]);
+        for severity in Severity::ALL {
+            assert_eq!(Severity::from_name(severity.as_str()), Some(severity));
+        }
+        assert_eq!(Severity::from_name("warning"), None);
     }
 
     #[test]

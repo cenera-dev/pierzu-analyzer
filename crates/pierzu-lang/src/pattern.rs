@@ -1,0 +1,328 @@
+//! Presence rules as tree-sitter queries: each language describes what a rule matches in its own grammar
+//! (`queries/<language>/<rule>.scm`), so the metric reporting the matches never names a node kind.
+
+use crate::{LANGUAGES, Language};
+use pierzu_core::Severity;
+use std::ops::Range;
+use std::sync::OnceLock;
+use streaming_iterator::StreamingIterator;
+use tree_sitter::{CaptureQuantifier, Node, Query, QueryCapture, QueryCursor};
+
+/// A presence rule a language can describe with a query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Pattern {
+    /// Unsafe code and casts that can break types or truncate values.
+    TypeEscapes,
+}
+
+impl Pattern {
+    pub const ALL: [Self; 1] = [Self::TypeEscapes];
+
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// One match of a [`Pattern`] in a subtree.
+#[derive(Debug, Clone)]
+pub struct PatternMatch<'a> {
+    /// The reported node: the finding points at its first line.
+    pub node: Node<'a>,
+    /// What tells this match apart from others in the same unit (the `@key` captures' text, else the node's).
+    pub key: String,
+    /// The called function's text (`fs::remove_file`, `tx.send`), when the pattern captures one.
+    pub callee: Option<String>,
+    pub severity: Severity,
+    pub message: &'a str,
+}
+
+/// A compiled pattern query.
+///
+/// Each query pattern captures the reported node as `@match` and sets the finding's `severity` (`"Info"`,
+/// `"Warning"` or `"Error"`) and `message` with `#set!`. Optional captures: `@key` (the text that tells the match
+/// apart in the fingerprint when `@match` is large, e.g. a whole `unsafe fn`; several are joined) and `@callee`
+/// (the called function, for rules that let users skip calls by name). A pattern capturing `@exclude` instead
+/// marks code whose matches are dropped (Rust `const` initializers for panics). Captures starting with `_` are
+/// free for predicates.
+#[derive(Debug)]
+pub struct PatternQuery {
+    query: Query,
+    /// The severity and message of each query pattern; `None` for an `@exclude` pattern.
+    reports: Vec<Option<(Severity, Box<str>)>>,
+    captures: Captures,
+}
+
+#[derive(Debug)]
+struct Captures {
+    matched: Option<u32>,
+    key: Option<u32>,
+    callee: Option<u32>,
+    exclude: Option<u32>,
+}
+
+impl PatternQuery {
+    /// Compiles `source` for `grammar` and checks the conventions in the module docs.
+    pub fn new(grammar: &tree_sitter::Language, source: &str) -> Result<Self, String> {
+        let query = Query::new(grammar, source).map_err(|error| error.to_string())?;
+        let capture = |name| query.capture_index_for_name(name);
+        let captures = Captures {
+            matched: capture("match"),
+            key: capture("key"),
+            callee: capture("callee"),
+            exclude: capture("exclude"),
+        };
+        let reports = (0..query.pattern_count())
+            .map(|pattern| report(&query, pattern, &captures))
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            query,
+            reports,
+            captures,
+        })
+    }
+
+    /// The matches inside `node` (whose tree was parsed from `source`), in source order, without those starting
+    /// in `skip` or inside excluded code (around `node` too).
+    pub fn matches<'a>(
+        &'a self,
+        node: Node<'a>,
+        source: &str,
+        skip: &[Range<usize>],
+    ) -> Vec<PatternMatch<'a>> {
+        if self.is_inside_excluded(node, source) {
+            return Vec::new();
+        }
+        let mut skip = skip.to_vec();
+        let mut candidates = Vec::new();
+        let mut cursor = QueryCursor::new();
+        let mut matches = cursor.matches(&self.query, node, source.as_bytes());
+        while let Some(found) = matches.next() {
+            match &self.reports[found.pattern_index] {
+                None => skip.extend(
+                    captured(found.captures(), self.captures.exclude).map(|node| node.byte_range()),
+                ),
+                Some(report) => candidates.push((found.captures().to_vec(), report)),
+            }
+        }
+        let text = |node: Node| &source[node.byte_range()];
+        let mut found: Vec<PatternMatch> = candidates
+            .into_iter()
+            .filter_map(|(captures, (severity, message))| {
+                let node = captured(&captures, self.captures.matched).next()?;
+                let start = node.start_byte();
+                if skip.iter().any(|range| range.contains(&start)) {
+                    return None;
+                }
+                let keys: Vec<&str> = captured(&captures, self.captures.key).map(text).collect();
+                let key = if keys.is_empty() {
+                    text(node).to_owned()
+                } else {
+                    keys.join(" ")
+                };
+                Some(PatternMatch {
+                    node,
+                    key,
+                    callee: captured(&captures, self.captures.callee)
+                        .next()
+                        .map(|node| text(node).to_owned()),
+                    severity: *severity,
+                    message,
+                })
+            })
+            .collect();
+        found.sort_by_key(|found| (found.node.start_byte(), found.node.end_byte()));
+        found
+    }
+
+    /// Whether an ancestor of `node` is excluded code (a function nested in a Rust `const` initializer).
+    fn is_inside_excluded(&self, node: Node, source: &str) -> bool {
+        if self.captures.exclude.is_none() {
+            return false;
+        }
+        let mut cursor = QueryCursor::new();
+        cursor.set_max_start_depth(Some(0));
+        for ancestor in std::iter::successors(node.parent(), Node::parent) {
+            let mut matches = cursor.matches(&self.query, ancestor, source.as_bytes());
+            while let Some(found) = matches.next() {
+                if self.reports[found.pattern_index].is_none() {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// The nodes of `captures` captured as `index`.
+fn captured<'a, 'tree>(
+    captures: &'a [QueryCapture<'tree>],
+    index: Option<u32>,
+) -> impl Iterator<Item = Node<'tree>> + 'a {
+    captures
+        .iter()
+        .filter(move |capture| Some(capture.index) == index)
+        .map(|capture| capture.node)
+}
+
+/// The severity and message pattern `index` sets, or `None` when it only marks excluded code.
+fn report(
+    query: &Query,
+    index: usize,
+    captures: &Captures,
+) -> Result<Option<(Severity, Box<str>)>, String> {
+    let problem = |what: &str| Err(format!("query pattern {index}: {what}"));
+    if !query.general_predicates(index).is_empty() {
+        return problem("unknown predicate");
+    }
+    let quantifier = |capture: Option<u32>| {
+        capture
+            .and_then(|capture| {
+                query
+                    .capture_quantifiers(index)
+                    .get(capture as usize)
+                    .copied()
+            })
+            .unwrap_or(CaptureQuantifier::Zero)
+    };
+    let property = |key: &str| {
+        query
+            .property_settings(index)
+            .iter()
+            .find(|property| &*property.key == key)
+            .and_then(|property| property.value.as_deref())
+    };
+    if quantifier(captures.exclude) != CaptureQuantifier::Zero {
+        return Ok(None);
+    }
+    if quantifier(captures.matched) != CaptureQuantifier::One {
+        return problem("must capture exactly one @match (or @exclude)");
+    }
+    let Some(severity) = property("severity").and_then(Severity::from_name) else {
+        return problem("needs (#set! severity \"Info\" | \"Warning\" | \"Error\")");
+    };
+    let Some(message) = property("message") else {
+        return problem("needs (#set! message \"...\")");
+    };
+    Ok(Some((severity, message.into())))
+}
+
+/// The query for `pattern` in `language` (one of [`LANGUAGES`]), compiled on first use. `None` when the language
+/// doesn't describe the pattern (or its query is broken, which a test rules out).
+pub fn pattern_query(language: &dyn Language, pattern: Pattern) -> Option<&'static PatternQuery> {
+    static COMPILED: OnceLock<Vec<Vec<Option<PatternQuery>>>> = OnceLock::new();
+    let all = COMPILED.get_or_init(|| {
+        LANGUAGES
+            .iter()
+            .map(|language| {
+                Pattern::ALL
+                    .iter()
+                    .map(|&pattern| {
+                        let source = language.pattern_source(pattern)?;
+                        PatternQuery::new(&language.grammar(), source).ok()
+                    })
+                    .collect()
+            })
+            .collect()
+    });
+    let position = LANGUAGES
+        .iter()
+        .position(|known| known.name() == language.name())?;
+    all[position][pattern.index()].as_ref()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Rust, parse_source};
+
+    #[test]
+    fn every_query_compiles_and_follows_the_conventions() {
+        for language in LANGUAGES {
+            for pattern in Pattern::ALL {
+                if let Some(source) = language.pattern_source(pattern) {
+                    let compiled = PatternQuery::new(&language.grammar(), source);
+                    assert!(
+                        compiled.is_ok(),
+                        "{} {pattern:?}: {:?}",
+                        language.name(),
+                        compiled.err()
+                    );
+                }
+            }
+        }
+    }
+
+    fn check(source: &str) -> Result<PatternQuery, String> {
+        PatternQuery::new(&Rust.grammar(), source)
+    }
+
+    #[test]
+    fn patterns_must_say_what_they_report() {
+        assert!(check("(unsafe_block) @match").is_err());
+        assert!(check("((unsafe_block) @match (#set! severity \"Warning\"))").is_err());
+        assert!(
+            check("((unsafe_block) @match (#set! severity \"Bad\") (#set! message \"m\"))")
+                .is_err()
+        );
+        assert!(check("((unsafe_block) (#set! severity \"Info\") (#set! message \"m\"))").is_err());
+        assert!(
+            check(
+                "((unsafe_block) @match (#oops! x) (#set! severity \"Info\") (#set! message \"m\"))"
+            )
+            .is_err()
+        );
+        assert!(
+            check("((unsafe_block) @match (#set! severity \"Info\") (#set! message \"m\"))")
+                .is_ok()
+        );
+        assert!(check("(const_item) @exclude").is_ok());
+    }
+
+    fn keys(language: &dyn Language, query: &str, code: &str) -> Vec<String> {
+        let query = PatternQuery::new(&language.grammar(), query).unwrap();
+        let file = parse_source(language, "a".into(), code.to_owned()).unwrap();
+        query
+            .matches(file.tree().root_node(), file.source(), &[])
+            .into_iter()
+            .map(|found| found.key)
+            .collect()
+    }
+
+    const PANICS_OUTSIDE_CONSTS: &str = r#"
+        ((macro_invocation macro: (identifier) @_m (#eq? @_m "panic")) @match
+          (#set! severity "Warning") (#set! message "panic"))
+        ((identifier) @match (#eq? @match "late") (#set! severity "Info") (#set! message "late"))
+        (const_item) @exclude
+    "#;
+
+    #[test]
+    fn matches_come_in_source_order_without_excluded_code() {
+        let code = "fn f() { late; panic!(\"a\"); }\nconst C: () = panic!(\"c\");\nfn g() { panic!(\"b\"); }\n";
+        assert_eq!(
+            keys(&Rust, PANICS_OUTSIDE_CONSTS, code),
+            ["late", "panic!(\"a\")", "panic!(\"b\")"]
+        );
+    }
+
+    #[test]
+    fn code_inside_excluded_code_has_no_matches() {
+        let query = PatternQuery::new(&Rust.grammar(), PANICS_OUTSIDE_CONSTS).unwrap();
+        let code = "const F: fn() = { fn g() { panic!(\"x\") } g };\n";
+        let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
+        let g = file
+            .tree()
+            .root_node()
+            .descendant_for_byte_range(code.find("fn g").unwrap(), code.find(" g }").unwrap())
+            .unwrap();
+        assert!(query.matches(g, file.source(), &[]).is_empty());
+    }
+
+    #[test]
+    fn key_captures_replace_the_matched_text() {
+        let query = r#"
+            ((function_item (function_modifiers) @key name: (identifier) @key) @match
+              (#set! severity "Warning") (#set! message "unsafe fn"))
+        "#;
+        assert_eq!(keys(&Rust, query, "unsafe fn f() { 1 }"), ["unsafe f"]);
+    }
+}
