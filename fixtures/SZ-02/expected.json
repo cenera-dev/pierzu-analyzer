@@ -1,0 +1,14 @@
+[
+  { "file": "positive/sz02_warn_exact.rs", "unit": "sz02_warn_exact", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "positive/sz02_warn_between.rs", "unit": "sz02_warn_between", "line": 1, "value": 750, "severity": "Warning" },
+  { "file": "positive/sz02_error_exact.rs", "unit": "sz02_error_exact", "line": 1, "value": 1000, "severity": "Error" },
+  { "file": "positive/sz02_warn_exact.cpp", "unit": "sz02_warn_exact.cpp", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "positive/sz02_warn_between.cpp", "unit": "sz02_warn_between.cpp", "line": 1, "value": 750, "severity": "Warning" },
+  { "file": "positive/sz02_error_exact.h", "unit": "sz02_error_exact.h", "line": 1, "value": 1000, "severity": "Error" },
+  { "file": "edge/sz02_edge_test_mod.rs", "unit": "sz02_edge_test_mod", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "edge/sz02_edge_test_fn_outside_mod.rs", "unit": "sz02_edge_test_fn_outside_mod", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "edge/sz02_edge_comments_and_blanks_excluded.rs", "unit": "sz02_edge_comments_and_blanks_excluded", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "edge/sz02_edge_test_macro.cpp", "unit": "sz02_edge_test_macro.cpp", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "edge/sz02_edge_preprocessor_lines_count.h", "unit": "sz02_edge_preprocessor_lines_count.h", "line": 1, "value": 500, "severity": "Warning" },
+  { "file": "edge/sz02_edge_comments_and_blanks_excluded.cpp", "unit": "sz02_edge_comments_and_blanks_excluded.cpp", "line": 1, "value": 500, "severity": "Warning" }
+]
