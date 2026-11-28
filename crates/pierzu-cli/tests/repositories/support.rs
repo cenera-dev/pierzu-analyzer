@@ -26,3 +26,31 @@ pub fn stdout(output: &Output) -> String {
 pub fn stderr(output: &Output) -> String {
     String::from_utf8(output.stderr.clone()).unwrap()
 }
+
+/// A Rust function with cyclomatic complexity 1 + `ifs`.
+pub fn branching(name: &str, ifs: usize) -> String {
+    let body = "    if a {}\n".repeat(ifs);
+    format!("pub fn {name}(a: bool) {{\n{body}}}\n")
+}
+
+/// A Rust function calling `.unwrap()` `count` times.
+pub fn unwrapping(name: &str, count: usize) -> String {
+    let body = "    x.unwrap();\n".repeat(count);
+    format!("pub fn {name}(x: Option<u8>) {{\n{body}}}\n")
+}
+
+/// For each object of the JSON array `array`, its string fields `keys` joined by spaces.
+pub fn rows(array: &serde_json::Value, keys: &[&str]) -> Vec<String> {
+    array
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|object| {
+            let fields: Vec<&str> = keys
+                .iter()
+                .map(|key| object[*key].as_str().unwrap())
+                .collect();
+            fields.join(" ")
+        })
+        .collect()
+}
