@@ -1,6 +1,6 @@
 use super::names::Names;
 use crate::walk::has_parent_of_kind;
-use crate::{BooleanOperator, Construct, ConstructKind, Syntax};
+use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
 
 pub(super) struct CppSyntax;
@@ -98,6 +98,43 @@ impl Syntax for CppSyntax {
                 .zip(own_scope.iter().rev())
                 .all(|(written, own)| written == own)
     }
+
+    /// Preprocessor lines are not compared (spec C3), but the code between `#if` and `#endif` is.
+    fn token_role(&self, node: Node, parent: Option<Node>) -> Option<TokenRole> {
+        let is_preprocessor_line = matches!(
+            node.kind(),
+            "preproc_include" | "preproc_def" | "preproc_function_def" | "preproc_call"
+        ) || parent
+            .is_some_and(|parent| is_preprocessor_line_part(node, parent));
+        if is_preprocessor_line {
+            return Some(TokenRole::Ignored);
+        }
+        let placeholder = match node.kind() {
+            "identifier"
+            | "field_identifier"
+            | "type_identifier"
+            | "namespace_identifier"
+            | "statement_identifier" => Placeholder::Name,
+            "number_literal" => Placeholder::Number,
+            "string_literal" | "raw_string_literal" | "concatenated_string" => Placeholder::String,
+            "char_literal" => Placeholder::Char,
+            _ => return None,
+        };
+        Some(TokenRole::Normalized(placeholder))
+    }
+}
+
+/// The directive of a conditional block (`#if A`, `#elif B`, `#else`, `#endif`, the line ends), not its code
+/// (which can hold punctuation of the enclosing list, like an enumerator's `,`).
+fn is_preprocessor_line_part(node: Node, parent: Node) -> bool {
+    matches!(
+        parent.kind(),
+        "preproc_if" | "preproc_ifdef" | "preproc_elif" | "preproc_elifdef" | "preproc_else"
+    ) && (node.kind().starts_with('#')
+        || node.kind() == "\n"
+        || ["condition", "name"]
+            .into_iter()
+            .any(|field| parent.child_by_field_name(field) == Some(node)))
 }
 
 /// The name called by `f(..)`, `f<T>(..)`, `this->f(..)` or `a::S::f(..)`, and the scopes written before it

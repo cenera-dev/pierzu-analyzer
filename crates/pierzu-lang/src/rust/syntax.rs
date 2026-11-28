@@ -1,5 +1,5 @@
 use crate::walk::{child_of_kind, has_parent_of_kind};
-use crate::{BooleanOperator, Construct, ConstructKind, Syntax};
+use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
 
 pub(super) struct RustSyntax;
@@ -115,6 +115,35 @@ impl Syntax for RustSyntax {
             _ => None,
         };
         called.is_some_and(|called| own_path.last() == Some(&text(called)))
+    }
+
+    fn token_role(&self, node: Node, parent: Option<Node>) -> Option<TokenRole> {
+        let is_macro_name = parent.is_some_and(|parent| match parent.kind() {
+            "macro_invocation" => parent.child_by_field_name("macro") == Some(node),
+            // A call inside another macro's arguments is not parsed: just a name and a `!`.
+            "token_tree" => {
+                node.kind() == "identifier"
+                    && node.next_sibling().is_some_and(|next| next.kind() == "!")
+            }
+            _ => false,
+        });
+        if is_macro_name {
+            return Some(TokenRole::Verbatim);
+        }
+        let placeholder = match node.kind() {
+            "identifier"
+            | "field_identifier"
+            | "type_identifier"
+            | "shorthand_field_identifier"
+            | "metavariable" => Placeholder::Name,
+            "lifetime" | "label" => Placeholder::Lifetime,
+            "string_literal" | "raw_string_literal" => Placeholder::String,
+            "char_literal" => Placeholder::Char,
+            "integer_literal" => Placeholder::Integer,
+            "float_literal" => Placeholder::Float,
+            _ => return None,
+        };
+        Some(TokenRole::Normalized(placeholder))
     }
 }
 

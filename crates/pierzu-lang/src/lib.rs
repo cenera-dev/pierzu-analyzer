@@ -10,6 +10,7 @@ mod paths;
 mod pattern;
 mod rust;
 mod syntax;
+mod tokens;
 mod walk;
 
 pub use cpp::Cpp;
@@ -21,5 +22,6 @@ pub use parse::{ParseError, parse_file, parse_source, read_source};
 pub use paths::project_root;
 pub use pattern::{Pattern, PatternMatch, PatternQuery, pattern_query};
 pub use rust::Rust;
-pub use syntax::{BooleanOperator, Construct, ConstructKind, Syntax};
+pub use syntax::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
+pub use tokens::{Token, tokens};
 pub use walk::next_outside_subtree;

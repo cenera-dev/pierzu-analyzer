@@ -1,7 +1,46 @@
-//! Small questions metrics ask about syntax nodes, so metrics never name a language's node kinds. Each answers
-//! one language's grammar; the counting rules stay in the metric.
+//! Small questions metrics ask about syntax nodes, so metrics never name a language's node kinds, and how a
+//! language's names and literals read in a clone token stream. Each answers one language's grammar; the counting
+//! rules stay in the metric.
 
 use tree_sitter::Node;
+
+/// What a name or a literal becomes in a normalized token stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Placeholder {
+    Name,
+    Lifetime,
+    String,
+    Char,
+    Integer,
+    Float,
+    /// C++ has one literal kind for integers and floating-point numbers.
+    Number,
+}
+
+impl Placeholder {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Name => "ID",
+            Self::Lifetime => "LT",
+            Self::String => "STR",
+            Self::Char => "CHR",
+            Self::Integer => "INT",
+            Self::Float => "FLT",
+            Self::Number => "NUM",
+        }
+    }
+}
+
+/// How a token stream reads a node that is not a plain leaf or a node read through its children.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenRole {
+    /// Left out with everything inside, like a comment (C++ preprocessor lines).
+    Ignored,
+    /// As written even in the normalized stream, leaf by leaf (a macro name, `std::assert`).
+    Verbatim,
+    /// One token, replaced by its placeholder in the normalized stream.
+    Normalized(Placeholder),
+}
 
 pub trait Syntax: Send + Sync {
     /// The node's insides belong to another unit or are not code Pierzu reads (a nested function, a macro's
@@ -44,6 +83,11 @@ pub trait Syntax: Send + Sync {
         node: Node,
         source: &str,
     ) -> bool;
+
+    /// How a clone token stream reads `node`, whose parent in the stream is `parent` (`None` for the fragment
+    /// itself), when it is not a plain token: a name or literal, a macro name, or code clones never compare.
+    /// `None`: a leaf is one token as written, any other node is read through its children.
+    fn token_role(&self, node: Node, parent: Option<Node>) -> Option<TokenRole>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
