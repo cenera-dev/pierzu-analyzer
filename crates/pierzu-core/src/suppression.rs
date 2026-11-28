@@ -105,6 +105,10 @@ pub struct MetricIds {
 }
 
 impl MetricIds {
+    pub fn is_enabled(&self, id: &str) -> bool {
+        self.enabled.contains(id)
+    }
+
     /// `known` and `enabled` metric IDs; the built-in findings are both.
     pub fn new(
         known: impl IntoIterator<Item = &'static str>,

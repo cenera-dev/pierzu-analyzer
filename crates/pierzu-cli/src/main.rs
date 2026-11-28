@@ -1,9 +1,12 @@
 //! Command-line interface: commands, pierzu.toml and exit codes.
 
+mod analysis;
+mod baseline;
 mod check;
 mod config;
 
 use clap::{Parser, Subcommand};
+use std::io::{ErrorKind, Write};
 use std::process::ExitCode;
 
 /// Exit code for a tool error (bad arguments, a path that can't be analyzed). Clap uses it for usage errors too.
@@ -24,11 +27,14 @@ struct Cli {
 enum Command {
     /// Analyze the files under a path and print the findings.
     Check(check::Args),
+    /// Write `.pierzu/baseline.json`: the findings the ratchet accepts.
+    Baseline(baseline::Args),
 }
 
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Check(args) => check::run(&args),
+        Command::Baseline(args) => baseline::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -36,5 +42,15 @@ fn main() -> ExitCode {
             eprintln!("pierzu: {error}");
             ExitCode::from(TOOL_ERROR)
         }
+    }
+}
+
+/// Writes `report` on stdout. A reader that stops early (`pierzu check . | head`) is not a failure.
+fn print(report: &str) -> Result<(), String> {
+    match std::io::stdout().lock().write_all(report.as_bytes()) {
+        Err(error) if error.kind() != ErrorKind::BrokenPipe => {
+            Err(format!("cannot write the report: {error}"))
+        }
+        _ => Ok(()),
     }
 }
