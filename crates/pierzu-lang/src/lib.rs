@@ -12,7 +12,7 @@ mod syntax;
 mod walk;
 
 pub use cpp::Cpp;
-pub use discover::{Discovery, SourceFile, discover, is_generated};
+pub use discover::{DiscoverError, Discovery, SourceFile, discover, is_generated};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
 pub use load::{Loaded, load};
 pub use loc::{CodeLines, production_loc};

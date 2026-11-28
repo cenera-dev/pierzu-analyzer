@@ -27,7 +27,7 @@ pub(super) fn test_ranges(file: &ParsedFile) -> Vec<Range<usize>> {
 }
 
 /// The path that says where a file sits: crate-relative when the file is in a crate, else relative to the
-/// analyzed root. Then a file is test code when it starts with `tests/`, `benches/` or `examples/`, or sits in
+/// repository root. Then a file is test code when it starts with `tests/`, `benches/` or `examples/`, or sits in
 /// or under a module named `tests` (`foo/tests.rs`, `foo/tests/mod.rs`, `foo/tests/helpers.rs`): Rust's
 /// `#[cfg(test)] mod tests;` convention, whose attribute is in another file, so the name is the only sign
 /// (conservative).

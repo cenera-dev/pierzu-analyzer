@@ -21,8 +21,7 @@ enum Format {
 /// Prints the report on stdout and unreadable files as warnings on stderr. Findings never fail the run yet:
 /// failing is the ratchet's job. Finding no file to analyze is an error, so a wrong path can't pass a CI gate.
 pub fn run(args: &Args) -> Result<(), String> {
-    std::fs::metadata(&args.path).map_err(|error| format!("{}: {error}", args.path.display()))?;
-    let loaded = pierzu_lang::load(&args.path);
+    let loaded = pierzu_lang::load(&args.path).map_err(|error| error.to_string())?;
     for error in &loaded.errors {
         eprintln!("pierzu: warning: {error}");
     }

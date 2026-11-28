@@ -22,23 +22,38 @@ pub(crate) fn normalize(path: &Path) -> Option<PathBuf> {
     Some(normal)
 }
 
-/// The folder that bounds name lookups for `path`: the root of the git repository that contains it (the nearest
-/// folder holding `.git`, a directory or a worktree's file), or else `path` itself when it is a folder and its
-/// parent when it is a file.
-pub fn project_root(path: &Path) -> PathBuf {
-    let Some(path) = normalize(path) else {
-        return path.to_path_buf();
-    };
+/// Where an analyzed path sits.
+pub(crate) struct Location {
+    /// See [`project_root`].
+    pub(crate) project_root: PathBuf,
+    pub(crate) in_repository: bool,
+    /// From `project_root` to the path; empty when the path is the project root.
+    pub(crate) from_project_root: PathBuf,
+}
+
+/// `None` when the path can't be made absolute (see [`normalize`]).
+pub(crate) fn locate(path: &Path) -> Option<Location> {
+    let path = normalize(path)?;
     let start = if path.is_dir() {
         path.as_path()
     } else {
         path.parent().unwrap_or(&path)
     };
-    start
-        .ancestors()
-        .find(|dir| dir.join(".git").exists())
-        .unwrap_or(start)
-        .to_path_buf()
+    let repository = start.ancestors().find(|dir| dir.join(".git").exists());
+    let project_root = repository.unwrap_or(start).to_path_buf();
+    let from_project_root = path.strip_prefix(&project_root).ok()?.to_path_buf();
+    Some(Location {
+        in_repository: repository.is_some(),
+        project_root,
+        from_project_root,
+    })
+}
+
+/// The folder that bounds name lookups for `path` and that finding paths are relative to: the root of the git
+/// repository that contains it (the nearest folder holding `.git`, a directory or a worktree's file), or else
+/// `path` itself when it is a folder and its parent when it is a file.
+pub fn project_root(path: &Path) -> PathBuf {
+    locate(path).map_or_else(|| path.to_path_buf(), |location| location.project_root)
 }
 
 #[cfg(test)]

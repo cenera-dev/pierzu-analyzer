@@ -6,7 +6,7 @@ use tree_sitter::{Node, Tree};
 /// The fields are private so the tree always belongs to the source it was parsed from.
 #[derive(Debug)]
 pub struct ParsedFile {
-    /// The path reports show (relative to the analyzed root when found by discovery).
+    /// The path reports show (relative to the repository root when found by discovery).
     path: PathBuf,
     /// The path unit names are built from, chosen by the language so names don't depend on the analyzed folder
     /// (Rust: relative to the nearest crate). Defaults to the file name.

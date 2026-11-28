@@ -23,12 +23,12 @@ fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 fn found(root: &Path) -> Vec<String> {
-    let discovery = discover(root);
+    let discovery = discover(root).unwrap();
     assert!(discovery.errors.is_empty(), "{:?}", discovery.errors);
     discovery
         .files
         .into_iter()
-        .map(|file| file.relative)
+        .map(|file| file.repo_path.to_string())
         .collect()
 }
 
@@ -61,7 +61,7 @@ fn finds_rust_and_cpp_files_in_sorted_order_with_forward_slashes() {
 #[test]
 fn reports_each_file_with_its_language_and_readable_path() {
     let root = project("discover-language", &[("src/main.rs", "fn main() {}")]);
-    let files = discover(&root).files;
+    let files = discover(&root).unwrap().files;
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].language.name(), "rust");
     assert_eq!(files[0].path, root.join("src").join("main.rs"));
@@ -74,7 +74,7 @@ fn generated_files_read_as_nothing() {
         "discover-generated",
         &[("src/proto.rs", "// @generated\nfn a() {}")],
     );
-    let files = discover(&root).files;
+    let files = discover(&root).unwrap().files;
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].read().unwrap(), None);
     assert!(files[0].parse().unwrap().is_none());
@@ -83,7 +83,7 @@ fn generated_files_read_as_nothing() {
 #[test]
 fn parsed_files_carry_the_relative_path() {
     let root = project("discover-parse", &[("src/main.rs", "fn main() {}")]);
-    let parsed = discover(&root).files[0].parse().unwrap().unwrap();
+    let parsed = discover(&root).unwrap().files[0].parse().unwrap().unwrap();
     assert_eq!(parsed.path(), Path::new("src/main.rs"));
     assert!(!parsed.has_parse_errors());
 }
@@ -128,14 +128,77 @@ fn skips_build_output_and_hidden_directories() {
 }
 
 #[test]
-fn a_single_file_root_is_found_by_its_name() {
+fn outside_a_repository_paths_are_relative_to_the_analyzed_folder() {
     let root = project("discover-single-file", &[("src/main.rs", "")]);
+    assert_eq!(found(&root.join("src")), ["main.rs"]);
     assert_eq!(found(&root.join("src/main.rs")), ["main.rs"]);
 }
 
-/// Unit names of every file found from `root`, as `relative: names`.
+#[test]
+fn inside_a_repository_paths_are_relative_to_its_root() {
+    let root = project(
+        "discover-repo-paths",
+        &[(".git/HEAD", "ref: refs/heads/main\n"), ("src/a/b.rs", "")],
+    );
+    assert_eq!(found(&root), ["src/a/b.rs"]);
+    assert_eq!(found(&root.join("src/a")), ["src/a/b.rs"]);
+    assert_eq!(found(&root.join("src/a/b.rs")), ["src/a/b.rs"]);
+    assert_eq!(found(&root.join("src/a/../a")), ["src/a/b.rs"]);
+}
+
+#[test]
+fn a_repository_inside_an_ignored_hidden_folder_is_still_analyzed() {
+    let root = project(
+        "discover-nested-repo",
+        &[
+            (".git/HEAD", "ref: refs/heads/main\n"),
+            (".gitignore", "*\n"),
+            // Git never reads `.ignore` files.
+            (".ignore", "*.rs\n"),
+            (
+                ".claude/worktrees/w/.git",
+                "gitdir: ../../../.git/worktrees/w\n",
+            ),
+            (".claude/worktrees/w/.gitignore", "gen/\n"),
+            (".claude/worktrees/w/src/a.rs", ""),
+            (".claude/worktrees/w/src/gen/b.rs", ""),
+        ],
+    );
+    let worktree = root.join(".claude/worktrees/w");
+    assert_eq!(found(&worktree), ["src/a.rs"]);
+    // Git semantics: the repository root's ignore rules apply to an analyzed subfolder.
+    assert_eq!(found(&worktree.join("src")), ["src/a.rs"]);
+}
+
+#[test]
+fn outside_a_repository_ignore_files_above_the_analyzed_folder_do_not_apply() {
+    let root = project(
+        "discover-ignored-parent",
+        &[
+            (".gitignore", "*\n"),
+            (".cache/project/.gitignore", "gen/\n"),
+            (".cache/project/src/a.rs", ""),
+            (".cache/project/gen/b.rs", ""),
+        ],
+    );
+    assert_eq!(found(&root.join(".cache/project")), ["src/a.rs"]);
+}
+
+#[test]
+fn a_root_that_cannot_be_read_is_an_error() {
+    let root = project("discover-missing-root", &[]);
+    let missing = root.join("missing");
+    let error = discover(&missing).unwrap_err().to_string();
+    assert!(
+        error.starts_with(&format!("{}: ", missing.display())),
+        "{error}"
+    );
+}
+
+/// Unit names of every file found from `root`, as `repo path: names`.
 fn unit_names(root: &Path) -> Vec<String> {
     discover(root)
+        .unwrap()
         .files
         .iter()
         .map(|file| {
@@ -146,7 +209,7 @@ fn unit_names(root: &Path) -> Vec<String> {
                 .into_iter()
                 .map(|unit| unit.name)
                 .collect();
-            format!("{}: {}", file.relative, names.join(", "))
+            format!("{}: {}", file.repo_path, names.join(", "))
         })
         .collect()
 }
@@ -179,11 +242,11 @@ fn rust_names_come_from_the_nearest_crate_whatever_folder_is_analyzed() {
     );
     assert_eq!(
         unit_names(&root.join("crates/geo/src/shape")),
-        ["area.rs: shape::area, shape::area::area"]
+        ["crates/geo/src/shape/area.rs: shape::area, shape::area::area"]
     );
     assert_eq!(
         unit_names(&root.join("crates/geo/src/shape/area.rs")),
-        ["area.rs: shape::area, shape::area::area"]
+        ["crates/geo/src/shape/area.rs: shape::area, shape::area::area"]
     );
 }
 
@@ -270,13 +333,14 @@ fn rust_files_in_test_directories_or_under_cfg_test_are_test_code() {
         ],
     );
     let test_flags: Vec<String> = discover(&root)
+        .unwrap()
         .files
         .iter()
         .map(|file| {
             let parsed = file.parse().unwrap().unwrap();
             let units = file.language.extract_units(&parsed);
             let flags: Vec<_> = units.iter().map(|unit| unit.is_test.to_string()).collect();
-            format!("{}: {}", file.relative, flags.join(" "))
+            format!("{}: {}", file.repo_path, flags.join(" "))
         })
         .collect();
     assert_eq!(

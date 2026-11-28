@@ -1,8 +1,9 @@
-use crate::{Language, ParseError, language_for_path, parse_source, project_root, read_source};
+use crate::paths::locate;
+use crate::{Language, ParseError, language_for_path, parse_source, read_source};
 use ignore::{DirEntry, WalkBuilder};
-use pierzu_core::ParsedFile;
+use pierzu_core::{ParsedFile, RepoPath};
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,8 +11,9 @@ use std::sync::Arc;
 #[derive(Debug)]
 pub struct SourceFile {
     pub path: PathBuf,
-    /// Path from the analyzed root with `/` separators on every OS; this is what reports show.
-    pub relative: String,
+    /// Relative to [`crate::project_root`] (the repository root), so it doesn't depend on the analyzed folder;
+    /// this is what reports show.
+    pub repo_path: RepoPath,
     pub language: &'static dyn Language,
     pub project_root: Arc<Path>,
 }
@@ -28,53 +30,106 @@ impl SourceFile {
         let Some(source) = self.read()? else {
             return Ok(None);
         };
-        let file = parse_source(self.language, PathBuf::from(&self.relative), source)?;
+        let file = parse_source(
+            self.language,
+            PathBuf::from(self.repo_path.as_str()),
+            source,
+        )?;
         let name_path = self.language.name_path(&self.path, &self.project_root);
         Ok(Some(file.with_name_path(name_path)))
     }
 }
 
-/// What a walk found. Errors (unreadable directories, bad ignore files) don't stop the walk; the caller decides
-/// how to report them.
+/// What a walk found. Errors below the root (unreadable directories, bad ignore files) don't stop the walk; the
+/// caller decides how to report them.
 #[derive(Debug, Default)]
 pub struct Discovery {
-    /// Sorted by `relative`, so output does not depend on the file system's listing order.
+    /// Sorted by `repo_path`, so output does not depend on the file system's listing order.
     pub files: Vec<SourceFile>,
     pub errors: Vec<ignore::Error>,
+    /// The analyzed root's path from the project root, which every `repo_path` starts with; empty when the
+    /// root is the project root.
+    pub root_in_project: PathBuf,
+}
+
+/// The analyzed root itself can't be walked, so nothing was found.
+#[derive(Debug, thiserror::Error)]
+pub enum DiscoverError {
+    #[error("{}: {cause}", path.display())]
+    Unreadable { path: PathBuf, cause: io::Error },
+    #[error("{}: cannot resolve the path", path.display())]
+    Unresolvable { path: PathBuf },
 }
 
 /// Finds the source files of every supported language under `root`.
 ///
-/// Follows the `.gitignore` and `.ignore` files in the tree (also outside a git repository) but not the user's
-/// global excludes or `.git/info/exclude`, so every machine finds the same files. Skips hidden files and
-/// directories, symbolic links, and build output: `target/` at the root and any directory tagged with a valid
-/// `CACHEDIR.TAG` (Cargo tags every target directory, whatever its name). Files whose content says they are
-/// generated are skipped when read: see [`SourceFile::read`]. `root` may also be a single file.
-pub fn discover(root: &Path) -> Discovery {
+/// Inside a git repository, follows git's rules only: the repository's `.gitignore` files (also those above
+/// `root`), never `.ignore` files nor those of the folders around the repository. Outside one, follows the
+/// `.gitignore` and `.ignore` files under `root` only. Never reads the user's global excludes or
+/// `.git/info/exclude`, so every machine finds the same files. Skips hidden files and directories, symbolic links, and build output: `target/` at the
+/// root and any directory tagged with a valid `CACHEDIR.TAG` (Cargo tags every target directory, whatever its
+/// name). Files whose content says they are generated are skipped when read: see [`SourceFile::read`]. `root`
+/// may also be a single file.
+pub fn discover(root: &Path) -> Result<Discovery, DiscoverError> {
+    check_readable(root).map_err(|cause| DiscoverError::Unreadable {
+        path: root.to_path_buf(),
+        cause,
+    })?;
+    let location = locate(root).ok_or_else(|| DiscoverError::Unresolvable {
+        path: root.to_path_buf(),
+    })?;
+    // A project outside a repository may sit in any folder (a tarball in a cache that ignores everything), so
+    // the folders around it say nothing about its files.
     let walk = WalkBuilder::new(root)
-        .require_git(false)
+        .require_git(location.in_repository)
+        .parents(location.in_repository)
+        .ignore(!location.in_repository)
         .git_global(false)
         .git_exclude(false)
         .filter_entry(|entry| !is_build_output(entry))
         .build();
-    let project_root: Arc<Path> = project_root(root).into();
-    let mut discovery = Discovery::default();
+    let project_root: Arc<Path> = location.project_root.into();
+    let source_file = |entry: DirEntry| -> Option<SourceFile> {
+        if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+            return None;
+        }
+        let language = language_for_path(entry.path())?;
+        let below_root = entry.path().strip_prefix(root).ok()?;
+        let repo_path = RepoPath::new(location.from_project_root.join(below_root)).ok()?;
+        Some(SourceFile {
+            path: entry.into_path(),
+            repo_path,
+            language,
+            project_root: Arc::clone(&project_root),
+        })
+    };
+    let mut files = Vec::new();
+    let mut errors = Vec::new();
     for entry in walk {
         match entry {
-            Ok(entry) => discovery
-                .files
-                .extend(source_file(root, &project_root, entry)),
-            Err(error) => discovery.errors.push(error),
+            Ok(entry) => files.extend(source_file(entry)),
+            Err(error) => errors.push(error),
         }
     }
     // One sort over full paths: the walker's per-directory sorting would put `a/mod.rs` before `a.rs`.
     // Lossy names can collide; the real path breaks the tie so the order stays stable.
-    discovery.files.sort_unstable_by(|a, b| {
-        a.relative
-            .cmp(&b.relative)
+    files.sort_unstable_by(|a, b| {
+        a.repo_path
+            .cmp(&b.repo_path)
             .then_with(|| a.path.cmp(&b.path))
     });
-    discovery
+    Ok(Discovery {
+        files,
+        errors,
+        root_in_project: location.from_project_root,
+    })
+}
+
+fn check_readable(root: &Path) -> io::Result<()> {
+    if std::fs::metadata(root)?.is_dir() {
+        std::fs::read_dir(root)?;
+    }
+    Ok(())
 }
 
 fn is_build_output(entry: &DirEntry) -> bool {
@@ -89,31 +144,6 @@ fn has_cache_tag(dir: &Path) -> bool {
     File::open(dir.join("CACHEDIR.TAG"))
         .and_then(|mut tag| tag.read_exact(&mut start))
         .is_ok_and(|()| start == SIGNATURE)
-}
-
-fn source_file(root: &Path, project_root: &Arc<Path>, entry: DirEntry) -> Option<SourceFile> {
-    if !entry.file_type().is_some_and(|kind| kind.is_file()) {
-        return None;
-    }
-    let language = language_for_path(entry.path())?;
-    let relative = relative_path(root, entry.path())?;
-    Some(SourceFile {
-        path: entry.into_path(),
-        relative,
-        language,
-        project_root: Arc::clone(project_root),
-    })
-}
-
-/// `path` relative to `root`, joined with `/`; the file name when `root` is the file itself. Names that aren't
-/// valid Unicode are converted lossily.
-fn relative_path(root: &Path, path: &Path) -> Option<String> {
-    let relative = match path.strip_prefix(root).ok()? {
-        same if same.as_os_str().is_empty() => Path::new(path.file_name()?),
-        relative => relative,
-    };
-    let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
-    Some(parts.join("/"))
 }
 
 /// True when the file says it is generated: `@generated` in its first 5 lines (the convention of Cargo,
@@ -135,15 +165,5 @@ mod tests {
         assert!(is_generated("\n\n\n\n/* @generated */\n"));
         assert!(!is_generated("\n\n\n\n\n// @generated\n"));
         assert!(!is_generated("fn generated() {}\n"));
-    }
-
-    #[test]
-    fn relative_paths_use_forward_slashes() {
-        let root = Path::new("project");
-        let path = root.join("src").join("a").join("b.rs");
-        assert_eq!(relative_path(root, &path).as_deref(), Some("src/a/b.rs"));
-        assert_eq!(relative_path(root, Path::new("elsewhere/b.rs")), None);
-        let file = Path::new("project/src/main.rs");
-        assert_eq!(relative_path(file, file).as_deref(), Some("main.rs"));
     }
 }

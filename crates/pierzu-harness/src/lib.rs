@@ -66,7 +66,7 @@ pub fn check_fixture(
     languages: &[&str],
 ) -> Result<Outcome, String> {
     let wanted = expected_findings(dir, languages)?;
-    let loaded = pierzu_lang::load(dir);
+    let loaded = pierzu_lang::load(dir).map_err(|error| error.to_string())?;
     if !loaded.errors.is_empty() {
         return Err(loaded.errors.join("\n"));
     }
@@ -89,9 +89,10 @@ pub fn check_fixture(
 
     let mut registry = Registry::new();
     registry.register(metric);
+    let fixture_dir = loaded.root_in_project;
     let actual = run_metrics(&registry, &files)
         .iter()
-        .map(as_expected)
+        .map(|finding| as_expected(finding, &fixture_dir))
         .collect();
     Ok(compare(wanted, actual))
 }
@@ -114,9 +115,15 @@ fn expected_findings(dir: &Path, languages: &[&str]) -> Result<Vec<Expected>, St
     Ok(wanted)
 }
 
-fn as_expected(finding: &Finding) -> Expected {
+/// `fixture_dir` is the fixture folder's path from the repository root, which `expected.json` leaves out.
+fn as_expected(finding: &Finding, fixture_dir: &Path) -> Expected {
+    let file = Path::new(finding.file().as_str());
     Expected {
-        file: finding.file().as_str().to_owned(),
+        file: file
+            .strip_prefix(fixture_dir)
+            .unwrap_or(file)
+            .to_string_lossy()
+            .into_owned(),
         unit: finding.unit().to_owned(),
         line: finding.line(),
         value: finding.value(),
