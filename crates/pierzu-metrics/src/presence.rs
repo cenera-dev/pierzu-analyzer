@@ -16,7 +16,6 @@ pub(crate) struct LineMatch<'a> {
     pub message: String,
 }
 
-/// The file of a per-file run and its language.
 pub(crate) fn file_and_language<'a>(
     ctx: &Ctx<'a>,
 ) -> Option<(&'a AnalyzedFile, &'static dyn Language)> {

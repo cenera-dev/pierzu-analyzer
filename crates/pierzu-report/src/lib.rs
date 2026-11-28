@@ -12,7 +12,6 @@ use pierzu_core::{Comparison, Finding, Health, Severity};
 /// report of the same code is byte-identical.
 #[derive(Debug, Clone, Copy)]
 pub struct Analysis<'a> {
-    /// The version of Pierzu that produced the findings.
     pub tool_version: &'a str,
     pub findings: &'a [Finding],
     /// Files or folders that could not be analyzed, one message each.

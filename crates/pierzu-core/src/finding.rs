@@ -153,7 +153,6 @@ impl Finding {
         self.value
     }
 
-    /// The threshold that was crossed, if any.
     pub fn threshold(&self) -> Option<f64> {
         self.threshold
     }
