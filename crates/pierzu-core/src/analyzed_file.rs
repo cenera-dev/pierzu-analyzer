@@ -51,7 +51,7 @@ impl AnalyzedFile {
     /// every error of its file). The engine applies this to per-unit and per-file metrics; cross-file metrics
     /// apply it themselves.
     pub fn is_measurable(&self, unit: &Unit) -> bool {
-        !is_test_code(unit)
+        !unit.is_test
             && self
                 .parsed
                 .first_unaccepted_error(self.node(unit))
@@ -66,9 +66,4 @@ impl AnalyzedFile {
             line: unit.name_line,
         }
     }
-}
-
-/// The seam for test-code exclusion: units do not say yet whether they are test code, so nothing is excluded.
-fn is_test_code(_unit: &Unit) -> bool {
-    false
 }

@@ -111,19 +111,21 @@ impl Names<'_> {
     }
 }
 
-/// The earliest `#[...]` directly above `item`; doc comments between attributes don't end the run.
+/// The earliest `#[...]` above `item` (`attributes` yields the nearest first).
 fn first_attribute(item: Node) -> Option<Node> {
-    let mut first = None;
-    let mut sibling = item.prev_sibling();
-    while let Some(node) = sibling {
-        match node.kind() {
-            "attribute_item" => first = Some(node),
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-        sibling = node.prev_sibling();
-    }
-    first
+    attributes(item).last()
+}
+
+/// The `#[...]` items directly above `item`, nearest first; comments between them don't end the run.
+fn attributes<'tree>(item: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+    std::iter::successors(item.prev_sibling(), |node| node.prev_sibling())
+        .take_while(|node| {
+            matches!(
+                node.kind(),
+                "attribute_item" | "line_comment" | "block_comment"
+            )
+        })
+        .filter(|node| node.kind() == "attribute_item")
 }
 
 fn has_child(node: Node, kind: &str) -> bool {

@@ -251,3 +251,46 @@ fn src_mod_rs_is_the_crate_root_module() {
     );
     assert_eq!(unit_names(&root), ["src/mod.rs: crate, crate::f"]);
 }
+
+#[test]
+fn rust_files_in_test_directories_or_under_cfg_test_are_test_code() {
+    let root = project(
+        "discover-test-files",
+        &[
+            ("Cargo.toml", "[package]\nname = \"t\"\n"),
+            ("src/lib.rs", "fn lib() {}"),
+            ("src/only_tests.rs", "#![cfg(test)]\nfn helper() {}"),
+            ("tests/cli.rs", "fn cli() {}"),
+            ("benches/speed.rs", "fn speed() {}"),
+            ("examples/demo.rs", "fn demo() {}"),
+            ("src/examples/mod.rs", "fn production_module() {}"),
+            ("src/clock/tests.rs", "fn out_of_line_test_module() {}"),
+            ("src/clock/tests/mod.rs", "fn test_module_folder() {}"),
+            ("src/clock/tests/helpers.rs", "fn test_helper() {}"),
+        ],
+    );
+    let test_flags: Vec<String> = discover(&root)
+        .files
+        .iter()
+        .map(|file| {
+            let parsed = file.parse().unwrap().unwrap();
+            let units = file.language.extract_units(&parsed);
+            let flags: Vec<_> = units.iter().map(|unit| unit.is_test.to_string()).collect();
+            format!("{}: {}", file.relative, flags.join(" "))
+        })
+        .collect();
+    assert_eq!(
+        test_flags,
+        [
+            "benches/speed.rs: true true",
+            "examples/demo.rs: true true",
+            "src/clock/tests.rs: true true",
+            "src/clock/tests/helpers.rs: true true",
+            "src/clock/tests/mod.rs: true true",
+            "src/examples/mod.rs: false false",
+            "src/lib.rs: false false",
+            "src/only_tests.rs: true true",
+            "tests/cli.rs: true true",
+        ]
+    );
+}

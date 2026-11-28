@@ -1,0 +1,16 @@
+---
+source: crates/pierzu-lang/tests/units.rs
+expression: "render(&units(&Rust, fixture_name, path))"
+---
+File clock lines 1-44 name@1
+Function clock::production lines 2-2 name@2
+Function clock::a_test lines 4-5 name@5 test
+Function clock::an_async_test lines 8-9 name@9 test
+Function clock::a_test_from_another_framework lines 11-12 name@12 test
+Function clock::not_a_test_attribute lines 14-15 name@15
+Function clock::compiled_outside_tests lines 17-18 name@18
+Function clock::test_helper lines 20-21 name@21 test
+Function clock::tests::helper_in_test_module lines 27-27 name@27 test
+Function clock::tests::checks lines 29-32 name@30 test
+Function clock::Clock::fake lines 37-37 name@37 test
+Function clock::only_under_test::inner lines 43-43 name@43 test

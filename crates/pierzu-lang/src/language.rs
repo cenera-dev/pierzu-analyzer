@@ -1,5 +1,6 @@
 use crate::{Cpp, Rust, Syntax};
 use pierzu_core::{ParsedFile, Unit, number_duplicate_names};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 /// Everything Pierzu needs to know about one programming language. Code above this crate never looks at a
@@ -33,11 +34,22 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
-    /// The file unit first, then the functions in source order, repeated names numbered.
+    /// Byte ranges of the file's test code (spec §1.1), in source order; the whole file for a test file.
+    fn test_ranges(&self, _file: &ParsedFile) -> Vec<Range<usize>> {
+        Vec::new()
+    }
+
+    /// The file unit first, then the functions in source order, repeated names numbered and test code marked.
     fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
         let mut units = vec![Unit::file(self.file_unit_name(file), file)];
         units.extend(self.function_units(file));
         number_duplicate_names(&mut units[1..]);
+        let tests = self.test_ranges(file);
+        for unit in &mut units {
+            unit.is_test = tests
+                .iter()
+                .any(|test| test.start <= unit.bytes.start && unit.bytes.end <= test.end);
+        }
         units
     }
 }

@@ -34,8 +34,13 @@ fn render(units: &[Unit]) -> String {
     for unit in units {
         writeln!(
             out,
-            "{:?} {} lines {}-{} name@{}",
-            unit.kind, unit.name, unit.start_line, unit.end_line, unit.name_line
+            "{:?} {} lines {}-{} name@{}{}",
+            unit.kind,
+            unit.name,
+            unit.start_line,
+            unit.end_line,
+            unit.name_line,
+            if unit.is_test { " test" } else { "" }
         )
         .unwrap();
     }
@@ -50,6 +55,7 @@ fn rust_units() {
         ("modules.rs", "src/app/mod.rs"),
         ("duplicates.rs", "src/clock/sys.rs"),
         ("macros.rs", "src/main.rs"),
+        ("test_code.rs", "src/clock.rs"),
     ];
     for (fixture_name, path) in cases {
         let name = fixture_name.trim_end_matches(".rs");

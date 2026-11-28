@@ -1,8 +1,10 @@
 mod syntax;
+mod test_code;
 mod units;
 
 use crate::{Language, Syntax};
 use pierzu_core::{ParsedFile, Unit};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
@@ -36,5 +38,9 @@ impl Language for Rust {
 
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit> {
         units::function_units(file)
+    }
+
+    fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
+        test_code::test_ranges(file)
     }
 }

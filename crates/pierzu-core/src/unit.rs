@@ -26,6 +26,8 @@ pub struct Unit {
     /// The function node's own range, which finds the node again (`descendant_for_byte_range`); the root node's
     /// range for a file.
     pub node_bytes: Range<usize>,
+    /// Inside test code (spec §1.1); metrics skip it unless they say otherwise.
+    pub is_test: bool,
 }
 
 impl Unit {
@@ -38,6 +40,7 @@ impl Unit {
             name_line: 1,
             bytes: 0..file.source().len(),
             node_bytes: file.tree().root_node().byte_range(),
+            is_test: false,
         }
     }
 
@@ -51,6 +54,7 @@ impl Unit {
             name_line: name_node.start_position().row + 1,
             bytes: first.start_byte()..function.end_byte(),
             node_bytes: function.byte_range(),
+            is_test: false,
         }
     }
 }
@@ -82,6 +86,7 @@ mod tests {
             name_line: 1,
             bytes: 0..0,
             node_bytes: 0..0,
+            is_test: false,
         }
     }
 
