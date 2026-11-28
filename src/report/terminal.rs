@@ -1,15 +1,27 @@
 use crate::analysis::{FileSummary, FunctionRow};
 use crate::project::ProjectReport;
 
+/// Wide enough for the "File" header and the longest path, so long paths don't push the columns out of line.
+fn path_width(report: &ProjectReport) -> usize {
+    report
+        .files
+        .iter()
+        .map(|f| f.summary.path.display().to_string().len())
+        .max()
+        .unwrap_or(0)
+        .max("File".len())
+}
+
 pub fn print_summary(report: &ProjectReport) {
     let summaries: Vec<&FileSummary> = report.files.iter().map(|f| &f.summary).collect();
+    let w = path_width(report);
     println!(
-        "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
+        "{:<w$} {:>6} {:>6} {:>8} {:>6} {:>10}",
         "File", "Lines", "Code", "Comment", "Blank", "Functions"
     );
     for s in &summaries {
         println!(
-            "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
+            "{:<w$} {:>6} {:>6} {:>8} {:>6} {:>10}",
             s.path.display(),
             s.lines.total,
             s.lines.code,
@@ -26,7 +38,7 @@ pub fn print_summary(report: &ProjectReport) {
     let total_functions: usize = summaries.iter().map(|x| x.functions).sum();
 
     println!(
-        "{:<30} {:>6} {:>6} {:>8} {:>6} {:>10}",
+        "{:<w$} {:>6} {:>6} {:>8} {:>6} {:>10}",
         "Total",
         total_lines,
         total_lines_code,
@@ -67,12 +79,13 @@ pub fn print_findings(report: &ProjectReport) {
 }
 
 pub fn print_health(report: &ProjectReport) {
+    let w = path_width(report);
     println!();
-    println!("{:<30} {:>6}", "File", "Health");
+    println!("{:<w$} {:>6}", "File", "Health");
 
     for file in &report.files {
         println!(
-            "{:<30} {:>6}",
+            "{:<w$} {:>6}",
             file.summary.path.display(),
             file.health.score
         );

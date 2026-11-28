@@ -4,6 +4,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
+/// Code health and architecture analyzer for C and Rust.
 #[derive(Parser)]
 #[command(version)]
 pub struct Cli {
@@ -13,9 +14,21 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    Analyze { path: PathBuf },
-    PrintTree { path: PathBuf },
-    Functions { path: PathBuf },
+    /// Line counts, findings and health score for a file or folder
+    Analyze {
+        /// File or folder to analyze (respects .gitignore)
+        path: PathBuf,
+    },
+    /// Print the tree-sitter syntax tree of one file
+    PrintTree {
+        /// Source file to parse
+        path: PathBuf,
+    },
+    /// Per-function metrics for a file or folder, most complex first
+    Functions {
+        /// File or folder to analyze (respects .gitignore)
+        path: PathBuf,
+    },
 }
 
 pub fn run() -> Result<()> {
