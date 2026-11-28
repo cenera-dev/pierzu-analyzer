@@ -15,9 +15,27 @@ impl Syntax for RustSyntax {
             .to_string()
     }
 
-    fn is_decision(&self, _node: Node) -> bool {
-        false
+    fn is_decision(&self, node: Node) -> bool {
+        match node.kind() {
+            "if_expression" | "while_expression" | "for_expression" | "loop_expression" | "&&"
+            | "||" => true,
+            "match_arm" => is_later_arm(node),
+            "match_pattern" => node.child_by_field_name("condition").is_some(), // arm guard
+            _ => false,
+        }
     }
+}
+
+/// Every arm after the first is one more branch. Comments are named nodes too, so look at all earlier siblings.
+fn is_later_arm(arm: Node) -> bool {
+    let mut prev = arm.prev_named_sibling();
+    while let Some(sibling) = prev {
+        if sibling.kind() == "match_arm" {
+            return true;
+        }
+        prev = sibling.prev_named_sibling();
+    }
+    false
 }
 
 #[cfg(test)]

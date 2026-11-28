@@ -36,7 +36,7 @@ fn count_decision(syntax: &dyn Syntax, node: Node) -> usize {
 mod tests {
     use super::*;
     use crate::syntax::c::CSyntax;
-    use crate::syntax::parse_c;
+    use crate::syntax::{Language, parse, parse_c};
 
     #[test]
     fn cyclomatic_through_the_trait() {
@@ -48,16 +48,16 @@ mod tests {
         assert_eq!(metric.measure(&CSyntax, func, src), 2);
     }
 
-    fn complexity_of(src: &str) -> usize {
-        let tree = parse_c(src);
+    fn complexity_of(language: Language, src: &str) -> usize {
+        let tree = parse(language, src);
         let func = tree.root_node().child(0).unwrap();
-        assert_eq!(func.kind(), "function_definition");
-        cyclomatic_complexity(&CSyntax, func)
+        assert!(language.syntax().is_function(func));
+        cyclomatic_complexity(language.syntax(), func)
     }
 
     #[test]
     fn straight_line_function_is_one() {
-        assert_eq!(complexity_of("int f(void) { return 1; }"), 1);
+        assert_eq!(complexity_of(Language::C, "int f(void) { return 1; }"), 1);
     }
 
     #[test]
@@ -76,7 +76,7 @@ int f(int a, int b) {
 }
 "#;
         // 1 + if + && + else-if + || + for + while + do + ?: = 9
-        assert_eq!(complexity_of(src), 9);
+        assert_eq!(complexity_of(Language::C, src), 9);
     }
 
     #[test]
@@ -90,6 +90,54 @@ int f(int x) {
     }
 }
 "#;
-        assert_eq!(complexity_of(src), 3);
+        assert_eq!(complexity_of(Language::C, src), 3);
+    }
+
+    #[test]
+    fn straight_line_rust_function_is_one() {
+        assert_eq!(complexity_of(Language::Rust, "fn f() {}"), 1);
+    }
+
+    #[test]
+    fn counts_every_rust_decision_kind() {
+        let src = r#"
+fn f(x: Option<i32>, v: &[i32]) -> Result<i32, E> {
+    if let Some(n) = x {
+    } else if a && b {
+    }
+    while c || d {}
+    for i in v {}
+    loop {}
+    match x {
+        Some(n) if n > 0 => 1,
+        Some(_) => 2,
+        None => 3,
+    };
+    let y = g()?;
+}
+"#;
+        // 1 + if let + else if + && + while + || + for + loop + 2 later arms + guard = 11
+        assert_eq!(complexity_of(Language::Rust, src), 11);
+    }
+
+    #[test]
+    fn comments_between_match_arms_do_not_hide_arms() {
+        let src = r#"
+fn f(s: S) {
+    match s {
+        // first
+        A => 1,
+        // second
+        B => 2,
+    };
+}
+"#;
+        assert_eq!(complexity_of(Language::Rust, src), 2);
+    }
+
+    #[test]
+    fn try_operator_is_not_a_decision_but_closure_branches_are() {
+        let src = "fn f() -> R { let c = |x| if x { 1 } else { 2 }; g()?; }";
+        assert_eq!(complexity_of(Language::Rust, src), 2);
     }
 }
