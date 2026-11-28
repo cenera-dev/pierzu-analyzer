@@ -11,6 +11,7 @@ mod nesting_depth;
 mod panicking_shortcuts;
 mod parameter_count;
 mod presence;
+mod renamed_clones;
 mod swallowed_errors;
 #[cfg(test)]
 mod test_support;
@@ -26,6 +27,7 @@ pub use nesting_depth::NestingDepth;
 pub use panicking_shortcuts::PanickingShortcuts;
 pub use parameter_count::ParameterCount;
 use pierzu_core::Metric;
+pub use renamed_clones::RenamedClones;
 pub use swallowed_errors::SwallowedErrors;
 pub use unsafe_code::UnsafeCode;
 
@@ -41,5 +43,6 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(SwallowedErrors::default()),
         Box::new(ExactClones),
         Box::new(PanickingShortcuts),
+        Box::new(RenamedClones),
     ]
 }

@@ -62,3 +62,8 @@ fn exact_clones() {
 fn panicking_shortcuts() {
     assert_fixtures_pass(pierzu_metrics::PanickingShortcuts);
 }
+
+#[test]
+fn renamed_clones() {
+    assert_fixtures_pass(pierzu_metrics::RenamedClones);
+}

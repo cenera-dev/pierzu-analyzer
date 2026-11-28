@@ -34,7 +34,7 @@ pub(crate) struct Fragment<'a> {
 }
 
 impl Fragment<'_> {
-    fn hash(&self, stream: Stream) -> &Hash {
+    pub(crate) fn hash(&self, stream: Stream) -> &Hash {
         match stream {
             Stream::Exact => &self.exact_hash,
             Stream::Normalized => &self.normalized_hash,
@@ -46,8 +46,21 @@ impl Fragment<'_> {
     }
 }
 
+/// The findings of a clone metric that compares blocks by `stream`, for the groups `reported` accepts.
+pub(crate) fn report(
+    metric: &dyn Metric,
+    ctx: &Ctx,
+    stream: Stream,
+    what: &str,
+    reported: impl Fn(&[Fragment], &[usize]) -> bool,
+) -> Vec<Finding> {
+    let fragments = fragments(ctx.all_files);
+    let groups = clone_groups(&fragments, stream, reported);
+    findings(metric, ctx, &fragments, &groups, stream, what)
+}
+
 /// The candidates of `files`, file by file in source order.
-pub(crate) fn fragments(files: &[AnalyzedFile]) -> Vec<Fragment<'_>> {
+fn fragments(files: &[AnalyzedFile]) -> Vec<Fragment<'_>> {
     let per_file: Vec<Vec<Fragment>> = files
         .par_iter()
         .map(|file| match language_named(file.parsed().language()) {
@@ -148,9 +161,14 @@ fn hash(tokens: &[Token], stream: Stream) -> Hash {
     hasher.finalize().into()
 }
 
-/// The groups of two or more candidates of one language with the same stream, members in source order, without
-/// the groups that maximality leaves to an outer one.
-pub(crate) fn clone_groups(fragments: &[Fragment], stream: Stream) -> Vec<Vec<usize>> {
+/// The groups of two or more candidates of one language with the same stream that `reported` accepts, members in
+/// source order, without the groups that maximality leaves to an outer one. A rejected group is dropped first, so
+/// it never hides the groups inside it.
+fn clone_groups(
+    fragments: &[Fragment],
+    stream: Stream,
+    reported: impl Fn(&[Fragment], &[usize]) -> bool,
+) -> Vec<Vec<usize>> {
     let mut by_hash: HashMap<(&str, &Hash), Vec<usize>> = HashMap::new();
     for (index, fragment) in fragments.iter().enumerate() {
         by_hash
@@ -160,7 +178,7 @@ pub(crate) fn clone_groups(fragments: &[Fragment], stream: Stream) -> Vec<Vec<us
     }
     let mut groups: Vec<Vec<usize>> = by_hash
         .into_values()
-        .filter(|members| members.len() >= 2)
+        .filter(|members| members.len() >= 2 && reported(fragments, members))
         .collect();
     groups.sort_unstable();
     let mut group_of = vec![None; fragments.len()];
@@ -208,7 +226,7 @@ fn ancestors<'f>(fragments: &'f [Fragment], index: usize) -> impl Iterator<Item 
 
 /// One finding per member of each group, valued at the group size, listing the other members. The
 /// discriminator is the stream's hash, numbered (`#1`, ...) when one unit holds several copies.
-pub(crate) fn findings(
+fn findings(
     metric: &dyn Metric,
     ctx: &Ctx,
     fragments: &[Fragment],
@@ -270,74 +288,4 @@ fn describe(fragment: &Fragment) -> String {
         fragment.line,
         fragment.unit.name
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::ExactClones;
-    use pierzu_core::{AnalyzedFile, Finding, Registry, RepoPath, run_metrics};
-    use pierzu_lang::{Language, Rust, parse_source};
-    use std::collections::HashSet;
-
-    const BLOCK: &str = r#"{
-        let mut total = 0;
-        for value in values.iter() {
-            total += value * 2 + 1;
-        }
-        if total > 100 && total < 1000 {
-            total -= values.len() as i32;
-        }
-        println!("{}", total);
-    }"#;
-
-    fn findings(source: &str) -> Vec<Finding> {
-        let parsed = parse_source(&Rust, "a.rs".into(), source.to_string()).unwrap();
-        let units = Rust.extract_units(&parsed);
-        let files = [AnalyzedFile::new(
-            RepoPath::new("a.rs").unwrap(),
-            parsed,
-            units,
-        )];
-        let mut registry = Registry::new();
-        registry.register(Box::new(ExactClones));
-        run_metrics(&registry, &files)
-    }
-
-    #[test]
-    fn copies_repeated_inside_one_outer_clone_are_reported_with_their_own_fingerprints() {
-        let function =
-            |name| format!("fn {name}(values: &[i32]) {{\n    {BLOCK}\n    {BLOCK}\n}}\n");
-        let findings = findings(&(function("f") + &function("g")));
-        let values: Vec<(&str, usize, f64)> = findings
-            .iter()
-            .map(|finding| (finding.unit(), finding.line(), finding.value()))
-            .collect();
-        assert_eq!(
-            values,
-            [
-                ("a::f", 1, 2.0),
-                ("a::f", 2, 4.0),
-                ("a::f", 12, 4.0),
-                ("a::g", 23, 2.0),
-                ("a::g", 24, 4.0),
-                ("a::g", 34, 4.0),
-            ]
-        );
-        let fingerprints: HashSet<&str> = findings.iter().map(Finding::fingerprint).collect();
-        assert_eq!(fingerprints.len(), findings.len());
-    }
-
-    #[test]
-    fn the_message_lists_the_other_members() {
-        let source = format!("fn f(values: &[i32]) {BLOCK}\nfn g(values: &[i32]) {BLOCK}\n");
-        let findings = findings(&source);
-        let messages: Vec<&str> = findings.iter().map(Finding::message).collect();
-        assert_eq!(
-            messages,
-            [
-                "exact clone of a.rs:11 a::g; group size 2 (threshold 2)",
-                "exact clone of a.rs:1 a::f; group size 2 (threshold 2)",
-            ]
-        );
-    }
 }

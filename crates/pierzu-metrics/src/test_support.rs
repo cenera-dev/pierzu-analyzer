@@ -1,5 +1,5 @@
-use pierzu_core::{AnalyzedFile, RepoPath, Unit, UnitKind};
-use pierzu_lang::{Language, language_for_path, parse_file, parse_source};
+use pierzu_core::{AnalyzedFile, Finding, Metric, Registry, RepoPath, Unit, UnitKind, run_metrics};
+use pierzu_lang::{Language, Rust, language_for_path, parse_file, parse_source};
 use std::path::Path;
 
 /// `fixtures/<metric>/<fixture>` ready for the engine, with its language.
@@ -47,4 +47,26 @@ fn values(
         .filter(|unit| unit.kind == UnitKind::Function)
         .map(|unit| (unit.name.clone(), measure(language, file, unit)))
         .collect()
+}
+
+/// A Rust block that is a clone candidate (10 LOC, 54 tokens).
+pub(crate) const CLONE_BLOCK: &str = r#"{
+        let mut total = 0;
+        for value in values.iter() {
+            total += value * 2 + 1;
+        }
+        if total > 100 && total < 1000 {
+            total -= values.len() as i32;
+        }
+        println!("{}", total);
+    }"#;
+
+/// The findings of `metric` run by the engine on `source` as the Rust file `a.rs`, which must parse without errors.
+pub(crate) fn rust_findings(metric: impl Metric + 'static, source: &str) -> Vec<Finding> {
+    let parsed = parse_source(&Rust, "a.rs".into(), source.to_string()).unwrap();
+    assert!(!parsed.has_parse_errors(), "{source}");
+    let files = [Rust.analyze(RepoPath::new("a.rs").unwrap(), parsed)];
+    let mut registry = Registry::new();
+    registry.register(Box::new(metric));
+    run_metrics(&registry, &files)
 }
