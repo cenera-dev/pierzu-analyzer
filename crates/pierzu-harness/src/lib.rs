@@ -66,7 +66,7 @@ pub fn check_fixture(
     languages: &[&str],
 ) -> Result<Outcome, String> {
     let wanted = expected_findings(dir, languages)?;
-    let loaded = pierzu_metrics::load(dir);
+    let loaded = pierzu_lang::load(dir);
     if !loaded.errors.is_empty() {
         return Err(loaded.errors.join("\n"));
     }

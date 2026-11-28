@@ -3,6 +3,7 @@
 mod cpp;
 mod discover;
 mod language;
+mod load;
 mod parse;
 mod paths;
 mod rust;
@@ -12,6 +13,7 @@ mod walk;
 pub use cpp::Cpp;
 pub use discover::{Discovery, SourceFile, discover, is_generated};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
+pub use load::{Loaded, load};
 pub use parse::{ParseError, parse_file, parse_source, read_source};
 pub use paths::project_root;
 pub use rust::Rust;

@@ -1,5 +1,5 @@
+use crate::{SourceFile, discover};
 use pierzu_core::{AnalyzedFile, RepoPath};
-use pierzu_lang::{SourceFile, discover};
 use rayon::iter::Either;
 use rayon::prelude::*;
 use std::path::Path;

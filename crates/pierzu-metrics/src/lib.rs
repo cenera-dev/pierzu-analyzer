@@ -1,10 +1,8 @@
-//! One module per metric, the list of all metrics, and loading the files they run on.
+//! One module per metric and the list of all metrics.
 
 mod cx01;
-mod load;
 
 pub use cx01::Cyclomatic;
-pub use load::{Loaded, load};
 use pierzu_core::{Metric, Registry};
 
 pub fn all() -> Vec<Box<dyn Metric>> {

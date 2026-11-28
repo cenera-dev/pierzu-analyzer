@@ -11,5 +11,4 @@ workspace = true
 [dependencies]
 pierzu-core.workspace = true
 pierzu-lang.workspace = true
-rayon.workspace = true
 tree-sitter.workspace = true
