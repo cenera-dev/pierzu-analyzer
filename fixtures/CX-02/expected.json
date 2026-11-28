@@ -1,0 +1,15 @@
+[
+  { "file": "positive/cx02_at_warn.rs", "unit": "cx02_at_warn::walk", "line": 3, "value": 15, "severity": "Warning" },
+  { "file": "positive/cx02_above_warn.rs", "unit": "cx02_above_warn::Tree::depth", "line": 6, "value": 20, "severity": "Warning" },
+  { "file": "positive/cx02_at_error.rs", "unit": "cx02_at_error::scan", "line": 4, "value": 25, "severity": "Error" },
+  { "file": "positive/cx02_above_error.rs", "unit": "cx02_above_error::tokenize", "line": 3, "value": 27, "severity": "Error" },
+  { "file": "edge/cx02_edge_match.rs", "unit": "cx02_edge_match::eval", "line": 3, "value": 15, "severity": "Warning" },
+  { "file": "edge/cx02_edge_closure.rs", "unit": "cx02_edge_closure::evens", "line": 3, "value": 15, "severity": "Warning" },
+  { "file": "positive/cx02_at_warn.cpp", "unit": "walk", "line": 5, "value": 15, "severity": "Warning" },
+  { "file": "positive/cx02_above_warn.cpp", "unit": "tree::Node::depth", "line": 10, "value": 20, "severity": "Warning" },
+  { "file": "positive/cx02_at_error.cpp", "unit": "scan", "line": 5, "value": 25, "severity": "Error" },
+  { "file": "positive/cx02_above_error.cpp", "unit": "tokenize", "line": 7, "value": 27, "severity": "Error" },
+  { "file": "edge/cx02_edge_switch.cpp", "unit": "eval", "line": 3, "value": 15, "severity": "Warning" },
+  { "file": "edge/cx02_edge_lambda.cpp", "unit": "evens", "line": 6, "value": 15, "severity": "Warning" },
+  { "file": "edge/cx02_edge_try_catch.cpp", "unit": "parse_all", "line": 7, "value": 15, "severity": "Warning" }
+]
