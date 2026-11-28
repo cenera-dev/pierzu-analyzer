@@ -1,16 +1,17 @@
 ---
 source: crates/pierzu-report/src/json.rs
-expression: "json(&sample::analysis(&findings)).unwrap()"
+expression: "json(&sample::analysis(&findings, &health)).unwrap()"
 ---
 {
-  "version": 1,
+  "version": 2,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
     "findings": 2,
     "errors": 1,
     "warnings": 1,
-    "info": 0
+    "info": 0,
+    "score": 96
   },
   "findings": [
     {
@@ -36,6 +37,28 @@ expression: "json(&sample::analysis(&findings)).unwrap()"
       "severity": "Error",
       "message": "cyclomatic complexity 25 (threshold 10)",
       "fingerprint": "12c319e993572b03c07169815b0bba313cbb8148"
+    }
+  ],
+  "files": [
+    {
+      "file": "src/a.rs",
+      "lines_of_code": 120,
+      "score": 97
+    },
+    {
+      "file": "src/b.rs",
+      "lines_of_code": 40,
+      "score": 90
+    },
+    {
+      "file": "src/c.rs",
+      "lines_of_code": 30,
+      "score": 100
+    },
+    {
+      "file": "tests/t.rs",
+      "lines_of_code": 0,
+      "score": 100
     }
   ],
   "skipped": []

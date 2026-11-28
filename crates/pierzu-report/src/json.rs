@@ -1,9 +1,9 @@
 use crate::Analysis;
-use pierzu_core::Finding;
+use pierzu_core::{FileHealth, Finding};
 use serde::Serialize;
 
 /// The version of the JSON shape. Any change to the shape bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 1;
+const JSON_VERSION: u32 = 2;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -11,8 +11,26 @@ struct Output<'a> {
     tool_version: &'a str,
     summary: Summary,
     findings: Vec<JsonFinding<'a>>,
+    files: Vec<JsonFile<'a>>,
     /// Files or folders that could not be analyzed, so a consumer knows the result is incomplete.
     skipped: &'a [String],
+}
+
+#[derive(Serialize)]
+struct JsonFile<'a> {
+    file: &'a str,
+    lines_of_code: usize,
+    score: u32,
+}
+
+impl<'a> From<&'a FileHealth> for JsonFile<'a> {
+    fn from(health: &'a FileHealth) -> Self {
+        Self {
+            file: health.file.as_str(),
+            lines_of_code: health.lines_of_code,
+            score: health.score,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -22,6 +40,8 @@ struct Summary {
     errors: usize,
     warnings: usize,
     info: usize,
+    /// The project's health, 1-100.
+    score: u32,
 }
 
 #[derive(Serialize)]
@@ -63,13 +83,15 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
         version: JSON_VERSION,
         tool_version: analysis.tool_version,
         summary: Summary {
-            files: analysis.files,
+            files: analysis.health.files.len(),
             findings: analysis.findings.len(),
             errors: tally.errors,
             warnings: tally.warnings,
             info: tally.info,
+            score: analysis.health.score,
         },
         findings: analysis.findings.iter().map(JsonFinding::from).collect(),
+        files: analysis.health.files.iter().map(JsonFile::from).collect(),
         skipped: analysis.skipped,
     };
     let mut text = serde_json::to_string_pretty(&output)?;
@@ -85,6 +107,7 @@ mod tests {
     #[test]
     fn shape_is_stable() {
         let findings = sample::findings();
-        insta::assert_snapshot!(json(&sample::analysis(&findings)).unwrap());
+        let health = sample::health(&findings);
+        insta::assert_snapshot!(json(&sample::analysis(&findings, &health)).unwrap());
     }
 }

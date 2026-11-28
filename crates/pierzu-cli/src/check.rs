@@ -1,6 +1,6 @@
 use crate::config::Config;
 use clap::ValueEnum;
-use pierzu_core::run_metrics;
+use pierzu_core::{AnalyzedFile, Finding, Health, run_metrics};
 use pierzu_report::{Analysis, json, text};
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
@@ -39,11 +39,16 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let mut findings = run_metrics(&config.registry(metrics), &loaded.files);
     findings.retain(|finding| config.reports(finding));
+    let sizes = loaded
+        .files
+        .iter()
+        .map(|file| (file.path().clone(), pierzu_lang::production_loc(file)));
+    let health = Health::new(sizes, production_findings(&findings, &loaded.files));
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
-        files: loaded.files.len(),
         findings: &findings,
         skipped: &loaded.errors,
+        health: &health,
     };
     let report = match args.format {
         Format::Text => text(&analysis),
@@ -56,4 +61,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         // A reader that stops early (`pierzu check . | head`) is not a failure.
         _ => Ok(()),
     }
+}
+
+/// Findings outside test code: a metric that reads test code must not lower the health of production code.
+fn production_findings<'a>(
+    findings: &'a [Finding],
+    files: &'a [AnalyzedFile],
+) -> impl Iterator<Item = &'a Finding> {
+    findings.iter().filter(|finding| {
+        files
+            .binary_search_by(|file| file.path().cmp(finding.file()))
+            .map_or(true, |index| !files[index].is_test_line(finding.line()))
+    })
 }

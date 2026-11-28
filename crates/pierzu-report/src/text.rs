@@ -1,7 +1,9 @@
 use crate::Analysis;
+use pierzu_core::BEST_SCORE;
 use std::fmt::Write;
 
-/// One line per finding (`file:line: Severity METRIC unit: message`), then a summary line.
+/// One line per finding (`file:line: Severity METRIC unit: message`), the health of each file below 100, then a
+/// summary line and the project's health.
 pub fn text(analysis: &Analysis) -> String {
     let mut out = String::new();
     for finding in analysis.findings {
@@ -16,6 +18,7 @@ pub fn text(analysis: &Analysis) -> String {
             finding.message()
         );
     }
+    file_health(&mut out, analysis);
     let tally = analysis.tally();
     let _ = writeln!(
         out,
@@ -24,9 +27,18 @@ pub fn text(analysis: &Analysis) -> String {
         counted(tally.errors, "error"),
         counted(tally.warnings, "warning"),
         tally.info,
-        counted(analysis.files, "file"),
+        counted(analysis.health.files.len(), "file"),
     );
+    let _ = writeln!(out, "health {}/{BEST_SCORE}", analysis.health.score);
     out
+}
+
+fn file_health(out: &mut String, analysis: &Analysis) {
+    for file in &analysis.health.files {
+        if file.score < BEST_SCORE {
+            let _ = writeln!(out, "{}: health {}/{BEST_SCORE}", file.file, file.score);
+        }
+    }
 }
 
 fn counted(count: usize, noun: &str) -> String {
@@ -38,23 +50,21 @@ fn counted(count: usize, noun: &str) -> String {
 mod tests {
     use super::*;
     use crate::sample;
+    use pierzu_core::{Health, RepoPath};
 
     #[test]
     fn lists_findings_then_a_summary() {
         let findings = sample::findings();
-        insta::assert_snapshot!(text(&sample::analysis(&findings)));
+        let health = sample::health(&findings);
+        insta::assert_snapshot!(text(&sample::analysis(&findings, &health)));
     }
 
     #[test]
-    fn no_findings_is_just_the_summary() {
+    fn no_findings_is_the_summary_and_full_health() {
+        let one_file = Health::new([(RepoPath::new("a.rs").unwrap(), 3)], &[]);
         assert_eq!(
-            text(&Analysis {
-                tool_version: "0",
-                files: 1,
-                findings: &[],
-                skipped: &[],
-            }),
-            "0 findings (0 errors, 0 warnings, 0 info) in 1 file\n"
+            text(&sample::analysis(&[], &one_file)),
+            "0 findings (0 errors, 0 warnings, 0 info) in 1 file\nhealth 100/100\n"
         );
     }
 }

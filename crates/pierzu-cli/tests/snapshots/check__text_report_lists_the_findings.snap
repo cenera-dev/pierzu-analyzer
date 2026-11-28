@@ -22,4 +22,22 @@ fixtures/CX-01/positive/cx01_at_warn.cpp:3: Warning CX-01 classify: cyclomatic c
 fixtures/CX-01/positive/cx01_at_warn.rs:3: Warning CX-01 cx01_at_warn::classify: cyclomatic complexity 10 (threshold 10)
 fixtures/CX-01/positive/cx01_closure_counts.rs:4: Warning CX-01 cx01_closure_counts::keep_valid: cyclomatic complexity 10 (threshold 10)
 fixtures/CX-01/positive/cx01_lambda_counts.cpp:6: Warning CX-01 keep_valid: cyclomatic complexity 10 (threshold 10)
+fixtures/CX-01/edge/cx01_edge_alt_operators.cpp: health 97/100
+fixtures/CX-01/edge/cx01_edge_default_case.cpp: health 97/100
+fixtures/CX-01/edge/cx01_edge_if_constexpr.cpp: health 97/100
+fixtures/CX-01/edge/cx01_edge_let_chain.rs: health 97/100
+fixtures/CX-01/edge/cx01_edge_or_pattern.rs: health 97/100
+fixtures/CX-01/edge/cx01_edge_single_arm.rs: health 97/100
+fixtures/CX-01/negative/cx01_not_counted.rs: health 97/100
+fixtures/CX-01/positive/cx01_above_error.cpp: health 90/100
+fixtures/CX-01/positive/cx01_above_error.rs: health 87/100
+fixtures/CX-01/positive/cx01_above_warn.cpp: health 97/100
+fixtures/CX-01/positive/cx01_above_warn.rs: health 97/100
+fixtures/CX-01/positive/cx01_at_error.cpp: health 84/100
+fixtures/CX-01/positive/cx01_at_error.rs: health 90/100
+fixtures/CX-01/positive/cx01_at_warn.cpp: health 97/100
+fixtures/CX-01/positive/cx01_at_warn.rs: health 97/100
+fixtures/CX-01/positive/cx01_closure_counts.rs: health 97/100
+fixtures/CX-01/positive/cx01_lambda_counts.cpp: health 97/100
 20 findings (4 errors, 16 warnings, 0 info) in 21 files
+health 94/100

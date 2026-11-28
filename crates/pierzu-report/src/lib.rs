@@ -6,7 +6,7 @@ mod text;
 pub use json::json;
 pub use text::text;
 
-use pierzu_core::{Finding, Severity};
+use pierzu_core::{Finding, Health, Severity};
 
 /// What one analysis found. `findings` must be in the engine's order (sorted by file, line, metric), so every
 /// report of the same code is byte-identical.
@@ -14,10 +14,10 @@ use pierzu_core::{Finding, Severity};
 pub struct Analysis<'a> {
     /// The version of Pierzu that produced the findings.
     pub tool_version: &'a str,
-    pub files: usize,
     pub findings: &'a [Finding],
     /// Files or folders that could not be analyzed, one message each.
     pub skipped: &'a [String],
+    pub health: &'a Health,
 }
 
 #[derive(Default)]
@@ -63,13 +63,26 @@ pub(crate) mod sample {
         )
     }
 
-    pub fn analysis(findings: &[Finding]) -> Analysis<'_> {
+    pub fn analysis<'a>(findings: &'a [Finding], health: &'a Health) -> Analysis<'a> {
         Analysis {
             tool_version: "0.0.0-test",
-            files: 4,
             findings,
             skipped: &[],
+            health,
         }
+    }
+
+    /// Four files; the test file has no production lines.
+    pub fn health(findings: &[Finding]) -> Health {
+        let sizes = [
+            ("src/a.rs", 120),
+            ("src/b.rs", 40),
+            ("src/c.rs", 30),
+            ("tests/t.rs", 0),
+        ];
+        let files =
+            sizes.map(|(file, lines_of_code)| (RepoPath::new(file).unwrap(), lines_of_code));
+        Health::new(files, findings)
     }
 
     pub fn findings() -> Vec<Finding> {
