@@ -1,8 +1,9 @@
 //! Cyclomatic complexity: 1 + the decision points of a function (closures and lambdas included, nested
 //! functions and macro arguments excluded).
 
-use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Thresholds, UnitKind};
-use pierzu_lang::{Syntax, language_named, next_outside_subtree};
+use crate::threshold;
+use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Thresholds};
+use pierzu_lang::{Syntax, next_outside_subtree};
 use tree_sitter::Node;
 
 pub struct Cyclomatic;
@@ -32,30 +33,12 @@ impl Metric for Cyclomatic {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        let (Some(file), Some(unit)) = (ctx.file, ctx.unit) else {
-            return Vec::new();
-        };
-        let Some(language) = language_named(file.parsed().language()) else {
-            return Vec::new();
-        };
-        if unit.kind != UnitKind::Function {
-            return Vec::new();
-        }
-        let value = complexity(language.syntax(), file.node(unit)) as f64;
-        let Some((severity, threshold)) = ctx.config.thresholds.and_then(|t| t.classify(value))
-        else {
-            return Vec::new();
-        };
-        vec![Finding::measured(
-            self.id(),
-            self.version(),
-            file.location(unit),
-            "",
-            value,
-            Some(threshold),
-            severity,
-            format!("cyclomatic complexity {value} (threshold {threshold})"),
-        )]
+        threshold::per_function(
+            self,
+            ctx,
+            "cyclomatic complexity",
+            |language, file, unit| complexity(language.syntax(), file.node(unit)),
+        )
     }
 }
 
@@ -84,31 +67,8 @@ fn decisions(syntax: &dyn Syntax, node: Node) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pierzu_lang::{language_for_path, parse_file};
-    use std::path::Path;
+    use crate::test_support::function_values;
 
-    /// `(unit, complexity)` of every function in a CX-01 fixture, below threshold or not.
-    fn values(fixture: &str) -> Vec<(String, usize)> {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/CX-01")
-            .join(fixture);
-        let language = language_for_path(&path).unwrap();
-        let file = parse_file(&path).unwrap();
-        let root = file.tree().root_node();
-        language
-            .extract_units(&file)
-            .into_iter()
-            .filter(|unit| unit.kind == UnitKind::Function)
-            .map(|unit| {
-                let node = root
-                    .descendant_for_byte_range(unit.node_bytes.start, unit.node_bytes.end)
-                    .unwrap();
-                (unit.name, complexity(language.syntax(), node))
-            })
-            .collect()
-    }
-
-    /// Negative fixtures give no finding, so the harness can't see an undercount there; check their values.
     #[test]
     fn functions_below_the_threshold_have_their_exact_values() {
         let cases = [
@@ -116,7 +76,9 @@ mod tests {
             ("negative/cx01_not_counted.cpp", 9),
         ];
         for (fixture, expected) in cases {
-            let found = values(fixture);
+            let found = function_values("CX-01", fixture, |language, file, unit| {
+                complexity(language.syntax(), file.node(unit))
+            });
             assert_eq!(found.len(), 1, "{fixture}: {found:?}");
             assert_eq!(found[0].1, expected, "{fixture}");
         }

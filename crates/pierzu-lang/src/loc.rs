@@ -5,25 +5,39 @@ use crate::{Language, language_named};
 use pierzu_core::ParsedFile;
 use std::ops::Range;
 
-/// Counts the lines of code of any byte range of one file. Built once per file: it finds the comments once.
+/// Counts the lines of code of byte ranges of one file, inside the range it was built for. It finds the comments
+/// there once.
 #[derive(Debug)]
 pub struct CodeLines<'a> {
     source: &'a str,
+    within: Range<usize>,
     /// Sorted and disjoint: comments don't contain each other in the tree.
     comments: Vec<Range<usize>>,
 }
 
 impl<'a> CodeLines<'a> {
     pub fn new(language: &dyn Language, file: &'a ParsedFile) -> Self {
+        Self::within(language, file, 0..file.source().len())
+    }
+
+    /// Counts only inside `bytes`: finds the comments there and not in the rest of the file, so measuring one
+    /// function doesn't walk the whole tree.
+    pub fn within(language: &dyn Language, file: &'a ParsedFile, bytes: Range<usize>) -> Self {
         Self {
             source: file.source(),
-            comments: comments(language, file),
+            comments: comments(language, file, &bytes),
+            within: bytes,
         }
     }
 
-    /// Lines with code inside `bytes`, not counting code inside `excluded` (nested functions, test code). Range
-    /// bounds are node or line boundaries of the file, so they fall on characters.
+    /// Lines with code inside `bytes`, not counting code inside `excluded` (nested functions, test code). `bytes`
+    /// must lie inside the range the counter was built for. Range bounds are node or line boundaries of the file,
+    /// so they fall on characters.
     pub fn count(&self, bytes: Range<usize>, excluded: &[Range<usize>]) -> usize {
+        debug_assert!(
+            self.within.start <= bytes.start && bytes.end <= self.within.end,
+            "a counter only knows the comments of its own range"
+        );
         let on_char = |at: usize| self.source.is_char_boundary(at.min(self.source.len()));
         debug_assert!(
             std::iter::once(&bytes)
@@ -83,18 +97,23 @@ impl<'a> CodeLines<'a> {
     }
 }
 
-fn comments(language: &dyn Language, file: &ParsedFile) -> Vec<Range<usize>> {
+fn comments(language: &dyn Language, file: &ParsedFile, bytes: &Range<usize>) -> Vec<Range<usize>> {
     let root = file.tree().root_node();
     let mut comments = Vec::new();
     let mut cursor = root.walk();
     let mut more = true;
+    // Nodes come in source order and the walk enters only children that end after `bytes.start`, so it visits
+    // the path down to the range and the range itself, never the rest of the file.
     while more {
         let node = cursor.node();
+        if bytes.end <= node.start_byte() {
+            break;
+        }
         let comment = language.is_comment(node);
         if comment {
             comments.push(node.byte_range());
         }
-        more = (!comment && cursor.goto_first_child())
+        more = (!comment && cursor.goto_first_child_for_byte(bytes.start).is_some())
             || crate::next_outside_subtree(&mut cursor, root);
     }
     comments
@@ -190,6 +209,16 @@ mod tests {
             3
         );
         assert_eq!(lines.count(0..source.len(), &[0..b, 0..1]), 1);
+    }
+
+    #[test]
+    fn a_counter_within_a_range_sees_the_comments_there() {
+        let source = "// a\nfn a() {}\n/* b\n */\nfn b() {\n    // c\n    /* d */ 1;\n}\n";
+        let file = parse(&Rust, source);
+        let b = source.find("/* b").unwrap();
+        let lines = CodeLines::within(&Rust, &file, b..source.len());
+        assert_eq!(lines.count(b..source.len(), &[]), 3);
+        assert_eq!(lines.comments.len(), 3);
     }
 
     #[test]

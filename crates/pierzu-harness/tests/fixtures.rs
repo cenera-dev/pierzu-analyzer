@@ -17,3 +17,8 @@ fn assert_fixtures_pass(metric: impl Metric + 'static) {
 fn cyclomatic_complexity() {
     assert_fixtures_pass(pierzu_metrics::Cyclomatic);
 }
+
+#[test]
+fn function_length() {
+    assert_fixtures_pass(pierzu_metrics::FunctionLength);
+}
