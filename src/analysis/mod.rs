@@ -1,8 +1,7 @@
 use crate::metrics::all_metrics;
 use crate::metrics::lines::{LineCounts, count_lines};
-use crate::syntax::c::CSyntax;
 use crate::syntax::functions::find_functions;
-use crate::syntax::parse_c;
+use crate::syntax::{Language, parse};
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -44,12 +43,15 @@ pub struct FileAnalysis {
 }
 
 pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
+    let language = Language::from_path(path)
+        .with_context(|| format!("unsupported file type: {}", path.display()))?;
+
     let source = read_source(path)?;
-    let tree = parse_c(&source);
+    let tree = parse(language, &source);
     let root = tree.root_node();
 
     let mut functions = Vec::new();
-    find_functions(&CSyntax, root, &source, &mut functions);
+    find_functions(language.syntax(), root, &source, &mut functions);
 
     let summary = FileSummary {
         path: path.to_path_buf(),
@@ -79,6 +81,7 @@ pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::test_support::row;
 
     #[test]
@@ -86,5 +89,19 @@ mod tests {
         let row = row("f", &[("Cognitive", 4), ("Lines", 12)]);
         assert_eq!(row.value("Lines"), Some(12));
         assert_eq!(row.value("Nope"), None);
+    }
+
+    #[test]
+    fn analyzes_a_rust_file() {
+        let analysis = analyze_file(Path::new("samples/hello.rs")).unwrap();
+        assert_eq!(analysis.summary.functions, 2);
+
+        let names: Vec<&str> = analysis.rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["classify", "add"]);
+    }
+
+    #[test]
+    fn unsupported_files_are_an_error() {
+        assert!(analyze_file(Path::new("samples/notes.txt")).is_err());
     }
 }

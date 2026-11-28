@@ -6,6 +6,8 @@ pub mod rust;
 use std::path::Path;
 use tree_sitter::{Node, Parser, Tree};
 
+use crate::syntax::{c::CSyntax, rust::RustSyntax};
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Language {
     C,
@@ -25,6 +27,13 @@ impl Language {
         match self {
             Language::C => tree_sitter_c::LANGUAGE.into(),
             Language::Rust => tree_sitter_rust::LANGUAGE.into(),
+        }
+    }
+
+    pub fn syntax(self) -> &'static dyn Syntax {
+        match self {
+            Language::C => &CSyntax,
+            Language::Rust => &RustSyntax,
         }
     }
 }
