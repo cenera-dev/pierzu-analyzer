@@ -25,7 +25,6 @@ rustc-ice-*.txt
 
 
 CLAUDE.md
-docs/
 .vscode
 spec/
 reports/
