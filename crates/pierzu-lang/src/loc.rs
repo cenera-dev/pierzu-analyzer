@@ -2,7 +2,7 @@
 //! comment. Doc comments are comments; a `//` inside a string is code.
 
 use crate::{Language, language_named};
-use pierzu_core::ParsedFile;
+use pierzu_core::{AnalyzedFile, ParsedFile};
 use std::ops::Range;
 
 /// Counts the lines of code of byte ranges of one file, inside the range it was built for. It finds the comments
@@ -119,11 +119,12 @@ fn comments(language: &dyn Language, file: &ParsedFile, bytes: &Range<usize>) ->
     comments
 }
 
-/// The file's lines of code outside its [`Language::test_ranges`]: what SZ-02 measures and what weighs a file in
-/// the project's health score.
-pub fn production_loc(file: &ParsedFile) -> usize {
-    language_named(file.language()).map_or(0, |language| {
-        CodeLines::new(language, file).count(0..file.source().len(), &language.test_ranges(file))
+/// The file's lines of code outside its test code: what SZ-02 measures and what weighs a file in the project's
+/// health score.
+pub fn production_loc(file: &AnalyzedFile) -> usize {
+    let parsed = file.parsed();
+    language_named(parsed.language()).map_or(0, |language| {
+        CodeLines::new(language, parsed).count(0..parsed.source().len(), file.test_ranges())
     })
 }
 
@@ -131,6 +132,7 @@ pub fn production_loc(file: &ParsedFile) -> usize {
 mod tests {
     use super::*;
     use crate::{Cpp, Rust, parse_source};
+    use pierzu_core::RepoPath;
 
     fn parse(language: &dyn Language, source: &str) -> ParsedFile {
         parse_source(language, "sample".into(), source.to_string()).unwrap()
@@ -224,6 +226,7 @@ mod tests {
     #[test]
     fn production_loc_leaves_out_test_code() {
         let source = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n";
-        assert_eq!(production_loc(&parse(&Rust, source)), 1);
+        let file = Rust.analyze(RepoPath::new("a.rs").unwrap(), parse(&Rust, source));
+        assert_eq!(production_loc(&file), 1);
     }
 }

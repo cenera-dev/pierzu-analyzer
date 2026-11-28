@@ -34,6 +34,11 @@ fn function_length() {
 }
 
 #[test]
+fn file_length() {
+    assert_fixtures_pass(pierzu_metrics::FileLength);
+}
+
+#[test]
 fn parameter_count() {
     assert_fixtures_pass(pierzu_metrics::ParameterCount);
 }
