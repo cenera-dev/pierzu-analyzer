@@ -22,6 +22,27 @@ pub(crate) fn normalize(path: &Path) -> Option<PathBuf> {
     Some(normal)
 }
 
+/// Just the file name of `path`; empty when it has none.
+pub(crate) fn file_name_only(path: &Path) -> PathBuf {
+    path.file_name().map(PathBuf::from).unwrap_or_default()
+}
+
+/// The names in `path` (lossy for non-Unicode names), without roots, prefixes, `.` or `..`.
+pub(crate) fn normal_parts(path: &Path) -> Vec<String> {
+    path.components()
+        .filter_map(|part| match part {
+            Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `path` relative to `root`, both normalized; `None` when `path` is not below `root`.
+pub(crate) fn relative_to(path: &Path, root: &Path) -> Option<PathBuf> {
+    let path = normalize(path)?;
+    Some(path.strip_prefix(normalize(root)?).ok()?.to_path_buf())
+}
+
 /// Where an analyzed path sits.
 pub(crate) struct Location {
     /// See [`project_root`].

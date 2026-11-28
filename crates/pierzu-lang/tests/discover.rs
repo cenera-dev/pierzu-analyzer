@@ -315,6 +315,21 @@ fn src_mod_rs_is_the_crate_root_module() {
     assert_eq!(unit_names(&root), ["src/mod.rs: crate, crate::f"]);
 }
 
+/// Whether each unit of every file found from `root` is test code, as `repo path: flags`.
+fn test_flags(root: &Path) -> Vec<String> {
+    discover(root)
+        .unwrap()
+        .files
+        .iter()
+        .map(|file| {
+            let parsed = file.parse().unwrap().unwrap();
+            let units = file.language.extract_units(&parsed);
+            let flags: Vec<_> = units.iter().map(|unit| unit.is_test.to_string()).collect();
+            format!("{}: {}", file.repo_path, flags.join(" "))
+        })
+        .collect()
+}
+
 #[test]
 fn rust_files_in_test_directories_or_under_cfg_test_are_test_code() {
     let root = project(
@@ -332,19 +347,8 @@ fn rust_files_in_test_directories_or_under_cfg_test_are_test_code() {
             ("src/clock/tests/helpers.rs", "fn test_helper() {}"),
         ],
     );
-    let test_flags: Vec<String> = discover(&root)
-        .unwrap()
-        .files
-        .iter()
-        .map(|file| {
-            let parsed = file.parse().unwrap().unwrap();
-            let units = file.language.extract_units(&parsed);
-            let flags: Vec<_> = units.iter().map(|unit| unit.is_test.to_string()).collect();
-            format!("{}: {}", file.repo_path, flags.join(" "))
-        })
-        .collect();
     assert_eq!(
-        test_flags,
+        test_flags(&root),
         [
             "benches/speed.rs: true true",
             "examples/demo.rs: true true",
@@ -356,5 +360,35 @@ fn rust_files_in_test_directories_or_under_cfg_test_are_test_code() {
             "src/only_tests.rs: true true",
             "tests/cli.rs: true true",
         ]
+    );
+}
+
+#[test]
+fn cpp_test_files_and_test_macro_bodies_are_test_code() {
+    let root = project(
+        "discover-cpp-test-files",
+        &[
+            ("src/geo.cpp", "int area() { return 1; }"),
+            ("src/geo_test.cpp", "int helper() { return 1; }"),
+            ("libs/geo/test/main.cpp", "int main() { return 0; }"),
+            (
+                "src/checks.cpp",
+                "int f() { return 1; }\nTEST(Geo, Area) { struct L { void m() {} }; }",
+            ),
+        ],
+    );
+    assert_eq!(
+        test_flags(&root),
+        [
+            "libs/geo/test/main.cpp: true true",
+            "src/checks.cpp: false false",
+            "src/geo.cpp: false false",
+            "src/geo_test.cpp: true true",
+        ]
+    );
+    // Folders above the project root say nothing about the project's files.
+    assert_eq!(
+        test_flags(&root.join("libs/geo/test")),
+        ["main.cpp: false false"]
     );
 }

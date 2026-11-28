@@ -1,6 +1,6 @@
 //! Function units of a Rust file and their qualified names.
 
-use crate::paths::normalize;
+use crate::paths::{file_name_only, normalize};
 use crate::walk::{Visit, collapsed_text, qualified, walk_scopes};
 use pierzu_core::{ParsedFile, Unit};
 use std::path::{Component, Path, PathBuf};
@@ -137,7 +137,7 @@ fn has_child(node: Node, kind: &str) -> bool {
 /// workspace-only manifest is not a crate), searching no higher than `project_root`. Just the file name when no
 /// crate contains it, so the result never holds `..` or an absolute prefix.
 pub(super) fn crate_relative_path(path: &Path, project_root: &Path) -> PathBuf {
-    let file_name = || path.file_name().map(PathBuf::from).unwrap_or_default();
+    let file_name = || file_name_only(path);
     let (Some(path), Some(project_root)) = (normalize(path), normalize(project_root)) else {
         return file_name();
     };

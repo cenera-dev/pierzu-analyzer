@@ -1,37 +1,9 @@
 //! Function units of a C++ file and their qualified names.
 
+use super::test_code::{is_block_test, is_test_macro_function};
 use crate::walk::{Visit, next_outside_subtree, qualified, walk_scopes};
 use pierzu_core::{ParsedFile, Unit};
 use tree_sitter::Node;
-
-/// Bodies of these macros parse as functions named after the macro; they are test code, not units.
-const TEST_MACROS: &[&str] = &[
-    "TEST",
-    "TEST_F",
-    "TEST_P",
-    "TYPED_TEST",
-    "TYPED_TEST_P",
-    "TEST_CASE",
-    "TEST_CASE_METHOD",
-    "SCENARIO",
-    "TEMPLATE_TEST_CASE",
-    "TEST_CASE_FIXTURE",
-    "BOOST_AUTO_TEST_CASE",
-    "BOOST_FIXTURE_TEST_CASE",
-    "BOOST_DATA_TEST_CASE",
-];
-
-/// Catch2 / doctest macros written without a return type: `TEST_CASE("name") { ... }` parses as a call with a
-/// MISSING `;` followed by a separate block (spec C1).
-const BLOCK_TEST_MACROS: &[&str] = &[
-    "TEST_CASE",
-    "TEST_CASE_METHOD",
-    "SCENARIO",
-    "TEMPLATE_TEST_CASE",
-    "TEST_CASE_FIXTURE",
-    "SECTION",
-    "SUBCASE",
-];
 
 const ANONYMOUS: &str = "(anonymous)";
 
@@ -45,6 +17,7 @@ pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
     walk_scopes(file.tree().root_node(), Vec::new(), |node, scope| {
         let field = |name| node.child_by_field_name(name);
         match node.kind() {
+            "function_definition" if is_test_macro_function(node, names.source) => Visit::skip(),
             "function_definition" => {
                 // A constructor's function-try-block (`S() try : x(0) {} catch (...) {}`) is a `try_statement`
                 // child, not the `body` field.
@@ -55,9 +28,6 @@ pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
                 let Some((path, name_node)) = names.declarator_name(declarator) else {
                     return Visit::descend(body);
                 };
-                if is_test_macro(&path) {
-                    return Visit::skip();
-                }
                 let path = without_repeated_scope(scope, path);
                 units.push(Unit::function(
                     qualified(scope, &path.join("::")),
@@ -81,35 +51,6 @@ pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
         }
     });
     units
-}
-
-fn is_test_macro(path: &[String]) -> bool {
-    matches!(path, [name] if TEST_MACROS.contains(&name.as_str()))
-}
-
-/// The block of a Catch2 / doctest test: right after a statement that calls a block test macro and is missing
-/// its `;`.
-pub(super) fn is_block_test(block: Node, source: &str) -> bool {
-    // The form always leaves a MISSING `;`, so blocks in error-free code are never tests and skip the sibling scan.
-    if !block.parent().is_some_and(|parent| parent.has_error()) {
-        return false;
-    }
-    let Some(statement) = block
-        .prev_named_sibling()
-        .filter(|statement| statement.kind() == "expression_statement")
-    else {
-        return false;
-    };
-    let missing_semicolon = statement
-        .child(statement.child_count().saturating_sub(1))
-        .is_some_and(|last| last.is_missing());
-    let macro_name = statement
-        .named_child(0)
-        .filter(|call| call.kind() == "call_expression")
-        .and_then(|call| call.child_by_field_name("function"))
-        .filter(|name| name.kind() == "identifier");
-    missing_semicolon
-        && macro_name.is_some_and(|name| BLOCK_TEST_MACROS.contains(&&source[name.byte_range()]))
 }
 
 /// A function template's unit starts at its `template <...>` line (spec SZ-01), however many levels there are.

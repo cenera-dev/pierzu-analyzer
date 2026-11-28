@@ -1,8 +1,12 @@
 mod syntax;
+mod test_code;
 mod units;
 
+use crate::paths::{file_name_only, relative_to};
 use crate::{Language, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
+use std::ops::Range;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
 pub struct Cpp;
@@ -33,6 +37,11 @@ impl Language for Cpp {
         node.kind() == "comment"
     }
 
+    /// The path from the project root, which says whether the file is test code; the file name outside it.
+    fn name_path(&self, path: &Path, project_root: &Path) -> PathBuf {
+        relative_to(path, project_root).unwrap_or_else(|| file_name_only(path))
+    }
+
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit> {
         units::function_units(file)
     }
@@ -45,10 +54,14 @@ impl Language for Cpp {
                     && node
                         .parent()
                         .and_then(|statement| statement.next_named_sibling())
-                        .is_some_and(|block| units::is_block_test(block, file.source()))
+                        .is_some_and(|block| test_code::is_block_test(block, file.source()))
             })
             .map(|node| node.id())
             .collect()
+    }
+
+    fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
+        test_code::test_ranges(file)
     }
 }
 

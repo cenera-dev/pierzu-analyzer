@@ -1,8 +1,8 @@
 //! Which parts of a Rust file are test code (spec §1.1).
 
+use crate::paths::normal_parts;
 use pierzu_core::ParsedFile;
 use std::ops::Range;
-use std::path::Component;
 use tree_sitter::Node;
 
 const TEST_DIRECTORIES: &[&str] = &["tests", "benches", "examples"];
@@ -41,21 +41,16 @@ fn is_test_file(file: &ParsedFile) -> bool {
     } else {
         file.path()
     };
-    let without_extension = path.with_extension("");
-    let parts: Vec<&str> = without_extension
-        .components()
-        .filter_map(|part| match part {
-            Component::Normal(name) => name.to_str(),
-            _ => None,
-        })
-        .collect();
-    let Some((_, directories)) = parts.split_last() else {
+    let parts = normal_parts(&path.with_extension(""));
+    let Some((name, directories)) = parts.split_last() else {
         return false;
     };
     let top_level_test_directory = directories
         .first()
-        .is_some_and(|first| TEST_DIRECTORIES.contains(first));
-    top_level_test_directory || directories.contains(&"tests") || parts.last() == Some(&"tests")
+        .is_some_and(|first| TEST_DIRECTORIES.contains(&first.as_str()));
+    top_level_test_directory
+        || directories.iter().any(|directory| directory == "tests")
+        || name == "tests"
 }
 
 /// Walks one item container (the file, a module, an impl, a function body) in a single pass, keeping the

@@ -1,3 +1,4 @@
+use crate::paths::file_name_only;
 use crate::{Cpp, Rust, Syntax};
 use pierzu_core::{ParsedFile, Unit, number_duplicate_names};
 use std::ops::Range;
@@ -17,7 +18,7 @@ pub trait Language: Send + Sync + std::fmt::Debug {
 
     /// Must not depend on the folder being analyzed; lookups stop at `project_root`. Default: the file name.
     fn name_path(&self, path: &Path, _project_root: &Path) -> PathBuf {
-        path.file_name().map(PathBuf::from).unwrap_or_default()
+        file_name_only(path)
     }
 
     /// Default: the file name with its extension (`util.h`).
