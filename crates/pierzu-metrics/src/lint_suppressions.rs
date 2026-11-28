@@ -1,7 +1,8 @@
 //! Lint suppressions: attributes, pragmas and comments that switch a lint or warning off, test code included.
 
-use pierzu_core::{Ctx, Finding, Location, Metric, Occurrence, Scope, Severity, TestCode};
-use pierzu_lang::{SuppressionKind, language_named};
+use crate::line_findings::{self, LineMatch, file_and_language};
+use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, TestCode};
+use pierzu_lang::SuppressionKind;
 
 pub struct LintSuppressions;
 
@@ -23,39 +24,26 @@ impl Metric for LintSuppressions {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        let Some((file, file_unit, language)) = ctx.file.and_then(|file| {
-            Some((
-                file,
-                file.file_unit()?,
-                language_named(file.parsed().language())?,
-            ))
-        }) else {
+        let Some((file, language)) = file_and_language(ctx) else {
             return Vec::new();
         };
         let suppressions = language.lint_suppressions(file.parsed());
-        let occurrences = Occurrence::number(suppressions.iter().map(|found| &found.lint));
-        suppressions
+        let matches = suppressions
             .iter()
-            .zip(&occurrences)
-            .map(|(found, occurrence)| {
+            .map(|found| {
                 let (severity, reach) = match found.kind {
                     SuppressionKind::CrateWide => (Severity::Error, " for the whole crate"),
                     SuppressionKind::Problem => (Severity::Warning, ""),
                     SuppressionKind::Other => (Severity::Info, ""),
                 };
-                let location = Location {
+                LineMatch {
                     line: found.line,
-                    ..file.location(file_unit)
-                };
-                Finding::presence(
-                    self.id(),
-                    self.version(),
-                    location,
-                    occurrence,
+                    key: &found.lint,
                     severity,
-                    format!("`{}` is switched off{reach}", found.lint),
-                )
+                    message: format!("`{}` is switched off{reach}", found.lint),
+                }
             })
-            .collect()
+            .collect();
+        line_findings::findings(self, file, matches)
     }
 }

@@ -1,5 +1,5 @@
 use crate::paths::file_name_only;
-use crate::{Cpp, LintSuppression, Pattern, Rust, Syntax};
+use crate::{Cpp, LintSuppression, Pattern, Rust, SkippedTest, Syntax};
 use pierzu_core::{
     AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
 };
@@ -59,6 +59,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
 
     /// Every lint the file switches off (spec EH-02), in source order. Default: none.
     fn lint_suppressions(&self, _file: &ParsedFile) -> Vec<LintSuppression> {
+        Vec::new()
+    }
+
+    /// Every skipped test in the file (spec EH-03), in source order, in test code or not; the metric keeps
+    /// those in test code. Default: none.
+    fn skipped_tests(&self, _file: &ParsedFile) -> Vec<SkippedTest> {
         Vec::new()
     }
 

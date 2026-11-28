@@ -1,10 +1,11 @@
 mod attributes;
+mod skipped_tests;
 mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
 
-use crate::{Language, LintSuppression, Pattern, Syntax};
+use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -70,5 +71,9 @@ impl Language for Rust {
 
     fn lint_suppressions(&self, file: &ParsedFile) -> Vec<LintSuppression> {
         suppressions::lint_suppressions(file)
+    }
+
+    fn skipped_tests(&self, file: &ParsedFile) -> Vec<SkippedTest> {
+        skipped_tests::skipped_tests(file)
     }
 }

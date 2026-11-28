@@ -1,7 +1,8 @@
 //! Which parts of a Rust file are test code (spec §1.1).
 
-use super::attributes::{attribute_of, path_and_arguments};
+use super::attributes::{attribute_of, is_test_attribute, path_and_arguments};
 use crate::paths::normal_parts;
+use crate::walk::eq_ignoring_whitespace;
 use pierzu_core::ParsedFile;
 use std::ops::Range;
 use tree_sitter::Node;
@@ -73,7 +74,7 @@ fn scan_items<'tree>(
                 attributes_start.get_or_insert(child.start_byte());
                 if let Some(attribute) = attribute_of(child) {
                     cfg_test |= is_cfg_test(attribute, source);
-                    test_attribute |= ends_in_test(attribute, source);
+                    test_attribute |= is_test_attribute(attribute, source);
                 }
             }
             "line_comment" | "block_comment" => {}
@@ -122,21 +123,8 @@ fn has_inner_cfg_test(container: Node, source: &str) -> bool {
 /// Exactly `cfg(test)`: `cfg(not(test))` or `cfg(all(test, ...))` are not recognised (conservative).
 fn is_cfg_test(attribute: Node, source: &str) -> bool {
     path_and_arguments(attribute, source).is_some_and(|(path, arguments)| {
-        path == "cfg"
-            && source[arguments.byte_range()]
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .eq("(test)".chars())
+        path == "cfg" && eq_ignoring_whitespace(&source[arguments.byte_range()], "(test)")
     })
-}
-
-fn ends_in_test(attribute: Node, source: &str) -> bool {
-    let last_segment = attribute.named_child(0).and_then(|path| match path.kind() {
-        "identifier" => Some(path),
-        "scoped_identifier" => path.child_by_field_name("name"),
-        _ => None,
-    });
-    last_segment.is_some_and(|segment| &source[segment.byte_range()] == "test")
 }
 
 #[cfg(test)]

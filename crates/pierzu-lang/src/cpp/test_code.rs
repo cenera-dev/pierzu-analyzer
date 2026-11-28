@@ -26,6 +26,21 @@ const TEST_MACROS: &[&str] = &[
     "BOOST_DATA_TEST_CASE",
 ];
 
+/// The Google Test macros among them, whose second argument is the test's name.
+const GOOGLE_TEST_MACROS: &[&str] = &["TEST", "TEST_F", "TEST_P", "TYPED_TEST", "TYPED_TEST_P"];
+
+/// The test macros a commented-out test is recognised by (spec C4).
+pub(super) const COMMENTED_OUT_MACROS: &[&str] = &[
+    "TEST",
+    "TEST_F",
+    "TEST_P",
+    "TEST_CASE",
+    "BOOST_AUTO_TEST_CASE",
+];
+
+/// The block test macros that open a section of a test, not a test (they take no tags).
+pub(super) const SECTION_MACROS: &[&str] = &["SECTION", "SUBCASE"];
+
 /// Catch2 / doctest macros written without a return type: `TEST_CASE("name") { ... }` parses as a call with a
 /// MISSING `;` followed by a separate block (spec C1).
 const BLOCK_TEST_MACROS: &[&str] = &[
@@ -95,13 +110,35 @@ fn is_test_file(path: &Path) -> bool {
 
 /// `TEST(Suite, Name) { ... }`: a function definition whose declarator is a call-like use of a test macro.
 pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
-    node.kind() == "function_definition"
-        && node
-            .child_by_field_name("declarator")
-            .filter(|declarator| declarator.kind() == "function_declarator")
-            .and_then(|declarator| declarator.child_by_field_name("declarator"))
-            .filter(|name| name.kind() == "identifier")
-            .is_some_and(|name| TEST_MACROS.contains(&&source[name.byte_range()]))
+    called_macro(node).is_some_and(|(name, _)| TEST_MACROS.contains(&&source[name.byte_range()]))
+}
+
+/// The test name of a Google Test macro function (`TEST(Suite, Name) { ... }`): its second argument.
+pub(super) fn google_test_name<'tree>(node: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+    let (name, declarator) = called_macro(node)?;
+    if !GOOGLE_TEST_MACROS.contains(&&source[name.byte_range()]) {
+        return None;
+    }
+    let parameters = declarator.child_by_field_name("parameters")?;
+    let mut cursor = parameters.walk();
+    parameters
+        .named_children(&mut cursor)
+        .filter(|argument| argument.kind() != "comment")
+        .nth(1)
+}
+
+/// The name and declarator of a function definition that reads as a macro call: `NAME(...) { ... }`.
+fn called_macro(node: Node) -> Option<(Node, Node)> {
+    if node.kind() != "function_definition" {
+        return None;
+    }
+    let declarator = node
+        .child_by_field_name("declarator")
+        .filter(|declarator| declarator.kind() == "function_declarator")?;
+    let name = declarator
+        .child_by_field_name("declarator")
+        .filter(|name| name.kind() == "identifier")?;
+    Some((name, declarator))
 }
 
 /// The block of a Catch2 / doctest test: right after a statement that calls a block test macro and is missing
@@ -111,7 +148,7 @@ pub(super) fn is_block_test(block: Node, source: &str) -> bool {
 }
 
 /// The statement calling the test macro whose block `block` is.
-fn block_test_call<'tree>(block: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+pub(super) fn block_test_call<'tree>(block: Node<'tree>, source: &str) -> Option<Node<'tree>> {
     // The form always leaves a MISSING `;`, so blocks in error-free code are never tests and skip the sibling scan.
     if block.kind() != "compound_statement"
         || !block.parent().is_some_and(|parent| parent.has_error())

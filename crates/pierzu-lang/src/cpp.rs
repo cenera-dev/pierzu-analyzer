@@ -1,11 +1,12 @@
 mod names;
+mod skipped_tests;
 mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
 
 use crate::paths::{file_name_only, relative_to};
-use crate::{Language, LintSuppression, Pattern, Syntax};
+use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -61,6 +62,10 @@ impl Language for Cpp {
 
     fn lint_suppressions(&self, file: &ParsedFile) -> Vec<LintSuppression> {
         suppressions::lint_suppressions(file)
+    }
+
+    fn skipped_tests(&self, file: &ParsedFile) -> Vec<SkippedTest> {
+        skipped_tests::skipped_tests(file)
     }
 
     /// The MISSING `;` of a Catch2 / doctest test macro call before its block (spec C1).

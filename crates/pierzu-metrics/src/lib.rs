@@ -7,12 +7,14 @@ mod cyclomatic_complexity;
 mod exact_clones;
 mod file_length;
 mod function_length;
+mod line_findings;
 mod lint_suppressions;
 mod nesting_depth;
 mod panicking_shortcuts;
 mod parameter_count;
 mod presence;
 mod renamed_clones;
+mod skipped_tests;
 mod stubs;
 mod swallowed_errors;
 #[cfg(test)]
@@ -31,6 +33,7 @@ pub use panicking_shortcuts::PanickingShortcuts;
 pub use parameter_count::ParameterCount;
 use pierzu_core::Metric;
 pub use renamed_clones::RenamedClones;
+pub use skipped_tests::SkippedTests;
 pub use stubs::Stubs;
 pub use swallowed_errors::SwallowedErrors;
 pub use unsafe_code::UnsafeCode;
@@ -45,6 +48,7 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(ParameterCount),
         Box::new(UnsafeCode),
         Box::new(LintSuppressions),
+        Box::new(SkippedTests),
         Box::new(SwallowedErrors::default()),
         Box::new(ExactClones),
         Box::new(PanickingShortcuts),

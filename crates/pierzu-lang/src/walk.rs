@@ -87,6 +87,20 @@ pub(crate) fn descendants<'tree>(root: Node<'tree>) -> impl Iterator<Item = Node
     })
 }
 
+/// Whether `text` is `expected` once its whitespace is removed (`# pragma` is `#pragma`).
+pub(crate) fn eq_ignoring_whitespace(text: &str, expected: &str) -> bool {
+    text.chars()
+        .filter(|c| !c.is_whitespace())
+        .eq(expected.chars())
+}
+
+/// Whether only whitespace comes before `node` on its first line.
+pub(crate) fn starts_its_line(node: Node, source: &str) -> bool {
+    let before = &source[..node.start_byte()];
+    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    before[line_start..].trim().is_empty()
+}
+
 /// Moves `cursor` past the current node's subtree to the next node inside `root`; `false` when there is none.
 pub fn next_outside_subtree(cursor: &mut TreeCursor, root: Node) -> bool {
     loop {

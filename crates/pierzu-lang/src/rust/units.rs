@@ -1,5 +1,6 @@
 //! Function units of a Rust file and their qualified names.
 
+use super::attributes::attribute_items_above;
 use crate::paths::{file_name_only, normalize};
 use crate::walk::{Visit, collapsed_text, qualified, walk_scopes};
 use pierzu_core::{ParsedFile, Unit};
@@ -111,21 +112,9 @@ impl Names<'_> {
     }
 }
 
-/// The earliest `#[...]` above `item` (`attributes` yields the nearest first).
+/// The earliest `#[...]` above `item`.
 fn first_attribute(item: Node) -> Option<Node> {
-    attributes(item).last()
-}
-
-/// The `#[...]` items directly above `item`, nearest first; comments between them don't end the run.
-fn attributes<'tree>(item: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-    std::iter::successors(item.prev_sibling(), |node| node.prev_sibling())
-        .take_while(|node| {
-            matches!(
-                node.kind(),
-                "attribute_item" | "line_comment" | "block_comment"
-            )
-        })
-        .filter(|node| node.kind() == "attribute_item")
+    attribute_items_above(item).last()
 }
 
 fn has_child(node: Node, kind: &str) -> bool {

@@ -1,6 +1,6 @@
 //! Rust lint suppressions: `#[allow(..)]` and `#[expect(..)]`, also inside `#[cfg_attr(.., allow(..))]`.
 
-use super::attributes::{attribute_of, path_and_arguments};
+use super::attributes::{attribute_of, elements, path_and_arguments, path_text};
 use super::units::is_crate_root;
 use crate::walk::descendants;
 use crate::{LintSuppression, SuppressionKind};
@@ -76,34 +76,6 @@ fn lints_in(name: &str, arguments: Node, source: &str) -> Vec<String> {
             .collect(),
         _ => Vec::new(),
     }
-}
-
-/// The comma-separated elements of a token tree, each as its tokens and nested token trees.
-fn elements(token_tree: Node) -> Vec<Vec<Node>> {
-    let mut cursor = token_tree.walk();
-    let children: Vec<Node> = token_tree.children(&mut cursor).collect();
-    let inside = children
-        .get(1..children.len().saturating_sub(1))
-        .unwrap_or_default();
-    inside
-        .split(|token| token.kind() == ",")
-        .filter(|element| !element.is_empty())
-        .map(<[Node]>::to_vec)
-        .collect()
-}
-
-/// `a::b` when `tokens` are only identifiers and `::`; `None` for anything else (`reason = ".."`).
-fn path_text(tokens: &[Node], source: &str) -> Option<String> {
-    let is_path = !tokens.is_empty()
-        && tokens
-            .iter()
-            .all(|token| matches!(token.kind(), "identifier" | "::"));
-    is_path.then(|| {
-        tokens
-            .iter()
-            .map(|token| &source[token.byte_range()])
-            .collect()
-    })
 }
 
 #[cfg(test)]

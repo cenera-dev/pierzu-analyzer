@@ -1,6 +1,6 @@
 //! C++ lint suppressions: warning pragmas and clang-tidy `NOLINT` comments (spec C4).
 
-use crate::walk::descendants;
+use crate::walk::{descendants, eq_ignoring_whitespace};
 use crate::{Cpp, Language, LintSuppression, SuppressionKind};
 use pierzu_core::ParsedFile;
 use tree_sitter::Node;
@@ -52,10 +52,7 @@ pub(super) fn lint_suppressions(file: &ParsedFile) -> Vec<LintSuppression> {
 }
 
 fn is_pragma(directive: &str) -> bool {
-    directive
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .eq("#pragma".chars())
+    eq_ignoring_whitespace(directive, "#pragma")
 }
 
 /// The code of a preprocessor line and its trailing comment, if any.

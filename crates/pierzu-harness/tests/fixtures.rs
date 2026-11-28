@@ -77,3 +77,8 @@ fn lint_suppressions() {
 fn stubs() {
     assert_fixtures_pass(pierzu_metrics::Stubs);
 }
+
+#[test]
+fn skipped_tests() {
+    assert_fixtures_pass(pierzu_metrics::SkippedTests);
+}
