@@ -2,7 +2,7 @@
 
 use crate::threshold::{self, Measured};
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Thresholds};
-use pierzu_lang::production_loc;
+use pierzu_lang::production_lines_of_code;
 
 pub struct FileLength;
 
@@ -40,7 +40,11 @@ impl Metric for FileLength {
         threshold::finding(
             self,
             ctx,
-            Measured::new(file.location(unit), "file length", production_loc(file)),
+            Measured::new(
+                file.location(unit),
+                "file length",
+                production_lines_of_code(file),
+            ),
         )
     }
 }
@@ -57,7 +61,7 @@ mod tests {
             "negative/sz02_below_warn.cpp",
         ] {
             let (_, file) = fixture("SZ-02", path);
-            assert_eq!(production_loc(&file), 499, "{path}");
+            assert_eq!(production_lines_of_code(&file), 499, "{path}");
         }
     }
 }

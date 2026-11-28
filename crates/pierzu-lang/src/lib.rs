@@ -4,8 +4,8 @@ mod cpp;
 mod discover;
 mod ignore_comments;
 mod language;
+mod lines_of_code;
 mod load;
-mod loc;
 mod parse;
 mod path_patterns;
 mod paths;
@@ -22,8 +22,8 @@ pub use discover::{
     DiscoverError, Discovery, SourceFile, discover, discover_ignoring, is_generated,
 };
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
+pub use lines_of_code::{CodeLines, production_lines_of_code};
 pub use load::{Loaded, load, load_ignoring};
-pub use loc::{CodeLines, production_loc};
 pub use parse::{ParseError, parse_file, parse_source, read_source};
 pub use path_patterns::PathPatterns;
 pub use paths::project_root;

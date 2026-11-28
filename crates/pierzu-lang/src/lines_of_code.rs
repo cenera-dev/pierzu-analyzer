@@ -119,7 +119,7 @@ fn comments(language: &dyn Language, file: &ParsedFile, bytes: &Range<usize>) ->
 
 /// The file's lines of code outside its test code: what SZ-02 measures and what weighs a file in the project's
 /// health score.
-pub fn production_loc(file: &AnalyzedFile) -> usize {
+pub fn production_lines_of_code(file: &AnalyzedFile) -> usize {
     let parsed = file.parsed();
     language_named(parsed.language()).map_or(0, |language| {
         CodeLines::new(language, parsed).count(&file.production_code())
@@ -136,62 +136,62 @@ mod tests {
         parse_source(language, "sample".into(), source.to_string()).unwrap()
     }
 
-    fn loc(language: &dyn Language, source: &str) -> usize {
+    fn code_lines(language: &dyn Language, source: &str) -> usize {
         let file = parse(language, source);
         CodeLines::new(language, &file).count(&(0..source.len()).into())
     }
 
     #[test]
     fn blank_lines_are_not_code() {
-        assert_eq!(loc(&Rust, "\n  \n\t\nfn a() {}\n\n"), 1);
-        assert_eq!(loc(&Cpp, "\n\r\n   \nint a;\r\n\r\n"), 1);
-        assert_eq!(loc(&Rust, ""), 0);
+        assert_eq!(code_lines(&Rust, "\n  \n\t\nfn a() {}\n\n"), 1);
+        assert_eq!(code_lines(&Cpp, "\n\r\n   \nint a;\r\n\r\n"), 1);
+        assert_eq!(code_lines(&Rust, ""), 0);
     }
 
     #[test]
     fn line_comments_are_not_code() {
-        assert_eq!(loc(&Rust, "// one\n  // two\nfn a() {}\n"), 1);
-        assert_eq!(loc(&Cpp, "// one\n  // two\nint a;\n"), 1);
+        assert_eq!(code_lines(&Rust, "// one\n  // two\nfn a() {}\n"), 1);
+        assert_eq!(code_lines(&Cpp, "// one\n  // two\nint a;\n"), 1);
     }
 
     #[test]
     fn block_comments_spanning_lines_are_not_code() {
         let rust = "/* one\n\n   two */\nfn a() {\n    /* x */\n}\n";
-        assert_eq!(loc(&Rust, rust), 2);
+        assert_eq!(code_lines(&Rust, rust), 2);
         let cpp = "/*\n * one\n */\nint a;\n";
-        assert_eq!(loc(&Cpp, cpp), 1);
+        assert_eq!(code_lines(&Cpp, cpp), 1);
     }
 
     #[test]
     fn a_cpp_line_comment_continued_by_a_backslash_is_one_comment() {
-        assert_eq!(loc(&Cpp, "// a \\\n continued\nint x;\n"), 1);
+        assert_eq!(code_lines(&Cpp, "// a \\\n continued\nint x;\n"), 1);
     }
 
     #[test]
     fn nested_rust_block_comments_are_one_comment() {
-        assert_eq!(loc(&Rust, "/* a /* b */ c */\nfn a() {}\n"), 1);
+        assert_eq!(code_lines(&Rust, "/* a /* b */ c */\nfn a() {}\n"), 1);
     }
 
     #[test]
     fn doc_comments_are_not_code() {
         let source = "//! Crate docs.\n/// Item docs.\n/** Block docs. */\nfn a() {}\n";
-        assert_eq!(loc(&Rust, source), 1);
+        assert_eq!(code_lines(&Rust, source), 1);
     }
 
     #[test]
     fn code_with_a_comment_on_the_same_line_counts() {
-        assert_eq!(loc(&Rust, "fn a() {} // trailing\n"), 1);
-        assert_eq!(loc(&Rust, "/* leading */ fn a() {}\n"), 1);
-        assert_eq!(loc(&Cpp, "int a; /* starts\n ends */ int b;\n"), 2);
-        assert_eq!(loc(&Cpp, "int a; /* starts\n ends */\n"), 1);
+        assert_eq!(code_lines(&Rust, "fn a() {} // trailing\n"), 1);
+        assert_eq!(code_lines(&Rust, "/* leading */ fn a() {}\n"), 1);
+        assert_eq!(code_lines(&Cpp, "int a; /* starts\n ends */ int b;\n"), 2);
+        assert_eq!(code_lines(&Cpp, "int a; /* starts\n ends */\n"), 1);
     }
 
     #[test]
     fn a_comment_marker_inside_a_string_is_code() {
         let rust =
             "fn a() {\n    let url = \"http://x\";\n    let s = \"\n// still a string\n\";\n}\n";
-        assert_eq!(loc(&Rust, rust), 6);
-        assert_eq!(loc(&Cpp, "auto s = \"/* not a comment */\";\n"), 1);
+        assert_eq!(code_lines(&Rust, rust), 6);
+        assert_eq!(code_lines(&Cpp, "auto s = \"/* not a comment */\";\n"), 1);
     }
 
     #[test]
@@ -225,9 +225,9 @@ mod tests {
     }
 
     #[test]
-    fn production_loc_leaves_out_test_code() {
+    fn production_lines_of_code_leaves_out_test_code() {
         let source = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n";
         let file = Rust.analyze(RepoPath::new("a.rs").unwrap(), parse(&Rust, source));
-        assert_eq!(production_loc(&file), 1);
+        assert_eq!(production_lines_of_code(&file), 1);
     }
 }

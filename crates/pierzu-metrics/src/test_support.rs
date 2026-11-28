@@ -51,7 +51,7 @@ fn values(
         .collect()
 }
 
-/// A Rust block that is a clone candidate (10 LOC, 54 tokens).
+/// A Rust block that is a clone candidate (10 lines of code, 54 tokens).
 pub(crate) const CLONE_BLOCK: &str = r#"{
         let mut total = 0;
         for value in values.iter() {

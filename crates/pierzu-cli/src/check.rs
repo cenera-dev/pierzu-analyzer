@@ -90,9 +90,12 @@ pub fn run(args: &Args) -> Result<bool, String> {
 /// The health of every analyzed file and of the project, whatever the report shows.
 fn health(analyzed: &Analyzed) -> Health {
     let files = &analyzed.loaded.files;
-    let sizes = files
-        .iter()
-        .map(|file| (file.path().clone(), pierzu_lang::production_loc(file)));
+    let sizes = files.iter().map(|file| {
+        (
+            file.path().clone(),
+            pierzu_lang::production_lines_of_code(file),
+        )
+    });
     Health::new(sizes, production_findings(&analyzed.findings, files))
 }
 

@@ -184,7 +184,7 @@ mod tests {
         }
     }
 
-    fn cx(location: Location) -> Finding {
+    fn complexity_finding(location: Location) -> Finding {
         Finding::measured(
             FindingBasics {
                 metric: "CX-01",
@@ -220,25 +220,25 @@ mod tests {
 
     #[test]
     fn value_finding_keeps_its_fields_and_fingerprint() {
-        let f = cx(at("src/a.rs", 7));
-        assert_eq!(f.metric(), "CX-01");
-        assert_eq!(f.metric_version(), 1);
-        assert_eq!(f.unit(), "crate::run");
-        assert_eq!(f.file().as_str(), "src/a.rs");
-        assert_eq!(f.line(), 7);
-        assert_eq!(f.value(), 12.0);
-        assert_eq!(f.threshold(), Some(10.0));
-        assert_eq!(f.severity(), Severity::Warning);
-        assert_eq!(f.message(), "complex");
+        let finding = complexity_finding(at("src/a.rs", 7));
+        assert_eq!(finding.metric(), "CX-01");
+        assert_eq!(finding.metric_version(), 1);
+        assert_eq!(finding.unit(), "crate::run");
+        assert_eq!(finding.file().as_str(), "src/a.rs");
+        assert_eq!(finding.line(), 7);
+        assert_eq!(finding.value(), 12.0);
+        assert_eq!(finding.threshold(), Some(10.0));
+        assert_eq!(finding.severity(), Severity::Warning);
+        assert_eq!(finding.message(), "complex");
         // printf 'CX-01\0src/a.rs\0crate::run\0' | sha1sum
-        assert_eq!(f.fingerprint(), "6a581bbed042a1c3439a92176a8df888be6f394f");
+        assert_eq!(finding.fingerprint(), "6a581bbed042a1c3439a92176a8df888be6f394f");
     }
 
     #[test]
     fn line_is_not_part_of_the_fingerprint() {
         assert_eq!(
-            cx(at("src/a.rs", 7)).fingerprint(),
-            cx(at("src/a.rs", 300)).fingerprint()
+            complexity_finding(at("src/a.rs", 7)).fingerprint(),
+            complexity_finding(at("src/a.rs", 300)).fingerprint()
         );
     }
 

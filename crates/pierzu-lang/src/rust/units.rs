@@ -58,10 +58,10 @@ struct Names<'a> {
 impl Names<'_> {
     /// `Parser` for an inherent impl, `<Parser as Display>` for a trait impl; generic arguments are dropped.
     fn impl_name(&self, node: Node) -> Option<String> {
-        let ty = self.type_name(node.child_by_field_name("type")?);
+        let self_type = self.type_name(node.child_by_field_name("type")?);
         Some(match node.child_by_field_name("trait") {
-            Some(tr) => format!("<{ty} as {}>", self.type_name(tr)),
-            None => ty,
+            Some(trait_type) => format!("<{self_type} as {}>", self.type_name(trait_type)),
+            None => self_type,
         })
     }
 
@@ -72,12 +72,12 @@ impl Names<'_> {
         let field = |name| node.child_by_field_name(name);
         match node.kind() {
             "generic_type" => {
-                field("type").map_or_else(|| self.text(node), |ty| self.type_name(ty))
+                field("type").map_or_else(|| self.text(node), |inner| self.type_name(inner))
             }
             "scoped_type_identifier" | "scoped_identifier" => self.scoped_name(node),
             "reference_type" => self.reference_name(node),
             "dynamic_type" => match field("trait") {
-                Some(tr) => format!("<dyn {}>", self.type_name(tr)),
+                Some(trait_type) => format!("<dyn {}>", self.type_name(trait_type)),
                 None => self.text(node),
             },
             "type_identifier" | "identifier" => self.identifier(node),
@@ -104,7 +104,7 @@ impl Names<'_> {
         };
         let inner = node
             .child_by_field_name("type")
-            .map_or_else(String::new, |ty| self.type_name(ty));
+            .map_or_else(String::new, |inner| self.type_name(inner));
         format!("&{mutable}{inner}")
     }
 

@@ -9,7 +9,7 @@ use sha1::{Digest, Sha1};
 use std::collections::HashMap;
 use std::ops::Range;
 
-const MIN_LOC: usize = 6;
+const MIN_LINES_OF_CODE: usize = 6;
 const MIN_TOKENS: usize = 50;
 
 /// Any group is a Warning.
@@ -109,7 +109,7 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
                 .filter(|&owner| measurable[owner])
         {
             let tokens = within(&tokens, &bytes);
-            if tokens.len() >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LOC {
+            if tokens.len() >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LINES_OF_CODE {
                 enclosing = Some(fragments.len());
                 fragments.push(Fragment {
                     file,
