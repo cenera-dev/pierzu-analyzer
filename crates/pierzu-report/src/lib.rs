@@ -1,1 +1,90 @@
-//! Reporters: text and JSON.
+//! Reporters: turn an analysis result into text for people or JSON for tools.
+
+mod json;
+mod text;
+
+pub use json::json;
+pub use text::text;
+
+use pierzu_core::{Finding, Severity};
+
+/// What one analysis found. `findings` must be in the engine's order (sorted by file, line, metric), so every
+/// report of the same code is byte-identical.
+#[derive(Debug, Clone, Copy)]
+pub struct Analysis<'a> {
+    /// The version of Pierzu that produced the findings.
+    pub tool_version: &'a str,
+    pub files: usize,
+    pub findings: &'a [Finding],
+    /// Files or folders that could not be analyzed, one message each.
+    pub skipped: &'a [String],
+}
+
+#[derive(Default)]
+struct Tally {
+    errors: usize,
+    warnings: usize,
+    info: usize,
+}
+
+impl Analysis<'_> {
+    fn tally(&self) -> Tally {
+        let mut tally = Tally::default();
+        for finding in self.findings {
+            match finding.severity() {
+                Severity::Error => tally.errors += 1,
+                Severity::Warning => tally.warnings += 1,
+                Severity::Info => tally.info += 1,
+            }
+        }
+        tally
+    }
+}
+
+/// The name reports use, as in the spec and the fixtures' `expected.json`.
+fn severity_name(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Info => "Info",
+        Severity::Warning => "Warning",
+        Severity::Error => "Error",
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod sample {
+    use super::*;
+    use pierzu_core::{Location, RepoPath};
+
+    pub fn finding(file: &str, line: usize, value: f64, severity: Severity) -> Finding {
+        Finding::measured(
+            "CX-01",
+            1,
+            Location {
+                unit: "crate::run".to_owned(),
+                file: RepoPath::new(file).unwrap(),
+                line,
+            },
+            "",
+            value,
+            Some(10.0),
+            severity,
+            format!("cyclomatic complexity {value} (threshold 10)"),
+        )
+    }
+
+    pub fn analysis(findings: &[Finding]) -> Analysis<'_> {
+        Analysis {
+            tool_version: "0.0.0-test",
+            files: 4,
+            findings,
+            skipped: &[],
+        }
+    }
+
+    pub fn findings() -> Vec<Finding> {
+        vec![
+            finding("src/a.rs", 3, 12.0, Severity::Warning),
+            finding("src/b.rs", 7, 25.0, Severity::Error),
+        ]
+    }
+}

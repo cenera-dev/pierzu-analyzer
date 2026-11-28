@@ -11,3 +11,12 @@ workspace = true
 [[bin]]
 name = "pierzu"
 path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+pierzu-core.workspace = true
+pierzu-metrics.workspace = true
+pierzu-report.workspace = true
+
+[dev-dependencies]
+insta.workspace = true

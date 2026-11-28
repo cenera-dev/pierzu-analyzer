@@ -1,0 +1,210 @@
+---
+source: crates/pierzu-cli/tests/check.rs
+expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"\", 1)"
+---
+{
+  "version": 1,
+  "tool_version": "<version>",
+  "summary": {
+    "files": 21,
+    "findings": 16,
+    "errors": 4,
+    "warnings": 12,
+    "info": 0
+  },
+  "findings": [
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "edge/cx01_edge_alt_operators.cpp",
+      "line": 3,
+      "unit": "allowed",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "13551bab86ee9c3c8052a530405fced20ba97b70"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "edge/cx01_edge_default_case.cpp",
+      "line": 3,
+      "unit": "route",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "1f7a599c4c7be989306bf8f5cdb6645823e93ba8"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "edge/cx01_edge_if_constexpr.cpp",
+      "line": 4,
+      "unit": "size_class",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "ddc22da6cb7d400105b1c7da39009f5da777bff3"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "edge/cx01_edge_let_chain.rs",
+      "line": 3,
+      "unit": "cx01_edge_let_chain::pick",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "ca0e94a699227454c78409c3e4076588d03a8380"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "edge/cx01_edge_or_pattern.rs",
+      "line": 3,
+      "unit": "cx01_edge_or_pattern::kind",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "3bf647725f5332f6fc390ca1b5ced5e34525bea7"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "edge/cx01_edge_single_arm.rs",
+      "line": 3,
+      "unit": "cx01_edge_single_arm::summarize",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "9102111d52c10bf96e94d0bc184899dd651349df"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_above_error.cpp",
+      "line": 3,
+      "unit": "opcode_name",
+      "value": 22.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 22 (threshold 20)",
+      "fingerprint": "07c6bd831f64cb21e076c1ac9618b3801d09e7e8"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_above_error.rs",
+      "line": 3,
+      "unit": "cx01_above_error::opcode_name",
+      "value": 24.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 24 (threshold 20)",
+      "fingerprint": "288a849cca577fc16c7238f98729637868a88f44"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_above_warn.cpp",
+      "line": 8,
+      "unit": "shapes::Grid::count",
+      "value": 13.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 13 (threshold 10)",
+      "fingerprint": "56d4ee83d58a66f1fb6a08e1bdb3b5d5cd704eb9"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_above_warn.rs",
+      "line": 9,
+      "unit": "cx01_above_warn::Parser::next_token",
+      "value": 14.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 14 (threshold 10)",
+      "fingerprint": "522cdc7c126c067531366bea337fbbf9fdba3408"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_at_error.cpp",
+      "line": 7,
+      "unit": "geo::Parser::parse",
+      "value": 20.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 20 (threshold 20)",
+      "fingerprint": "3e15ee631d74e435009d71fc4426d7ee34e8be6d"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_at_error.rs",
+      "line": 8,
+      "unit": "cx01_at_error::<Token as Display>::fmt",
+      "value": 20.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 20 (threshold 20)",
+      "fingerprint": "8529305a0114b105508420357474b4fea7042df7"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_at_warn.cpp",
+      "line": 3,
+      "unit": "classify",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "10ed39c6d8623d290c8ee91fa73d275d87819604"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_at_warn.rs",
+      "line": 3,
+      "unit": "cx01_at_warn::classify",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "97c498a9d478e295732ad61df58e92e04ffa2428"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_closure_counts.rs",
+      "line": 4,
+      "unit": "cx01_closure_counts::keep_valid",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "ae2915011ce6fb93dd2f5ebc958fa622d3e3d83a"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "positive/cx01_lambda_counts.cpp",
+      "line": 6,
+      "unit": "keep_valid",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "fb384e860316c44254380e569273585a94772848"
+    }
+  ],
+  "skipped": []
+}

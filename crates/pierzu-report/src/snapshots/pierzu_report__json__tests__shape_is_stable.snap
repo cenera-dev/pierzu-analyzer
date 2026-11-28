@@ -1,0 +1,42 @@
+---
+source: crates/pierzu-report/src/json.rs
+expression: "json(&sample::analysis(&findings)).unwrap()"
+---
+{
+  "version": 1,
+  "tool_version": "0.0.0-test",
+  "summary": {
+    "files": 4,
+    "findings": 2,
+    "errors": 1,
+    "warnings": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "src/a.rs",
+      "line": 3,
+      "unit": "crate::run",
+      "value": 12.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 12 (threshold 10)",
+      "fingerprint": "6a581bbed042a1c3439a92176a8df888be6f394f"
+    },
+    {
+      "metric": "CX-01",
+      "metric_version": 1,
+      "file": "src/b.rs",
+      "line": 7,
+      "unit": "crate::run",
+      "value": 25.0,
+      "threshold": 10.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 25 (threshold 10)",
+      "fingerprint": "12c319e993572b03c07169815b0bba313cbb8148"
+    }
+  ],
+  "skipped": []
+}
