@@ -50,7 +50,7 @@ impl Analysis<'_> {
 pub(crate) mod sample {
     use super::*;
     use pierzu_core::{
-        BaselineEntry, Change, FindingBasics, Location, MetricVersionChange, RepoPath,
+        BaselineEdit, BaselineEntry, Change, FindingBasics, Location, MetricVersionChange, RepoPath,
     };
 
     pub fn finding(file: &str, line: usize, value: f64, severity: Severity) -> Finding {
@@ -129,6 +129,11 @@ pub(crate) mod sample {
                 version: 2,
             }],
             unmeasured_in_baseline: vec!["src/c.rs".to_owned()],
+            baseline_edit: Some(BaselineEdit {
+                added: 2,
+                removed: 1,
+                raised: 1,
+            }),
         }
     }
 

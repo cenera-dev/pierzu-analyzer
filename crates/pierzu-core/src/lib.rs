@@ -17,7 +17,7 @@ mod suppression;
 mod unit;
 
 pub use analyzed_file::AnalyzedFile;
-pub use baseline::{BASELINE_PATH, Baseline, BaselineEntry, BaselineError};
+pub use baseline::{BASELINE_PATH, Baseline, BaselineEdit, BaselineEntry, BaselineError};
 pub use code_region::CodeRegion;
 pub use diff::{Diff, DiffFile};
 pub use engine::{PARSE_ERROR, Registry, run_diff_metrics, run_metrics, sort_findings};

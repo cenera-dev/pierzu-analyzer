@@ -2,7 +2,7 @@
 //! ones or make old ones worse.
 
 use crate::baseline::accepted;
-use crate::{Baseline, BaselineEntry, Finding};
+use crate::{Baseline, BaselineEdit, BaselineEntry, Finding};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// A current finding compared with the baseline.
@@ -45,6 +45,8 @@ pub struct Comparison {
     /// Files the baseline could not fully measure (parse errors, unreadable), whose new or worse findings were
     /// excused: the baseline may simply have missed them.
     pub unmeasured_in_baseline: Vec<String>,
+    /// How the change itself edits the committed baseline (accepting its own findings shows here).
+    pub baseline_edit: Option<BaselineEdit>,
 }
 
 impl Comparison {

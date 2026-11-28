@@ -2,8 +2,8 @@
 
 use crate::config::Config;
 use pierzu_core::{
-    BUILT_IN_METRICS, Diff, Finding, MetricIds, PARSE_ERROR, Registry, apply_suppressions,
-    run_diff_metrics, run_metrics,
+    AnalyzedFile, BUILT_IN_METRICS, Diff, Finding, MetricIds, PARSE_ERROR, Registry, RepoPath,
+    apply_suppressions, run_diff_metrics, run_metrics,
 };
 use pierzu_lang::Loaded;
 use std::collections::{BTreeMap, BTreeSet};
@@ -100,12 +100,23 @@ impl Analyzed {
     }
 
     /// Whether this run would have found the findings of `metric` in `file`: the file is under the analyzed
-    /// path and fully parsed, the metric ran, and `allow_in` doesn't hide it there.
+    /// path, could be read and fully parsed (or is gone, or skipped on purpose), the metric ran, and `allow_in`
+    /// doesn't hide it there.
     pub fn observes(&self, metric: &str, file: &str) -> bool {
         self.contains_file(file)
+            && !self
+                .loaded
+                .unreadable
+                .iter()
+                .any(|path| path.as_str() == file)
             && !self.unparsed.contains(file)
             && self.metric_ids.is_enabled(metric)
             && self.config.reports_in(metric, file)
+    }
+
+    pub fn loaded_file(&self, file: &str) -> bool {
+        RepoPath::new(file)
+            .is_ok_and(|path| AnalyzedFile::position(&self.loaded.files, &path).is_some())
     }
 
     /// Whether `file` (relative to the project root) is under the analyzed path.

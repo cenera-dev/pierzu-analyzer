@@ -115,6 +115,12 @@ impl Repo {
         }
     }
 
+    /// Whether `path` (relative to the root, `/` separators) exists at `commit`.
+    pub fn contains(&self, commit: &Commit, path: &str) -> Result<bool, GitError> {
+        let entry = self.run_ok(&["ls-tree", commit.id(), "--", path])?;
+        Ok(!entry.is_empty())
+    }
+
     /// Runs `git -C <root> <args>` with [`PINNED_CONFIG`] and returns its output whatever the exit status.
     ///
     /// Messages are in English (`LC_ALL=C`) so warnings can be recognised.

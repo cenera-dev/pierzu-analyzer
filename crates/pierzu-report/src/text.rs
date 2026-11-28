@@ -92,7 +92,7 @@ fn changes(out: &mut String, kind: &str, changes: &[Change], can_fail: bool) {
     }
 }
 
-/// Why some findings are compared but never fail.
+/// Why some findings are compared but never fail, and whether the change edits the baseline.
 fn notices(out: &mut String, comparison: &Comparison) {
     for change in &comparison.version_changes {
         let since = change
@@ -104,6 +104,12 @@ fn notices(out: &mut String, comparison: &Comparison) {
             out,
             "  notice: {} {since}: its findings are compared but never fail; re-baseline with `pierzu baseline .`",
             change.metric
+        );
+    }
+    if let Some(edit) = comparison.baseline_edit {
+        let _ = writeln!(
+            out,
+            "  notice: the baseline changes in this pull request: {edit}"
         );
     }
     for file in &comparison.unmeasured_in_baseline {

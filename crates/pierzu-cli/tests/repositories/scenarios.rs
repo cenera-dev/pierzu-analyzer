@@ -292,6 +292,130 @@ fn fixing_a_parse_error_against_a_committed_baseline_reports_its_findings_as_new
 }
 
 #[test]
+fn a_change_that_grows_the_baseline_passes_and_says_so() {
+    let (repo, _) = scenario(
+        "baseline-grows",
+        Mode::Committed,
+        &[("src/a.rs", &branching("old", 0))],
+        |repo| {
+            repo.write(
+                "src/a.rs",
+                format!("{}{}", branching("old", 0), branching("f", 11)),
+            );
+            pierzu(repo, &["baseline", "."]);
+        },
+    );
+    let outcome = check(&repo);
+    assert_eq!(outcome.counts, [0, 0, 0, 0]);
+    assert_eq!(outcome.exit, Some(0));
+    let output = pierzu(&repo, &["check", ".", "--base", "main"]);
+    let notice = "the baseline changes in this pull request: +1 entry, -0 entries, 0 values raised";
+    assert!(
+        stdout(&output).contains(&format!("  notice: {notice}\n")),
+        "{}",
+        stdout(&output)
+    );
+    assert!(
+        stderr(&output).contains(&format!("pierzu: warning: {notice}")),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn a_change_that_accepts_its_own_regression_says_so() {
+    let (repo, _) = scenario(
+        "baseline-raised",
+        Mode::Committed,
+        &[("src/a.rs", &branching("f", 11))],
+        |repo| {
+            repo.write("src/a.rs", branching("f", 14));
+            pierzu(repo, &["baseline", "."]);
+        },
+    );
+    assert_eq!(check(&repo).exit, Some(0));
+    let output = pierzu(&repo, &["check", ".", "--base", "main"]);
+    assert!(
+        stdout(&output).contains("+0 entries, -0 entries, 1 value raised"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn an_uncommitted_baseline_edit_is_not_the_pull_requests() {
+    let (repo, _) = scenario(
+        "baseline-uncommitted",
+        Mode::Committed,
+        &[("src/a.rs", &branching("f", 11))],
+        |repo| repo.write("src/b.rs", branching("g", 0)),
+    );
+    let edited = read(&repo, ".pierzu/baseline.json").replace("\"value\": 12.0", "\"value\": 14.0");
+    assert_ne!(edited, read(&repo, ".pierzu/baseline.json"));
+    repo.write(".pierzu/baseline.json", edited);
+    let output = pierzu(&repo, &["check", ".", "--base", "main"]);
+    assert!(
+        !stderr(&output).contains("the baseline changes"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn an_unreadable_baseline_at_the_base_only_warns() {
+    let (repo, _) = scenario(
+        "baseline-broken-base",
+        Mode::OnTheFly,
+        &[
+            ("src/a.rs", &branching("f", 0)),
+            (".pierzu/baseline.json", "<<<<<<< conflict markers\n"),
+        ],
+        |repo| {
+            repo.remove(".pierzu/baseline.json");
+            pierzu(repo, &["baseline", "."]);
+        },
+    );
+    let output = pierzu(&repo, &["check", ".", "--base", "main"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("the baseline's changes are not shown"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn a_file_generated_at_the_base_is_compared_normally() {
+    let generated = format!("// @generated\n{}", branching("f", 1));
+    let (_, outcome) = scenario(
+        "was-generated",
+        Mode::OnTheFly,
+        &[("src/a.rs", &generated)],
+        |repo| {
+            repo.write("src/a.rs", branching("f", 11));
+        },
+    );
+    assert_eq!(outcome.counts, [1, 0, 0, 0]);
+    assert_eq!(outcome.exit, Some(1), "nothing excuses the new finding");
+}
+
+#[test]
+fn an_accepted_finding_in_a_file_now_generated_is_fixed() {
+    let (_, outcome) = scenario(
+        "now-generated",
+        Mode::Committed,
+        &[
+            ("src/a.rs", &branching("f", 11)),
+            ("src/b.rs", &branching("g", 0)),
+        ],
+        |repo| {
+            repo.write("src/a.rs", format!("// @generated\n{}", branching("f", 11)));
+        },
+    );
+    assert_eq!(outcome.counts, [0, 0, 0, 1], "{:?}", outcome.reported);
+}
+
+#[test]
 fn a_base_that_does_not_exist_is_a_tool_error() {
     let repo = TempRepo::new("scenario-r16");
     repo.write("src/a.rs", branching("f", 0));

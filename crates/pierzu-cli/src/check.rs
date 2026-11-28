@@ -4,7 +4,8 @@ use crate::print;
 use crate::pull_request::PullRequest;
 use clap::ValueEnum;
 use pierzu_core::{
-    AnalyzedFile, BASELINE_PATH, BaselineEntry, Comparison, Finding, Health, Ratchet, sort_findings,
+    AnalyzedFile, BASELINE_PATH, BaselineEdit, BaselineEntry, Comparison, Finding, Health, Ratchet,
+    sort_findings,
 };
 use pierzu_report::{Analysis, json, text};
 use std::collections::BTreeSet;
@@ -93,9 +94,15 @@ fn compare_with_baseline(
     findings: &[Finding],
 ) -> Result<Option<Comparison>, String> {
     let committed = baseline::read(&analyzed.project_root.join(BASELINE_PATH))?;
-    let (baseline, unmeasured_in_baseline) = match (committed, scope.0) {
-        (Some(committed), _) => (committed, BTreeSet::new()),
-        (None, Some(pull_request)) => pull_request.base_baseline(analyzed)?,
+    let (baseline, unmeasured_in_baseline, baseline_edit) = match (committed, scope.0) {
+        (Some(committed), pull_request) => {
+            let edit = pull_request.map(baseline_edit).transpose()?.flatten();
+            (committed, BTreeSet::new(), edit)
+        }
+        (None, Some(pull_request)) => {
+            let (baseline, unmeasured) = pull_request.base_baseline(analyzed)?;
+            (baseline, unmeasured, None)
+        }
         (None, None) => return Ok(None),
     };
     let observed = |entry: &BaselineEntry| {
@@ -107,7 +114,25 @@ fn compare_with_baseline(
         observed: &observed,
         unmeasured_in_baseline: &unmeasured_in_baseline,
     };
-    Ok(Some(ratchet.compare(findings)))
+    let mut comparison = ratchet.compare(findings);
+    comparison.baseline_edit = baseline_edit;
+    Ok(Some(comparison))
+}
+
+/// How the pull request edits the committed baseline, with a warning when it does (reviewers should see a change
+/// accepting its own findings) or when that can't be told.
+fn baseline_edit(pull_request: &PullRequest) -> Result<Option<BaselineEdit>, String> {
+    match pull_request.baseline_edit()? {
+        Ok(Some(edit)) => {
+            eprintln!("pierzu: warning: the baseline changes in this pull request: {edit}");
+            Ok(Some(edit))
+        }
+        Ok(None) => Ok(None),
+        Err(error) => {
+            eprintln!("pierzu: warning: {error}; the baseline's changes are not shown");
+            Ok(None)
+        }
+    }
 }
 
 /// The health of every analyzed file and of the project, whatever the report shows.

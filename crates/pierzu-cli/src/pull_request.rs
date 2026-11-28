@@ -3,7 +3,7 @@
 
 use crate::analysis::{Analyzed, analyze_any};
 use crate::config::FILE_NAME as CONFIG_FILE;
-use pierzu_core::{AnalyzedFile, Baseline, Diff, DiffFile, Finding, RepoPath};
+use pierzu_core::{BASELINE_PATH, Baseline, BaselineEdit, Diff, DiffFile, Finding, RepoPath};
 use pierzu_git::{ChangeKind, ChangedFile, Commit, GitError, Repo, exclusion};
 use pierzu_lang::is_generated;
 use std::collections::BTreeSet;
@@ -51,16 +51,14 @@ impl PullRequest {
     }
 
     /// The files that count for the change's size, with their changed lines: under the analyzed path, not
-    /// ignored by `pierzu.toml` (neither path of a rename), and not excluded by the spec (lock files, submodules,
-    /// binary files, fixtures, build output, generated files).
+    /// ignored by `pierzu.toml`, and not excluded by the spec (lock files, submodules, binary files, fixtures,
+    /// build output, generated files). For a rename, the new path decides, as for the spec's exclusions.
     pub fn size(&self, head: &Analyzed) -> Result<Diff, String> {
         let head_commit = git(self.repo.commit("HEAD"))?;
         let mut files = Vec::new();
         for file in &self.diff.files {
-            let paths_count = std::iter::once(file.path.as_str())
-                .chain(file.renamed_from())
-                .all(|path| head.contains_file(path) && !head.ignores(path));
-            if !paths_count || exclusion(file, |_| false).is_some() {
+            let path_counts = head.contains_file(&file.path) && !head.ignores(&file.path);
+            if !path_counts || exclusion(file, |_| false).is_some() {
                 continue;
             }
             if self.is_generated(file, head, &head_commit)? {
@@ -85,9 +83,7 @@ impl PullRequest {
         head: &Analyzed,
         head_commit: &Commit,
     ) -> Result<bool, String> {
-        let loaded = RepoPath::new(&file.path)
-            .is_ok_and(|path| AnalyzedFile::position(&head.loaded.files, &path).is_some());
-        if loaded {
+        if head.loaded_file(&file.path) {
             return Ok(false);
         }
         let commit = if file.kind == ChangeKind::Deleted {
@@ -104,7 +100,7 @@ impl PullRequest {
 
     /// The baseline of the merge-base: its files analyzed like the head's (same path, the head's `pierzu.toml`),
     /// so only code differences show. Also the head's files that exist at the merge-base but could not be fully
-    /// measured there (parse errors, unreadable).
+    /// measured there (parse errors, unreadable; not those it skips on purpose, like generated files).
     pub fn base_baseline(&self, head: &Analyzed) -> Result<(Baseline, BTreeSet<String>), String> {
         let export = TempFolder::new()?;
         git(self.repo.export(&self.merge_base, export.path()))?;
@@ -113,29 +109,20 @@ impl PullRequest {
         if !analyzed_path.exists() {
             return Ok((self.baseline_of(&[], head), BTreeSet::new()));
         }
-        let base = analyze_any(&analyzed_path)?;
         let export_path = export.path().display().to_string();
+        let at_merge_base = |error: &str| error.replace(&export_path, "<merge-base>");
+        let base = analyze_any(&analyzed_path).map_err(|error| at_merge_base(&error))?;
         for error in &base.loaded.errors {
-            let error = error.replace(&export_path, "<merge-base>");
-            eprintln!("pierzu: warning: at the merge-base: {error}");
+            eprintln!(
+                "pierzu: warning: at the merge-base: {}",
+                at_merge_base(error)
+            );
         }
-        let measured: BTreeSet<&str> = base
-            .loaded
-            .files
-            .iter()
-            .map(|file| file.path().as_str())
-            .collect();
-        let unreadable = head
-            .loaded
-            .files
-            .iter()
-            .map(|file| file.path().as_str())
-            .filter(|path| !measured.contains(path) && export.path().join(path).exists());
         let unmeasured = base
             .unparsed()
             .iter()
             .map(String::as_str)
-            .chain(unreadable)
+            .chain(base.loaded.unreadable.iter().map(RepoPath::as_str))
             .map(str::to_owned)
             .collect();
         Ok((self.baseline_of(&base.findings, head), unmeasured))
@@ -148,6 +135,38 @@ impl PullRequest {
             env!("CARGO_PKG_VERSION"),
             Some(self.merge_base.id().to_owned()),
         )
+    }
+
+    /// How the baseline committed at HEAD differs from the merge-base's; `None` when it doesn't, or when HEAD holds
+    /// none. The inner error says why a baseline can't be read. Uncommitted edits are not the pull request's.
+    pub fn baseline_edit(&self) -> Result<Result<Option<BaselineEdit>, String>, String> {
+        if !self.changes(BASELINE_PATH) {
+            return Ok(Ok(None));
+        }
+        let head = git(self.repo.commit("HEAD"))?;
+        let (now, before) = (
+            self.committed_baseline(&head)?,
+            self.committed_baseline(&self.merge_base)?,
+        );
+        Ok(now.and_then(|now| {
+            let before = before?;
+            Ok(now.and_then(|now| now.edit_since(before.as_ref())))
+        }))
+    }
+
+    /// `None` when `commit` holds no baseline; the inner error says why the one there can't be read. Git
+    /// failures are outer errors.
+    fn committed_baseline(
+        &self,
+        commit: &Commit,
+    ) -> Result<Result<Option<Baseline>, String>, String> {
+        if !git(self.repo.contains(commit, BASELINE_PATH))? {
+            return Ok(Ok(None));
+        }
+        let bytes = git(self.repo.read_file(commit, BASELINE_PATH))?;
+        Ok(Baseline::from_json(&String::from_utf8_lossy(&bytes))
+            .map(Some)
+            .map_err(|error| format!("{BASELINE_PATH} at {commit}: {error}")))
     }
 }
 
@@ -192,7 +211,9 @@ impl TempFolder {
 
 impl Drop for TempFolder {
     fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.path) {
+        if let Err(error) = std::fs::remove_dir_all(&self.path)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
             eprintln!(
                 "pierzu: warning: {}: cannot remove the merge-base copy: {error}",
                 self.path.display()

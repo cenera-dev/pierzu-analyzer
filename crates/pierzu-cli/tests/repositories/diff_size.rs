@@ -66,15 +66,22 @@ fn excluded_files_do_not_count() {
 }
 
 #[test]
-fn a_file_moved_out_of_an_ignored_folder_does_not_count() {
+fn for_a_moved_file_the_new_path_decides() {
     let repo = repo("diff-size-moved");
-    repo.write("pierzu.toml", "ignore = [\"vendor/\"]\n");
+    let config = "ignore = [\"vendor/\"]\n\n[metrics.\"CH-01.lines\"]\nwarn = 1\n";
+    repo.write("pierzu.toml", config);
     repo.write("vendor/big.rs", lines(500));
+    repo.write("src/out.rs", lines(500));
     repo.commit("vendored");
     repo.git(&["branch", "--quiet", "--force", "main"]);
     repo.git(&["mv", "vendor/big.rs", "src/big.rs"]);
     repo.write("src/big.rs", format!("{}// one more\n", lines(500)));
-    repo.commit("move it");
+    repo.commit("move out of vendor/");
+    assert!(check(&repo).contains("lines changed 1 "));
+    repo.git(&["branch", "--quiet", "--force", "main"]);
+    repo.git(&["mv", "src/out.rs", "vendor/out.rs"]);
+    repo.write("vendor/out.rs", format!("{}// one more\n", lines(500)));
+    repo.commit("move into vendor/");
     assert!(!check(&repo).contains("CH-01"));
 }
 
