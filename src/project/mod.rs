@@ -1,8 +1,11 @@
 use crate::analysis::{FileAnalysis, FileSummary, FunctionRow, analyze_file};
 use crate::health::{FileHealth, file_score, project_score};
-use crate::rules::{Finding, check_file, check_functions, file_rules, function_rules};
+use crate::rules::{
+    FileRule, Finding, FunctionRule, check_file, check_functions, file_rules, function_rules,
+};
 use crate::walk::find_source_files;
 use anyhow::{Result, bail};
+use rayon::prelude::*;
 use std::path::Path;
 
 /// One analyzed file: what was measured, what is wrong, and its score.
@@ -27,31 +30,20 @@ pub fn analyze_path(path: &Path) -> Result<ProjectReport> {
 
     let function_rules = function_rules();
     let file_rules = file_rules();
+
+    // Files are independent: analyze them on all cores. The rules are shared by every thread (hence `Sync`).
+    let results: Vec<Result<FileReport>> = find_source_files(path)
+        .par_iter()
+        .map(|file| report_file(file, &function_rules, &file_rules))
+        .collect();
+
     let mut files = Vec::new();
     let mut skipped = Vec::new();
-
-    for file in find_source_files(path) {
-        let FileAnalysis { summary, rows } = match analyze_file(&file) {
-            Ok(analysis) => analysis,
-            Err(err) => {
-                skipped.push(err);
-                continue;
-            }
-        };
-
-        let mut findings = check_functions(&function_rules, &rows);
-        findings.extend(check_file(&file_rules, &summary, &rows));
-        let health = FileHealth {
-            code_lines: summary.lines.code,
-            score: file_score(&findings),
-        };
-
-        files.push(FileReport {
-            summary,
-            rows,
-            findings,
-            health,
-        });
+    for result in results {
+        match result {
+            Ok(report) => files.push(report),
+            Err(err) => skipped.push(err),
+        }
     }
 
     let healths: Vec<FileHealth> = files.iter().map(|f| f.health).collect();
@@ -59,6 +51,29 @@ pub fn analyze_path(path: &Path) -> Result<ProjectReport> {
         score: project_score(&healths),
         files,
         skipped,
+    })
+}
+
+/// Everything for one file: measure, check the rules, score.
+fn report_file(
+    file: &Path,
+    function_rules: &[Box<dyn FunctionRule>],
+    file_rules: &[Box<dyn FileRule>],
+) -> Result<FileReport> {
+    let FileAnalysis { summary, rows } = analyze_file(file)?;
+
+    let mut findings = check_functions(function_rules, &rows);
+    findings.extend(check_file(file_rules, &summary, &rows));
+    let health = FileHealth {
+        code_lines: summary.lines.code,
+        score: file_score(&findings),
+    };
+
+    Ok(FileReport {
+        summary,
+        rows,
+        findings,
+        health,
     })
 }
 

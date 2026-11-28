@@ -47,12 +47,14 @@ impl Finding {
     }
 }
 
-pub trait FunctionRule {
+/// `Sync`: one list of rules is shared by all the threads of `analyze_path`.
+pub trait FunctionRule: Sync {
     fn name(&self) -> &'static str;
     fn check(&self, row: &FunctionRow) -> Option<Finding>;
 }
 
-pub trait FileRule {
+/// `Sync`: one list of rules is shared by all the threads of `analyze_path`.
+pub trait FileRule: Sync {
     fn name(&self) -> &'static str;
     fn check(&self, file: &FileSummary, rows: &[FunctionRow]) -> Option<Finding>;
 }
