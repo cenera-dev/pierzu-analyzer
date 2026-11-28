@@ -1,10 +1,10 @@
 //! One module per metric and the list of all metrics.
 
-mod cx01;
-mod cx02;
+mod cognitive_complexity;
+mod construct_walk;
+mod cyclomatic_complexity;
 mod eh01;
 mod file_length;
-mod nesting;
 mod nesting_depth;
 mod presence;
 mod sz01;
@@ -13,8 +13,8 @@ mod sz03;
 mod test_support;
 mod threshold;
 
-pub use cx01::Cyclomatic;
-pub use cx02::Cognitive;
+pub use cognitive_complexity::Cognitive;
+pub use cyclomatic_complexity::Cyclomatic;
 pub use eh01::TypeEscapes;
 pub use file_length::FileLength;
 pub use nesting_depth::NestingDepth;

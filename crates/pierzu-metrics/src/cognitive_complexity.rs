@@ -2,7 +2,7 @@
 //! `else` / `else if` and labeled jumps cost 1, each run of the same boolean operator costs 1, and a function
 //! that calls itself costs 1 more.
 
-use crate::nesting::{Visited, walk_nesting};
+use crate::construct_walk::{Visited, walk_nesting};
 use crate::threshold;
 use pierzu_core::{AnalyzedFile, Ctx, Finding, Metric, MetricConfig, Scope, Thresholds, Unit};
 use pierzu_lang::{BooleanOperator, ConstructKind, Language, Syntax};
