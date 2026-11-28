@@ -2,7 +2,8 @@
 
 use crate::config::Config;
 use pierzu_core::{
-    BUILT_IN_METRICS, Finding, MetricIds, PARSE_ERROR, apply_suppressions, run_metrics,
+    BUILT_IN_METRICS, Diff, Finding, MetricIds, PARSE_ERROR, Registry, apply_suppressions,
+    run_diff_metrics, run_metrics,
 };
 use pierzu_lang::Loaded;
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,6 +20,7 @@ pub struct Analyzed {
     /// Every metric Pierzu has (enabled or not) and the built-in findings, with their versions.
     pub metric_versions: BTreeMap<String, u32>,
     config: Config,
+    registry: Registry,
     metric_ids: MetricIds,
     /// Files with code the parser could not read, whose units holding it were not measured.
     unparsed: BTreeSet<String>,
@@ -75,12 +77,23 @@ pub fn analyze_any(path: &Path) -> Result<Analyzed, String> {
         suppressed: suppressions.suppressed,
         metric_versions,
         config,
+        registry,
         metric_ids,
         unparsed,
     })
 }
 
 impl Analyzed {
+    /// The findings of the enabled diff metrics on `diff`.
+    pub fn diff_findings(&self, diff: &Diff) -> Vec<Finding> {
+        run_diff_metrics(&self.registry, diff)
+    }
+
+    /// Whether `pierzu.toml` leaves `path` (relative to the project root) out of the analysis.
+    pub fn ignores(&self, path: &str) -> bool {
+        self.config.ignore.matches(path)
+    }
+
     /// Files with code the parser could not read.
     pub fn unparsed(&self) -> &BTreeSet<String> {
         &self.unparsed

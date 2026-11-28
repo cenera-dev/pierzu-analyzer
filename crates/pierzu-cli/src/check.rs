@@ -3,7 +3,9 @@ use crate::baseline;
 use crate::print;
 use crate::pull_request::PullRequest;
 use clap::ValueEnum;
-use pierzu_core::{AnalyzedFile, BASELINE_PATH, BaselineEntry, Finding, Health, compare};
+use pierzu_core::{
+    AnalyzedFile, BASELINE_PATH, BaselineEntry, Comparison, Finding, Health, Ratchet, sort_findings,
+};
 use pierzu_report::{Analysis, json, text};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -36,46 +38,24 @@ pub fn run(args: &Args) -> Result<bool, String> {
         .as_deref()
         .map(|base| PullRequest::open(&analyzed.project_root, base))
         .transpose()?;
-    let in_scope = |file: &str| pull_request.as_ref().is_none_or(|pr| pr.changes(file));
-    let committed = baseline::read(&analyzed.project_root.join(BASELINE_PATH))?;
-    let (baseline, unmeasured_in_baseline) = match (committed, &pull_request) {
-        (Some(committed), _) => (Some(committed), BTreeSet::new()),
-        (None, Some(pull_request)) => {
-            let (baseline, unmeasured) = pull_request.base_baseline(&analyzed)?;
-            (Some(baseline), unmeasured)
-        }
-        (None, None) => (None, BTreeSet::new()),
-    };
-    let findings: Vec<Finding> = analyzed
-        .findings
-        .iter()
-        .filter(|finding| in_scope(finding.file().as_str()))
-        .cloned()
-        .collect();
-    let comparison = baseline.map(|baseline| {
-        let observed = |entry: &BaselineEntry| {
-            in_scope(&entry.file) && analyzed.observes(&entry.metric, &entry.file)
-        };
-        compare(
-            &baseline,
-            &findings,
-            &analyzed.metric_versions,
-            observed,
-            &unmeasured_in_baseline,
-        )
-    });
+    let scope = ReportScope(pull_request.as_ref());
+    let mut findings = scope.findings(&analyzed.findings);
+    let comparison = compare_with_baseline(&analyzed, scope, &findings)?;
+    if let Some(pull_request) = &pull_request {
+        let size = pull_request.size(&analyzed)?;
+        findings.extend(analyzed.diff_findings(&size));
+        sort_findings(&mut findings);
+    }
     let mut health = health(&analyzed);
-    health.files.retain(|file| in_scope(file.file.as_str()));
+    health
+        .files
+        .retain(|file| scope.contains(file.file.as_str()));
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
         findings: &findings,
         skipped: &analyzed.loaded.errors,
         health: &health,
-        suppressed: analyzed
-            .suppressed
-            .iter()
-            .filter(|finding| in_scope(finding.file().as_str()))
-            .count(),
+        suppressed: scope.findings(&analyzed.suppressed).len(),
         ratchet: comparison.as_ref(),
         scoped: pull_request.is_some(),
     };
@@ -85,6 +65,49 @@ pub fn run(args: &Args) -> Result<bool, String> {
     };
     print(&report)?;
     Ok(comparison.is_none_or(|comparison| comparison.passed()))
+}
+
+/// What the report covers: the files a pull request changes, or everything.
+#[derive(Clone, Copy)]
+struct ReportScope<'a>(Option<&'a PullRequest>);
+
+impl ReportScope<'_> {
+    fn contains(self, file: &str) -> bool {
+        self.0.is_none_or(|pull_request| pull_request.changes(file))
+    }
+
+    fn findings(self, findings: &[Finding]) -> Vec<Finding> {
+        findings
+            .iter()
+            .filter(|finding| self.contains(finding.file().as_str()))
+            .cloned()
+            .collect()
+    }
+}
+
+/// `findings` (in scope) compared with the committed baseline, else with the pull request's merge-base; `None`
+/// without either.
+fn compare_with_baseline(
+    analyzed: &Analyzed,
+    scope: ReportScope,
+    findings: &[Finding],
+) -> Result<Option<Comparison>, String> {
+    let committed = baseline::read(&analyzed.project_root.join(BASELINE_PATH))?;
+    let (baseline, unmeasured_in_baseline) = match (committed, scope.0) {
+        (Some(committed), _) => (committed, BTreeSet::new()),
+        (None, Some(pull_request)) => pull_request.base_baseline(analyzed)?,
+        (None, None) => return Ok(None),
+    };
+    let observed = |entry: &BaselineEntry| {
+        scope.contains(&entry.file) && analyzed.observes(&entry.metric, &entry.file)
+    };
+    let ratchet = Ratchet {
+        baseline: &baseline,
+        versions: &analyzed.metric_versions,
+        observed: &observed,
+        unmeasured_in_baseline: &unmeasured_in_baseline,
+    };
+    Ok(Some(ratchet.compare(findings)))
 }
 
 /// The health of every analyzed file and of the project, whatever the report shows.

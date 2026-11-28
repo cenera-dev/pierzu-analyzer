@@ -4,6 +4,7 @@ mod clones;
 mod cognitive_complexity;
 mod construct_walk;
 mod cyclomatic_complexity;
+mod diff_size;
 mod exact_clones;
 mod file_length;
 mod function_length;
@@ -22,6 +23,7 @@ mod unsafe_code;
 
 pub use cognitive_complexity::Cognitive;
 pub use cyclomatic_complexity::Cyclomatic;
+pub use diff_size::{DiffFiles, DiffLines};
 pub use exact_clones::ExactClones;
 pub use file_length::FileLength;
 pub use function_length::FunctionLength;
@@ -52,5 +54,7 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(PanickingShortcuts),
         Box::new(RenamedClones),
         Box::new(Stubs),
+        Box::new(DiffLines),
+        Box::new(DiffFiles),
     ]
 }

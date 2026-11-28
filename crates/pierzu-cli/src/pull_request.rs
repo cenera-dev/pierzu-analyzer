@@ -3,14 +3,16 @@
 
 use crate::analysis::{Analyzed, analyze_any};
 use crate::config::FILE_NAME as CONFIG_FILE;
-use pierzu_core::{Baseline, Finding};
-use pierzu_git::{ChangeKind, Commit, GitError, Repo};
+use pierzu_core::{AnalyzedFile, Baseline, Diff, DiffFile, Finding, RepoPath};
+use pierzu_git::{ChangeKind, ChangedFile, Commit, GitError, Repo, exclusion};
+use pierzu_lang::is_generated;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub struct PullRequest {
     repo: Repo,
     merge_base: Commit,
+    diff: pierzu_git::Diff,
     /// Every path the change touches, relative to the repository root; for a rename, both.
     changed: BTreeSet<String>,
 }
@@ -32,21 +34,72 @@ impl PullRequest {
             );
         }
         let mut changed = BTreeSet::new();
-        for file in diff.files {
-            if let ChangeKind::Renamed { from } = file.kind {
-                changed.insert(from);
-            }
-            changed.insert(file.path);
+        for file in &diff.files {
+            changed.insert(file.path.clone());
+            changed.extend(file.renamed_from().map(str::to_owned));
         }
         Ok(Self {
             repo,
             merge_base,
+            diff,
             changed,
         })
     }
 
     pub fn changes(&self, file: &str) -> bool {
         self.changed.contains(file)
+    }
+
+    /// The files that count for the change's size, with their changed lines: under the analyzed path, not
+    /// ignored by `pierzu.toml` (neither path of a rename), and not excluded by the spec (lock files, submodules,
+    /// binary files, fixtures, build output, generated files).
+    pub fn size(&self, head: &Analyzed) -> Result<Diff, String> {
+        let head_commit = git(self.repo.commit("HEAD"))?;
+        let mut files = Vec::new();
+        for file in &self.diff.files {
+            let paths_count = std::iter::once(file.path.as_str())
+                .chain(file.renamed_from())
+                .all(|path| head.contains_file(path) && !head.ignores(path));
+            if !paths_count || exclusion(file, |_| false).is_some() {
+                continue;
+            }
+            if self.is_generated(file, head, &head_commit)? {
+                continue;
+            }
+            if let Some(lines) = file.lines {
+                files.push(DiffFile {
+                    path: file.path.clone(),
+                    added: lines.added,
+                    deleted: lines.deleted,
+                });
+            }
+        }
+        Ok(Diff { files })
+    }
+
+    /// A file the head's analysis loaded is known not to be generated; any other is read from git (from the
+    /// merge-base when it was deleted).
+    fn is_generated(
+        &self,
+        file: &ChangedFile,
+        head: &Analyzed,
+        head_commit: &Commit,
+    ) -> Result<bool, String> {
+        let loaded = RepoPath::new(&file.path)
+            .is_ok_and(|path| AnalyzedFile::position(&head.loaded.files, &path).is_some());
+        if loaded {
+            return Ok(false);
+        }
+        let commit = if file.kind == ChangeKind::Deleted {
+            &self.merge_base
+        } else {
+            head_commit
+        };
+        let bytes = self
+            .repo
+            .read_file(commit, &file.path)
+            .map_err(|error| format!("{}: {error}", file.path))?;
+        Ok(is_generated(&String::from_utf8_lossy(&bytes)))
     }
 
     /// The baseline of the merge-base: its files analyzed like the head's (same path, the head's `pierzu.toml`),

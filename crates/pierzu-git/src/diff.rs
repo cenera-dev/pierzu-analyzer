@@ -55,6 +55,14 @@ impl ChangedFile {
     pub fn is_binary(&self) -> bool {
         self.lines.is_none()
     }
+
+    /// The path a renamed file had at the start of the change.
+    pub fn renamed_from(&self) -> Option<&str> {
+        match &self.kind {
+            ChangeKind::Renamed { from } => Some(from),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -4,5 +4,6 @@
 #![cfg(test)]
 
 mod baseline;
+mod diff_size;
 mod ratchet;
 mod support;

@@ -1,5 +1,5 @@
 use crate::Analysis;
-use pierzu_core::{BEST_SCORE, Comparison};
+use pierzu_core::{BEST_SCORE, Change, Comparison};
 use std::fmt::Write;
 
 /// One line per finding (`file:line: Severity METRIC unit: message`), the health of each file below 100, then a
@@ -54,27 +54,9 @@ fn ratchet(out: &mut String, comparison: &Comparison) {
         comparison.improved.len(),
         comparison.fixed.len()
     );
-    for (kind, changes) in [
-        ("new", &comparison.new),
-        ("worse", &comparison.worse),
-        ("improved", &comparison.improved),
-    ] {
-        for change in changes {
-            let was = change
-                .baseline_value
-                .map(|value| format!("{value} -> "))
-                .unwrap_or_default();
-            let _ = write!(
-                out,
-                "  {kind}: {}:{} {} {}: {was}{}",
-                change.file, change.line, change.metric, change.unit, change.value
-            );
-            if !change.fails && kind != "improved" {
-                out.push_str(" (does not fail: see the notices)");
-            }
-            out.push('\n');
-        }
-    }
+    changes(out, "new", &comparison.new, true);
+    changes(out, "worse", &comparison.worse, true);
+    changes(out, "improved", &comparison.improved, false);
     for entry in &comparison.fixed {
         let _ = writeln!(
             out,
@@ -82,6 +64,36 @@ fn ratchet(out: &mut String, comparison: &Comparison) {
             entry.file, entry.metric, entry.unit, entry.value
         );
     }
+    notices(out, comparison);
+    let verdict = if comparison.passed() {
+        "passed"
+    } else {
+        "failed"
+    };
+    let _ = writeln!(out, "ratchet {verdict}");
+}
+
+/// `  <kind>: file:line METRIC unit: [was -> ]value`, saying when a change of a kind that `can_fail` does not.
+fn changes(out: &mut String, kind: &str, changes: &[Change], can_fail: bool) {
+    for change in changes {
+        let was = change
+            .baseline_value
+            .map(|value| format!("{value} -> "))
+            .unwrap_or_default();
+        let _ = write!(
+            out,
+            "  {kind}: {}:{} {} {}: {was}{}",
+            change.file, change.line, change.metric, change.unit, change.value
+        );
+        if can_fail && !change.fails {
+            out.push_str(" (does not fail: see the notices)");
+        }
+        out.push('\n');
+    }
+}
+
+/// Why some findings are compared but never fail.
+fn notices(out: &mut String, comparison: &Comparison) {
     for change in &comparison.version_changes {
         let since = change
             .baseline_version
@@ -100,12 +112,6 @@ fn ratchet(out: &mut String, comparison: &Comparison) {
             "  notice: {file} could not be fully analyzed at the base: its new and worse findings never fail"
         );
     }
-    let verdict = if comparison.passed() {
-        "passed"
-    } else {
-        "failed"
-    };
-    let _ = writeln!(out, "ratchet {verdict}");
 }
 
 fn file_health(out: &mut String, analysis: &Analysis) {
