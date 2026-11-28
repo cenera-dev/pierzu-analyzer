@@ -1,5 +1,5 @@
 use super::names::{Names, parameter_list};
-use crate::walk::has_parent_of_kind;
+use crate::walk::{has_parent_of_kind, if_construct_kind};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
 
@@ -38,10 +38,7 @@ impl Syntax for CppSyntax {
     fn construct<'tree>(&self, node: Node<'tree>) -> Option<Construct<'tree>> {
         let field = |name| node.child_by_field_name(name);
         let (kind, bodies) = match node.kind() {
-            "if_statement" if has_parent_of_kind(node, "else_clause") => {
-                (ConstructKind::ElseIf, vec![field("consequence")])
-            }
-            "if_statement" => (ConstructKind::If, vec![field("consequence")]),
+            "if_statement" => (if_construct_kind(node), vec![field("consequence")]),
             "else_clause" => (ConstructKind::Else, vec![Some(plain_else_body(node)?)]),
             "switch_statement" => (ConstructKind::Switch, vec![field("body")]),
             "for_statement" | "for_range_loop" | "while_statement" | "do_statement" => {
@@ -52,10 +49,7 @@ impl Syntax for CppSyntax {
                 ConstructKind::Ternary,
                 vec![field("consequence"), field("alternative")],
             ),
-            // A function-try-block (`void f() try { }`) is the function body, which is not a construct.
-            "try_statement" if !has_parent_of_kind(node, "function_definition") => {
-                (ConstructKind::Try, vec![field("body")])
-            }
+            "try_statement" => (try_construct_kind(node)?, vec![field("body")]),
             "catch_clause" => (ConstructKind::Catch, vec![field("body")]),
             "lambda_expression" => (ConstructKind::Closure, vec![field("body")]),
             _ => return None,
@@ -234,6 +228,12 @@ fn plain_else_body(else_clause: Node) -> Option<Node> {
         .named_children(&mut cursor)
         .find(|child| child.kind() != "comment")
         .filter(|body| body.kind() != "if_statement")
+}
+
+/// A `try` block, unless it is a function-try-block (`void f() try { }`): that is the function's body, which is
+/// not a construct.
+fn try_construct_kind(try_statement: Node) -> Option<ConstructKind> {
+    (!has_parent_of_kind(try_statement, "function_definition")).then_some(ConstructKind::Try)
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! A tree walk that knows the names enclosing each node (modules, namespaces, types, functions), shared by the
 //! languages' unit extraction.
 
+use crate::ConstructKind;
 use tree_sitter::{Node, TreeCursor};
 
 pub(crate) struct Visit<'tree> {
@@ -141,4 +142,13 @@ pub(crate) fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node
 
 pub(crate) fn has_parent_of_kind(node: Node, kind: &str) -> bool {
     node.parent().is_some_and(|parent| parent.kind() == kind)
+}
+
+/// An `if` written right after `else` is an `else if`. Both grammars name the `else` part `else_clause`.
+pub(crate) fn if_construct_kind(if_node: Node) -> ConstructKind {
+    if has_parent_of_kind(if_node, "else_clause") {
+        ConstructKind::ElseIf
+    } else {
+        ConstructKind::If
+    }
 }

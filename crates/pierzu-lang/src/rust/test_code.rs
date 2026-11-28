@@ -64,36 +64,47 @@ fn scan_items<'tree>(
     ranges: &mut Vec<Range<usize>>,
     containers: &mut Vec<Node<'tree>>,
 ) {
-    let mut attributes_start = None;
-    let mut cfg_test = false;
-    let mut test_attribute = false;
+    let mut pending = PendingAttributes::default();
     let mut cursor = container.walk();
     for child in container.named_children(&mut cursor) {
         match child.kind() {
-            "attribute_item" => {
-                attributes_start.get_or_insert(child.start_byte());
-                if let Some(attribute) = attribute_of(child) {
-                    cfg_test |= is_cfg_test(attribute, source);
-                    test_attribute |= is_test_attribute(attribute, source);
-                }
-            }
+            "attribute_item" => pending.add(child, source),
             "line_comment" | "block_comment" => {}
             _ => {
-                // `#[cfg(test)]` marks any item, a test attribute only a function.
                 let body = body(child);
-                let is_test = cfg_test
-                    || (test_attribute && child.kind() == "function_item")
+                let is_test = pending.marks_as_test(child)
                     || body.is_some_and(|body| has_inner_cfg_test(body, source));
                 if is_test {
-                    ranges.push(attributes_start.unwrap_or(child.start_byte())..child.end_byte());
+                    ranges.push(pending.start.unwrap_or(child.start_byte())..child.end_byte());
                 } else if let Some(body) = body {
                     containers.push(body);
                 }
-                attributes_start = None;
-                cfg_test = false;
-                test_attribute = false;
+                pending = PendingAttributes::default();
             }
         }
+    }
+}
+
+/// The attributes seen since the last item.
+#[derive(Default)]
+struct PendingAttributes {
+    start: Option<usize>,
+    cfg_test: bool,
+    test_attribute: bool,
+}
+
+impl PendingAttributes {
+    fn add(&mut self, attribute_item: Node, source: &str) {
+        self.start.get_or_insert(attribute_item.start_byte());
+        if let Some(attribute) = attribute_of(attribute_item) {
+            self.cfg_test |= is_cfg_test(attribute, source);
+            self.test_attribute |= is_test_attribute(attribute, source);
+        }
+    }
+
+    /// `#[cfg(test)]` marks any item, a test attribute only a function.
+    fn marks_as_test(&self, item: Node) -> bool {
+        self.cfg_test || (self.test_attribute && item.kind() == "function_item")
     }
 }
 

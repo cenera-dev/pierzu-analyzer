@@ -74,24 +74,8 @@ impl Names<'_> {
             "generic_type" => {
                 field("type").map_or_else(|| self.text(node), |ty| self.type_name(ty))
             }
-            "scoped_type_identifier" | "scoped_identifier" => {
-                match (field("path"), field("name")) {
-                    (Some(path), Some(name)) => {
-                        format!("{}::{}", self.type_name(path), self.identifier(name))
-                    }
-                    (None, Some(name)) => self.identifier(name),
-                    _ => self.text(node),
-                }
-            }
-            "reference_type" => {
-                let mutable = if has_child(node, "mutable_specifier") {
-                    "mut "
-                } else {
-                    ""
-                };
-                let inner = field("type").map_or_else(String::new, |ty| self.type_name(ty));
-                format!("&{mutable}{inner}")
-            }
+            "scoped_type_identifier" | "scoped_identifier" => self.scoped_name(node),
+            "reference_type" => self.reference_name(node),
             "dynamic_type" => match field("trait") {
                 Some(tr) => format!("<dyn {}>", self.type_name(tr)),
                 None => self.text(node),
@@ -99,6 +83,29 @@ impl Names<'_> {
             "type_identifier" | "identifier" => self.identifier(node),
             _ => self.text(node),
         }
+    }
+
+    fn scoped_name(&self, node: Node) -> String {
+        let field = |name| node.child_by_field_name(name);
+        match (field("path"), field("name")) {
+            (Some(path), Some(name)) => {
+                format!("{}::{}", self.type_name(path), self.identifier(name))
+            }
+            (None, Some(name)) => self.identifier(name),
+            _ => self.text(node),
+        }
+    }
+
+    fn reference_name(&self, node: Node) -> String {
+        let mutable = if has_child(node, "mutable_specifier") {
+            "mut "
+        } else {
+            ""
+        };
+        let inner = node
+            .child_by_field_name("type")
+            .map_or_else(String::new, |ty| self.type_name(ty));
+        format!("&{mutable}{inner}")
     }
 
     /// A name without its raw-identifier prefix (`r#match` → `match`), so `#` only ever starts a `#N` suffix.

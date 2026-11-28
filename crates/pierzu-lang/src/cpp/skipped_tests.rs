@@ -20,32 +20,33 @@ pub(super) fn skipped_tests(file: &ParsedFile) -> Vec<SkippedTest> {
                 let name = hidden_test_name(statement, source)?;
                 Some(SkippedTest::at(statement, &name, Skip::Ignored))
             }),
-            "call_expression" => {
-                let callee = node.child_by_field_name("function").map_or("", text);
-                let is = |name| eq_ignoring_whitespace(callee, name);
-                if is("GTEST_SKIP") {
-                    Some(SkippedTest::at(node, text(node), Skip::SkippedWhenRun))
-                } else if is("doctest::skip") && !skips_nothing(node, source) {
-                    Some(SkippedTest::at(node, text(node), Skip::Ignored))
-                } else {
-                    None
-                }
-            }
-            _ if Cpp.is_comment(node)
-                && is_commented_out_test(text(node))
-                && starts_its_line(node, source) =>
-            {
-                Some(SkippedTest::at(
-                    node,
-                    text(node).trim_end(),
-                    Skip::CommentedOut,
-                ))
-            }
-            _ => None,
+            "call_expression" => skipping_call(node, source),
+            _ => commented_out_macro(node, source),
         };
         found.extend(skip);
     }
     found
+}
+
+/// `GTEST_SKIP()`, or `doctest::skip()` that does skip.
+fn skipping_call(call: Node, source: &str) -> Option<SkippedTest> {
+    let text = |node: Node| &source[node.byte_range()];
+    let callee = call.child_by_field_name("function").map_or("", text);
+    let is = |name| eq_ignoring_whitespace(callee, name);
+    if is("GTEST_SKIP") {
+        Some(SkippedTest::at(call, text(call), Skip::SkippedWhenRun))
+    } else if is("doctest::skip") && !skips_nothing(call, source) {
+        Some(SkippedTest::at(call, text(call), Skip::Ignored))
+    } else {
+        None
+    }
+}
+
+/// A comment that holds a test macro, on a line of its own.
+fn commented_out_macro(node: Node, source: &str) -> Option<SkippedTest> {
+    let text = &source[node.byte_range()];
+    (Cpp.is_comment(node) && is_commented_out_test(text) && starts_its_line(node, source))
+        .then(|| SkippedTest::at(node, text.trim_end(), Skip::CommentedOut))
 }
 
 /// The name of a Catch2 test hidden from a default run: one of its tags is `[!hide]` or starts with a dot

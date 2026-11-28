@@ -46,10 +46,6 @@ impl<'a> Names<'a> {
                     path.push(self.tokens(name, name.end_byte()));
                     return Some((path, name));
                 }
-                "operator_name" | "destructor_name" => {
-                    path.push(self.tokens(node, node.end_byte()));
-                    return Some((path, node));
-                }
                 // `operator const char*() const`: the name is everything before the parameter list.
                 "operator_cast" => {
                     let end =
@@ -57,7 +53,8 @@ impl<'a> Names<'a> {
                     path.push(self.tokens(node, end));
                     return Some((path, node));
                 }
-                "identifier" | "field_identifier" | "type_identifier" => {
+                "identifier" | "field_identifier" | "type_identifier" | "operator_name"
+                | "destructor_name" => {
                     path.push(self.tokens(node, node.end_byte()));
                     return Some((path, node));
                 }
@@ -91,18 +88,13 @@ impl<'a> Names<'a> {
     /// formatting nor comments change a name: `operator /* eq */ ==` → `operator==`, `operator new []` →
     /// `operator new[]`, `operator const char *` → `operator const char*`.
     fn tokens(&self, node: Node, end: usize) -> String {
-        let is_word = |c: char| c.is_alphanumeric() || c == '_';
         let mut text = String::new();
         let mut cursor = node.walk();
         loop {
             let token = cursor.node();
             let skipped = token.kind() == "comment" || token.start_byte() >= end;
             if !skipped && token.child_count() == 0 {
-                let part = self.source[token.byte_range()].trim();
-                if text.ends_with(is_word) && part.starts_with(is_word) {
-                    text.push(' ');
-                }
-                text.push_str(part);
+                push_spaced(&mut text, self.source[token.byte_range()].trim());
             }
             let entered = !skipped && cursor.goto_first_child();
             if !entered && !next_outside_subtree(&mut cursor, node) {
@@ -110,6 +102,15 @@ impl<'a> Names<'a> {
             }
         }
     }
+}
+
+/// Appends `part`, with a space only between two words.
+fn push_spaced(text: &mut String, part: &str) {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    if text.ends_with(is_word) && part.starts_with(is_word) {
+        text.push(' ');
+    }
+    text.push_str(part);
 }
 
 /// The declarator wrapped by one without a `declarator` field, skipping comments, calling conventions

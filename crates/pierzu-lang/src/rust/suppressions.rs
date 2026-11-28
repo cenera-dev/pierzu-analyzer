@@ -66,14 +66,17 @@ fn lints_in(name: &str, arguments: Node, source: &str) -> Vec<String> {
         "cfg_attr" => elements(arguments)
             .iter()
             .skip(1)
-            .flat_map(|element| match element.split_last() {
-                Some((arguments, path)) if arguments.kind() == "token_tree" => {
-                    path_text(path, source)
-                        .map_or_else(Vec::new, |name| lints_in(&name, *arguments, source))
-                }
-                _ => Vec::new(),
-            })
+            .flat_map(|element| conditional_lints(element, source))
             .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The lints of one attribute inside `cfg_attr(condition, ...)`, e.g. `allow(dead_code)`.
+fn conditional_lints(element: &[Node], source: &str) -> Vec<String> {
+    match element.split_last() {
+        Some((arguments, path)) if arguments.kind() == "token_tree" => path_text(path, source)
+            .map_or_else(Vec::new, |name| lints_in(&name, *arguments, source)),
         _ => Vec::new(),
     }
 }
