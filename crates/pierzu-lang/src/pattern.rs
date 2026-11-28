@@ -23,6 +23,7 @@ pub enum Pattern {
 }
 
 impl Pattern {
+    /// In [`index`](Self::index) order.
     pub const ALL: [Self; 4] = [
         Self::UnsafeCode,
         Self::SwallowedErrors,
@@ -30,13 +31,20 @@ impl Pattern {
         Self::Stubs,
     ];
 
+    /// The pattern's position in [`ALL`](Self::ALL).
     fn index(self) -> usize {
-        self as usize
+        match self {
+            Self::UnsafeCode => 0,
+            Self::SwallowedErrors => 1,
+            Self::PanickingShortcuts => 2,
+            Self::Stubs => 3,
+        }
     }
 }
 
 /// The query source of `pattern` in `queries/<language>/` of this crate. A macro because `include_str!` only takes
-/// a literal path; the file of each pattern is named once, here.
+/// a literal path; the file of each pattern is named once, here. A language using it ships a query for every
+/// pattern.
 macro_rules! pattern_sources {
     ($language:literal, $pattern:expr) => {
         match $pattern {
@@ -187,42 +195,42 @@ impl PatternQuery {
                 role => marked.extend(self.marks(role, captures)),
             }
         }
-        // The innermost marked code around a match decides.
-        let is_excluded = |start: usize| {
-            marked
-                .iter()
-                .filter(|(range, _)| range.contains(&start))
-                .max_by_key(|(range, _)| range.start)
-                .is_some_and(|(_, excluded)| *excluded)
-        };
-        let text = |node: Node| &source[node.byte_range()];
         let mut found: Vec<PatternMatch> = candidates
             .into_iter()
             .filter_map(|(captures, report)| {
                 let node = captured(&captures, self.captures.matched).next()?;
                 let start = node.start_byte();
-                if !code.contains(start) || is_excluded(start) {
-                    return None;
-                }
-                let keys: Vec<&str> = captured(&captures, self.captures.key).map(text).collect();
-                let key = if keys.is_empty() {
-                    text(node).to_owned()
-                } else {
-                    keys.join(" ")
-                };
-                Some(PatternMatch {
-                    node,
-                    key,
-                    callee: captured(&captures, self.captures.callee)
-                        .next()
-                        .map(|callee| self.call_path(callee, source)),
-                    severity: report.severity,
-                    message: &report.message,
-                })
+                (code.contains(start) && !is_excluded(&marked, start))
+                    .then(|| self.pattern_match(node, &captures, report, source))
             })
             .collect();
         found.sort_by_key(|found| (found.node.start_byte(), found.node.end_byte()));
         found
+    }
+
+    fn pattern_match<'a>(
+        &'a self,
+        node: Node<'a>,
+        captures: &[QueryCapture<'a>],
+        report: &'a Report,
+        source: &'a str,
+    ) -> PatternMatch<'a> {
+        let text = |node: Node| &source[node.byte_range()];
+        let keys: Vec<&str> = captured(captures, self.captures.key).map(text).collect();
+        let key = if keys.is_empty() {
+            text(node).to_owned()
+        } else {
+            keys.join(" ")
+        };
+        PatternMatch {
+            node,
+            key,
+            callee: captured(captures, self.captures.callee)
+                .next()
+                .map(|callee| self.call_path(callee, source)),
+            severity: report.severity,
+            message: &report.message,
+        }
     }
 
     fn call_path<'a>(&self, callee: Node, source: &'a str) -> Vec<&'a str> {
@@ -275,6 +283,15 @@ impl PatternQuery {
     }
 }
 
+/// Whether the innermost marked code around `start` is excluded code.
+fn is_excluded(marked: &[(Range<usize>, bool)], start: usize) -> bool {
+    marked
+        .iter()
+        .filter(|(range, _)| range.contains(&start))
+        .max_by_key(|(range, _)| range.start)
+        .is_some_and(|(_, excluded)| *excluded)
+}
+
 /// The nodes of `captures` captured as `index`.
 fn captured<'a, 'tree>(
     captures: &'a [QueryCapture<'tree>],
@@ -289,37 +306,14 @@ fn captured<'a, 'tree>(
 /// What pattern `index` does: report a finding (with the severity and message it sets) or mark code.
 fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String> {
     let problem = |what: &str| Err(format!("query pattern {index}: {what}"));
-    let mut descendant = None;
-    for predicate in query.general_predicates(index) {
-        match (&*predicate.operator, &predicate.args[..]) {
-            (
-                "has-descendant?",
-                [
-                    QueryPredicateArg::Capture(capture),
-                    QueryPredicateArg::String(kind),
-                    QueryPredicateArg::String(text),
-                ],
-            ) if descendant.is_none() => {
-                let Ok(text) = Regex::new(text) else {
-                    return problem("bad regex in #has-descendant?");
-                };
-                descendant = Some(Descendant {
-                    capture: *capture,
-                    kind: kind.clone(),
-                    text,
-                });
-            }
-            _ => return problem("unknown predicate"),
-        }
-    }
+    let descendant = match descendant_condition(query, index) {
+        Ok(descendant) => descendant,
+        Err(what) => return problem(what),
+    };
     let quantifier = |capture: Option<u32>| {
         capture
-            .and_then(|capture| {
-                query
-                    .capture_quantifiers(index)
-                    .get(capture as usize)
-                    .copied()
-            })
+            .and_then(|capture| usize::try_from(capture).ok())
+            .and_then(|capture| query.capture_quantifiers(index).get(capture).copied())
             .unwrap_or(CaptureQuantifier::Zero)
     };
     let property = |key: &str| {
@@ -349,6 +343,32 @@ fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String
         message: message.into(),
         descendant,
     }))
+}
+
+/// The `#has-descendant?` condition of pattern `index`, the only predicate Pierzu reads (at most one).
+fn descendant_condition(query: &Query, index: usize) -> Result<Option<Descendant>, &'static str> {
+    let mut descendant = None;
+    for predicate in query.general_predicates(index) {
+        match (&*predicate.operator, &predicate.args[..]) {
+            (
+                "has-descendant?",
+                [
+                    QueryPredicateArg::Capture(capture),
+                    QueryPredicateArg::String(kind),
+                    QueryPredicateArg::String(text),
+                ],
+            ) if descendant.is_none() => {
+                let text = Regex::new(text).map_err(|_| "bad regex in #has-descendant?")?;
+                descendant = Some(Descendant {
+                    capture: *capture,
+                    kind: kind.clone(),
+                    text,
+                });
+            }
+            _ => return Err("unknown predicate"),
+        }
+    }
+    Ok(descendant)
 }
 
 /// The query for `pattern` in `language` (one of [`LANGUAGES`]), compiled on first use. `None` when the language
@@ -421,6 +441,13 @@ mod tests {
                 .is_ok()
         );
         assert!(check("(const_item) @exclude").is_ok());
+    }
+
+    #[test]
+    fn every_pattern_sits_at_its_index() {
+        for (index, pattern) in Pattern::ALL.into_iter().enumerate() {
+            assert_eq!(pattern.index(), index);
+        }
     }
 
     fn whole(file: &ParsedFile) -> CodeRegion {
