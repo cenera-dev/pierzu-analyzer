@@ -5,6 +5,7 @@ mod syntax;
 mod test_code;
 mod units;
 
+use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
@@ -38,6 +39,17 @@ impl Language for Cpp {
 
     fn is_comment(&self, node: tree_sitter::Node) -> bool {
         node.kind() == "comment"
+    }
+
+    fn line_comment_text<'source>(
+        &self,
+        node: tree_sitter::Node,
+        source: &'source str,
+    ) -> Option<&'source str> {
+        if node.kind() != "comment" {
+            return None;
+        }
+        after_double_slash(node, source)
     }
 
     /// The path from the project root, which says whether the file is test code; the file name outside it.

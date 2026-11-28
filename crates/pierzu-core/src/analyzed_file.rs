@@ -1,4 +1,4 @@
-use crate::{Location, ParsedFile, RepoPath, Unit, UnitKind, mark_test_units};
+use crate::{Location, ParsedFile, RepoPath, SuppressionComment, Unit, UnitKind, mark_test_units};
 use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
 
@@ -10,6 +10,7 @@ pub struct AnalyzedFile {
     units: Vec<Unit>,
     test_ranges: Vec<Range<usize>>,
     test_lines: Vec<RangeInclusive<usize>>,
+    suppression_comments: Vec<SuppressionComment>,
 }
 
 impl AnalyzedFile {
@@ -21,6 +22,7 @@ impl AnalyzedFile {
             units,
             test_ranges: Vec::new(),
             test_lines: Vec::new(),
+            suppression_comments: Vec::new(),
         }
     }
 
@@ -31,6 +33,21 @@ impl AnalyzedFile {
         self.test_lines = line_spans(self.parsed.source(), &ranges);
         self.test_ranges = ranges;
         self
+    }
+
+    /// The file's `pierzu-ignore` comments, in source order.
+    pub fn with_suppression_comments(mut self, comments: Vec<SuppressionComment>) -> Self {
+        self.suppression_comments = comments;
+        self
+    }
+
+    pub fn suppression_comments(&self) -> &[SuppressionComment] {
+        &self.suppression_comments
+    }
+
+    /// The index of the file at `path` in `files`, which must be sorted by path (as loaded).
+    pub fn position(files: &[AnalyzedFile], path: &RepoPath) -> Option<usize> {
+        files.binary_search_by(|file| file.path().cmp(path)).ok()
     }
 
     pub fn path(&self) -> &RepoPath {
@@ -63,6 +80,11 @@ impl AnalyzedFile {
             .test_lines
             .partition_point(|lines| *lines.start() <= line);
         starting > 0 && self.test_lines[starting - 1].contains(&line)
+    }
+
+    /// Unit names are unique within a file.
+    pub fn unit_named(&self, name: &str) -> Option<&Unit> {
+        self.units.iter().find(|unit| unit.name == name)
     }
 
     pub fn file_unit(&self) -> Option<&Unit> {

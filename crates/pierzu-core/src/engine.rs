@@ -8,7 +8,7 @@ use rayon::prelude::*;
 
 /// Reported once per file whose code the parser could not fully read; the units holding the errors are skipped.
 pub const PARSE_ERROR: &str = "PZ-PARSE";
-const PARSE_ERROR_VERSION: u32 = 1;
+pub(crate) const PARSE_ERROR_VERSION: u32 = 1;
 
 #[derive(Default)]
 pub struct Registry {
@@ -44,6 +44,10 @@ impl Registry {
             .map(|entry| &entry.config)
     }
 
+    pub fn ids(&self) -> impl Iterator<Item = &'static str> {
+        self.entries.iter().map(|entry| entry.metric.id())
+    }
+
     fn of_scope(&self, scope: Scope) -> impl Iterator<Item = &Entry> {
         self.entries
             .iter()
@@ -73,8 +77,13 @@ pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> 
     for entry in registry.of_scope(Scope::CrossFile) {
         findings.extend(entry.run(unconfigured(None, None, files)));
     }
-    findings.par_sort_unstable_by(|a, b| sort_key(a).cmp(&sort_key(b)));
+    sort_findings(&mut findings);
     findings
+}
+
+/// The engine's order: by file, line, metric, then unit, fingerprint and message.
+pub(crate) fn sort_findings(findings: &mut [Finding]) {
+    findings.par_sort_unstable_by(|a, b| sort_key(a).cmp(&sort_key(b)));
 }
 
 /// The registry fills in each metric's own config.

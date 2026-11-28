@@ -3,7 +3,7 @@ source: crates/pierzu-cli/tests/check.rs
 expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"\", 1)"
 ---
 {
-  "version": 2,
+  "version": 3,
   "tool_version": "<version>",
   "summary": {
     "files": 21,
@@ -11,6 +11,7 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
     "errors": 4,
     "warnings": 16,
     "info": 0,
+    "suppressed": 0,
     "score": 94
   },
   "findings": [

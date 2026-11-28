@@ -18,6 +18,8 @@ pub struct Analysis<'a> {
     /// Files or folders that could not be analyzed, one message each.
     pub skipped: &'a [String],
     pub health: &'a Health,
+    /// How many findings inline suppressions removed.
+    pub suppressed: usize,
 }
 
 #[derive(Default)]
@@ -69,6 +71,7 @@ pub(crate) mod sample {
             findings,
             skipped: &[],
             health,
+            suppressed: 1,
         }
     }
 

@@ -1,4 +1,4 @@
-//! Language-neutral models and engine: units, findings, the Metric trait, fingerprints.
+//! Language-neutral models and engine: units, findings, the Metric trait, fingerprints, suppressions.
 
 mod analyzed_file;
 mod engine;
@@ -8,6 +8,7 @@ mod health_score;
 mod metric;
 mod parsed_file;
 mod repo_path;
+mod suppression;
 mod unit;
 
 pub use analyzed_file::AnalyzedFile;
@@ -18,4 +19,8 @@ pub use health_score::{BEST_SCORE, FileHealth, Health};
 pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};
 pub use parsed_file::{ParsedFile, error_nodes};
 pub use repo_path::{RepoPath, RepoPathError};
+pub use suppression::{
+    BAD_SUPPRESSION, BAD_SUPPRESSION_VERSION, BUILT_IN_METRICS, MetricIds, SUPPRESSION_MARKER,
+    Suppressed, SuppressionComment, apply_suppressions,
+};
 pub use unit::{Unit, UnitKind, mark_test_units, number_duplicate_names};

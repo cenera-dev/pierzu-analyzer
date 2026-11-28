@@ -1,3 +1,4 @@
+use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
 use crate::{Cpp, LintSuppression, Pattern, Rust, SkippedTest, Syntax};
 use pierzu_core::{
@@ -17,6 +18,14 @@ pub trait Language: Send + Sync + std::fmt::Debug {
 
     /// Doc comments are comments too; lines of code are counted around them.
     fn is_comment(&self, node: tree_sitter::Node) -> bool;
+
+    /// The text of a plain line comment after its marker (`//`); `None` for any other node, doc comments and
+    /// block comments included. Inline suppressions are read from these.
+    fn line_comment_text<'source>(
+        &self,
+        node: tree_sitter::Node,
+        source: &'source str,
+    ) -> Option<&'source str>;
 
     /// Must not depend on the folder being analyzed; lookups stop at `project_root`. Default: the file name.
     fn name_path(&self, path: &Path, _project_root: &Path) -> PathBuf {
@@ -75,11 +84,15 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         units
     }
 
-    /// The file ready for the engine: [`extract_units`](Self::extract_units) and its test code.
+    /// The file ready for the engine: [`extract_units`](Self::extract_units), its test code and its
+    /// `pierzu-ignore` comments.
     fn analyze(&self, path: RepoPath, parsed: ParsedFile) -> AnalyzedFile {
         let units = numbered_units(self, &parsed);
         let tests = self.test_ranges(&parsed);
-        AnalyzedFile::new(path, parsed, units).with_test_ranges(tests)
+        let suppressions = suppression_comments(self, &parsed);
+        AnalyzedFile::new(path, parsed, units)
+            .with_test_ranges(tests)
+            .with_suppression_comments(suppressions)
     }
 }
 

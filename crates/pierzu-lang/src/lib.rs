@@ -2,6 +2,7 @@
 
 mod cpp;
 mod discover;
+mod ignore_comments;
 mod language;
 mod load;
 mod loc;

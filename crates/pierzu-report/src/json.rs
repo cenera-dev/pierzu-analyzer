@@ -3,7 +3,7 @@ use pierzu_core::{FileHealth, Finding};
 use serde::Serialize;
 
 /// The version of the JSON shape. Any change to the shape bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 2;
+const JSON_VERSION: u32 = 3;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -40,6 +40,7 @@ struct Summary {
     errors: usize,
     warnings: usize,
     info: usize,
+    suppressed: usize,
     /// The project's health, 1-100.
     score: u32,
 }
@@ -88,6 +89,7 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
             errors: tally.errors,
             warnings: tally.warnings,
             info: tally.info,
+            suppressed: analysis.suppressed,
             score: analysis.health.score,
         },
         findings: analysis.findings.iter().map(JsonFinding::from).collect(),

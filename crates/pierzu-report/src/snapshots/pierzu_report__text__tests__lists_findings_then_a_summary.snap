@@ -7,4 +7,5 @@ src/b.rs:7: Error CX-01 crate::run: cyclomatic complexity 25 (threshold 10)
 src/a.rs: health 97/100
 src/b.rs: health 90/100
 2 findings (1 error, 1 warning, 0 info) in 4 files
+1 finding suppressed
 health 96/100

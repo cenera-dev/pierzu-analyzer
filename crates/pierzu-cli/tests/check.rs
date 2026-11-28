@@ -157,3 +157,80 @@ fn allow_in_paths_are_relative_to_the_repository_root_whatever_is_analyzed() {
     assert!(src.contains("src/lib.rs:1: Warning CX-01"), "{src}");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn inline_suppressions_silence_findings_and_are_counted() {
+    let source = format!(
+        "// pierzu-ignore CX-01: kept simple on purpose\n{COMPLEX}\
+         // pierzu-ignore CX-01\nfn g(a: bool) {{\n    if a {{}}\n    if a {{}}\n    if a {{}}\n}}\n"
+    );
+    let root = project(
+        "suppressions",
+        &[
+            ("pierzu.toml", "[metrics.CX-01]\nwarn = 4\n"),
+            ("src/a.rs", source.as_str()),
+            (".git/HEAD", ""),
+        ],
+    );
+    let output = pierzu(&["check", root.to_str().unwrap()]);
+    let report = stdout(&output);
+    assert!(!report.contains("CX-01 a::f"), "{report}");
+    assert!(
+        report.contains("src/a.rs:7: Warning PZ-SUPPRESS a: a suppression needs a reason"),
+        "{report}"
+    );
+    assert!(
+        report.contains("src/a.rs:8: Warning CX-01 a::g"),
+        "{report}"
+    );
+    assert!(report.contains("\n1 finding suppressed\n"), "{report}");
+    let json = pierzu(&["check", root.to_str().unwrap(), "--format", "json"]);
+    let json = stdout(&json);
+    assert!(json.contains("\"suppressed\": 1,"), "{json}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn suppressions_naming_unknown_or_disabled_metrics() {
+    let source = "// pierzu-ignore CX01: typo\nfn f() {}\n// pierzu-ignore CX-02: off\nfn g() {}\n";
+    let root = project(
+        "suppression-ids",
+        &[
+            ("pierzu.toml", "[metrics.CX-02]\nenabled = false\n"),
+            ("src/a.rs", source),
+            (".git/HEAD", ""),
+        ],
+    );
+    let output = pierzu(&["check", root.to_str().unwrap()]);
+    let report = stdout(&output);
+    assert!(
+        report.contains("src/a.rs:1: Warning PZ-SUPPRESS a: unknown metric CX01"),
+        "{report}"
+    );
+    assert!(!report.contains("src/a.rs:3:"), "{report}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn findings_allow_in_hides_are_not_counted_as_suppressed() {
+    let source = format!("// pierzu-ignore CX-01: allowed anyway\n{COMPLEX}");
+    let root = project(
+        "suppressed-allowed",
+        &[
+            (
+                "pierzu.toml",
+                "[metrics.CX-01]\nwarn = 4\nallow_in = [\"/src/a.rs\"]\n",
+            ),
+            ("src/a.rs", source.as_str()),
+            (".git/HEAD", ""),
+        ],
+    );
+    let output = pierzu(&["check", root.to_str().unwrap()]);
+    let report = stdout(&output);
+    assert!(!report.contains("suppressed"), "{report}");
+    assert!(
+        report.contains("src/a.rs:1: Info PZ-SUPPRESS a: suppresses nothing"),
+        "{report}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}

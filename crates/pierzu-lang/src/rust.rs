@@ -5,6 +5,7 @@ mod syntax;
 mod test_code;
 mod units;
 
+use crate::ignore_comments::after_double_slash;
 use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit};
 use std::ops::Range;
@@ -32,6 +33,18 @@ impl Language for Rust {
 
     fn is_comment(&self, node: tree_sitter::Node) -> bool {
         matches!(node.kind(), "line_comment" | "block_comment")
+    }
+
+    /// Doc comments (`///`, `//!`) have named children (their marker and text); `////` is a plain comment.
+    fn line_comment_text<'source>(
+        &self,
+        node: tree_sitter::Node,
+        source: &'source str,
+    ) -> Option<&'source str> {
+        if node.kind() != "line_comment" || node.named_child_count() > 0 {
+            return None;
+        }
+        after_double_slash(node, source)
     }
 
     fn name_path(&self, path: &Path, project_root: &Path) -> PathBuf {

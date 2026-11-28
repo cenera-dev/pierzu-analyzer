@@ -1,6 +1,6 @@
 use crate::config::Config;
 use clap::ValueEnum;
-use pierzu_core::{AnalyzedFile, Finding, Health, run_metrics};
+use pierzu_core::{AnalyzedFile, Finding, Health, MetricIds, apply_suppressions, run_metrics};
 use pierzu_report::{Analysis, json, text};
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
@@ -37,7 +37,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             args.path.display()
         ));
     }
-    let mut findings = run_metrics(&config.registry(metrics), &loaded.files);
+    let known: Vec<&'static str> = metrics.iter().map(|metric| metric.id()).collect();
+    let registry = config.registry(metrics);
+    let suppressible = MetricIds::new(known, registry.ids());
+    let mut findings = run_metrics(&registry, &loaded.files);
+    // Before suppressing, so a finding `allow_in` hides is never counted as suppressed; after, so it also
+    // applies to the suppression warnings.
+    findings.retain(|finding| config.reports(finding));
+    let suppressions = apply_suppressions(&loaded.files, findings, &suppressible);
+    let mut findings = suppressions.findings;
     findings.retain(|finding| config.reports(finding));
     let sizes = loaded
         .files
@@ -49,6 +57,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         findings: &findings,
         skipped: &loaded.errors,
         health: &health,
+        suppressed: suppressions.suppressed,
     };
     let report = match args.format {
         Format::Text => text(&analysis),
@@ -69,8 +78,7 @@ fn production_findings<'a>(
     files: &'a [AnalyzedFile],
 ) -> impl Iterator<Item = &'a Finding> {
     findings.iter().filter(|finding| {
-        files
-            .binary_search_by(|file| file.path().cmp(finding.file()))
-            .map_or(true, |index| !files[index].is_test_line(finding.line()))
+        AnalyzedFile::position(files, finding.file())
+            .is_none_or(|index| !files[index].is_test_line(finding.line()))
     })
 }

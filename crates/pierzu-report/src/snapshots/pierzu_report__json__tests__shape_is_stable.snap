@@ -3,7 +3,7 @@ source: crates/pierzu-report/src/json.rs
 expression: "json(&sample::analysis(&findings, &health)).unwrap()"
 ---
 {
-  "version": 2,
+  "version": 3,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
@@ -11,6 +11,7 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
     "errors": 1,
     "warnings": 1,
     "info": 0,
+    "suppressed": 1,
     "score": 96
   },
   "findings": [

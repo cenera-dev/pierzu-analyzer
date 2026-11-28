@@ -3,7 +3,7 @@ use pierzu_core::BEST_SCORE;
 use std::fmt::Write;
 
 /// One line per finding (`file:line: Severity METRIC unit: message`), the health of each file below 100, then a
-/// summary line and the project's health.
+/// summary line, the number of suppressed findings when there are any, and the project's health.
 pub fn text(analysis: &Analysis) -> String {
     let mut out = String::new();
     for finding in analysis.findings {
@@ -29,6 +29,13 @@ pub fn text(analysis: &Analysis) -> String {
         tally.info,
         counted(analysis.health.files.len(), "file"),
     );
+    if analysis.suppressed > 0 {
+        let _ = writeln!(
+            out,
+            "{} suppressed",
+            counted(analysis.suppressed, "finding")
+        );
+    }
     let _ = writeln!(out, "health {}/{BEST_SCORE}", analysis.health.score);
     out
 }
@@ -62,8 +69,12 @@ mod tests {
     #[test]
     fn no_findings_is_the_summary_and_full_health() {
         let one_file = Health::new([(RepoPath::new("a.rs").unwrap(), 3)], &[]);
+        let analysis = Analysis {
+            suppressed: 0,
+            ..sample::analysis(&[], &one_file)
+        };
         assert_eq!(
-            text(&sample::analysis(&[], &one_file)),
+            text(&analysis),
             "0 findings (0 errors, 0 warnings, 0 info) in 1 file\nhealth 100/100\n"
         );
     }

@@ -1,0 +1,568 @@
+//! Inline suppressions: a `// pierzu-ignore <ID>[,<ID>]: <reason>` comment silences those metrics on the code
+//! right below it.
+
+use crate::engine::{PARSE_ERROR_VERSION, sort_findings};
+use crate::{AnalyzedFile, Finding, Location, Occurrence, PARSE_ERROR, Severity, Unit, UnitKind};
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::RangeInclusive;
+
+/// Reported for a `pierzu-ignore` comment that suppresses nothing or names an unknown metric.
+pub const BAD_SUPPRESSION: &str = "PZ-SUPPRESS";
+pub const BAD_SUPPRESSION_VERSION: u32 = 1;
+
+/// The findings Pierzu reports itself rather than through a metric, with their versions.
+pub const BUILT_IN_METRICS: [(&str, u32); 2] = [
+    (PARSE_ERROR, PARSE_ERROR_VERSION),
+    (BAD_SUPPRESSION, BAD_SUPPRESSION_VERSION),
+];
+
+/// What a suppression comment starts with.
+pub const SUPPRESSION_MARKER: &str = "pierzu-ignore";
+
+/// A line comment whose text starts with `pierzu-ignore`, as the language found it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuppressionComment {
+    /// 1-based.
+    pub line: usize,
+    /// The comment's text after its comment marker (`//`).
+    pub text: String,
+    /// Nothing but whitespace before the comment on its line.
+    pub own_line: bool,
+    /// The lines of the code it suppresses: the statement, expression or item starting on the first line below
+    /// the comment and the comments right under it (other suppressions, doc comments). `None` when a blank line
+    /// or the end of a block comes first.
+    pub code_lines: Option<RangeInclusive<usize>>,
+    /// The metric IDs it names, or why it suppresses nothing.
+    metrics: Result<Vec<String>, &'static str>,
+}
+
+impl SuppressionComment {
+    /// `None` when `text` (a line comment's text after its marker) is not a `pierzu-ignore` comment.
+    pub fn new(
+        line: usize,
+        text: &str,
+        own_line: bool,
+        code_lines: Option<RangeInclusive<usize>>,
+    ) -> Option<Self> {
+        let text = text.trim();
+        let directive = text.strip_prefix(SUPPRESSION_MARKER)?;
+        let ends_marker = directive
+            .chars()
+            .next()
+            .is_none_or(|next| next.is_whitespace() || next == ':');
+        ends_marker.then(|| Self {
+            line,
+            text: text.to_owned(),
+            own_line,
+            code_lines,
+            metrics: parse_directive(directive, own_line),
+        })
+    }
+
+    /// Whether it covers `finding`, whose unit is `unit`. A function starting on the code below is covered
+    /// whole; a function starting further down (a method of the `impl` or class below, a nested function) is
+    /// not; anything else is covered on the lines from the comment to the end of the code below.
+    fn covers(&self, finding: &Finding, unit: Option<&Unit>) -> bool {
+        let (Some(code), Ok(ids)) = (&self.code_lines, &self.metrics) else {
+            return false;
+        };
+        let in_place = match unit.filter(|unit| unit.kind == UnitKind::Function) {
+            Some(function) if (function.start_line..=function.name_line).contains(code.start()) => {
+                true
+            }
+            Some(function) if function.start_line > *code.start() => false,
+            _ => (self.line + 1..=*code.end()).contains(&finding.line()),
+        };
+        in_place && ids.iter().any(|id| id == finding.metric())
+    }
+}
+
+/// `directive` is what follows the marker.
+fn parse_directive(directive: &str, own_line: bool) -> Result<Vec<String>, &'static str> {
+    if !own_line {
+        return Err("a suppression must be on its own line, directly above the code");
+    }
+    let (ids, reason) = directive.split_once(':').unwrap_or((directive, ""));
+    let ids: Vec<String> = ids
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if ids.is_empty() {
+        Err("a suppression must name the metrics it suppresses: `// pierzu-ignore <ID>: <reason>`")
+    } else if reason.trim().is_empty() {
+        Err("a suppression needs a reason: `// pierzu-ignore <ID>: <reason>`")
+    } else {
+        Ok(ids)
+    }
+}
+
+/// The metric IDs suppressions may name: every metric Pierzu has, and those this run measures.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MetricIds {
+    known: BTreeSet<&'static str>,
+    enabled: BTreeSet<&'static str>,
+}
+
+impl MetricIds {
+    /// `known` and `enabled` metric IDs; the built-in findings are both.
+    pub fn new(
+        known: impl IntoIterator<Item = &'static str>,
+        enabled: impl IntoIterator<Item = &'static str>,
+    ) -> Self {
+        let built_in = BUILT_IN_METRICS.map(|(id, _)| id);
+        Self {
+            known: known.into_iter().chain(built_in).collect(),
+            enabled: enabled.into_iter().chain(built_in).collect(),
+        }
+    }
+}
+
+/// Findings after inline suppressions.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Suppressed {
+    /// The findings no suppression covers, plus a `PZ-SUPPRESS` per problem suppression: a Warning when it is
+    /// malformed, misplaced or names an unknown metric, an Info when it is well formed but covers no finding of
+    /// an enabled metric. In the engine's order.
+    pub findings: Vec<Finding>,
+    pub suppressed: usize,
+}
+
+/// Applies the suppression comments of `files` (sorted by path, as loaded) to `findings` (see
+/// [`SuppressionComment::code_lines`] for what each covers). Findings outside `files` are kept.
+pub fn apply_suppressions(
+    files: &[AnalyzedFile],
+    findings: Vec<Finding>,
+    metrics: &MetricIds,
+) -> Suppressed {
+    let mut used: Vec<Vec<bool>> = files
+        .iter()
+        .map(|file| vec![false; file.suppression_comments().len()])
+        .collect();
+    let before = findings.len();
+    let mut kept: Vec<Finding> = findings
+        .into_iter()
+        .filter(|finding| !suppress(files, finding, &mut used))
+        .collect();
+    let suppressed = before - kept.len();
+    let problems: Vec<Finding> = files
+        .iter()
+        .zip(&used)
+        .flat_map(|(file, used)| problem_suppressions(file, metrics, used))
+        .collect();
+    if !problems.is_empty() {
+        kept.extend(problems);
+        sort_findings(&mut kept);
+    }
+    Suppressed {
+        findings: kept,
+        suppressed,
+    }
+}
+
+/// Whether a suppression covers `finding`; marks every one that does in `used`.
+fn suppress(files: &[AnalyzedFile], finding: &Finding, used: &mut [Vec<bool>]) -> bool {
+    let Some(index) = AnalyzedFile::position(files, finding.file()) else {
+        return false;
+    };
+    let file = &files[index];
+    if file.suppression_comments().is_empty() {
+        return false;
+    }
+    let unit = file.unit_named(finding.unit());
+    let mut covered = false;
+    for (comment, used) in file.suppression_comments().iter().zip(&mut used[index]) {
+        if comment.covers(finding, unit) {
+            *used = true;
+            covered = true;
+        }
+    }
+    covered
+}
+
+/// Why a suppression deserves a `PZ-SUPPRESS`, if it does.
+fn problem(
+    comment: &SuppressionComment,
+    metrics: &MetricIds,
+    was_used: bool,
+) -> Option<(Severity, String)> {
+    let ids = match &comment.metrics {
+        Err(problem) => return Some((Severity::Warning, (*problem).to_owned())),
+        Ok(ids) => ids,
+    };
+    let unknown: Vec<&str> = ids
+        .iter()
+        .map(String::as_str)
+        .filter(|id| !metrics.known.contains(id))
+        .collect();
+    if !unknown.is_empty() {
+        let plural = if unknown.len() == 1 { "" } else { "s" };
+        let message = format!("unknown metric{plural} {}", unknown.join(", "));
+        return Some((Severity::Warning, message));
+    }
+    let enabled: Vec<&str> = ids
+        .iter()
+        .map(String::as_str)
+        .filter(|id| metrics.enabled.contains(id))
+        .collect();
+    (!was_used && !enabled.is_empty()).then(|| {
+        let message = format!(
+            "suppresses nothing: no {} finding on the code below",
+            enabled.join(", ")
+        );
+        (Severity::Info, message)
+    })
+}
+
+/// A `PZ-SUPPRESS` for each problem suppression of `file`; `used` says which covered a finding.
+fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool]) -> Vec<Finding> {
+    type Problems<'a> = (&'a Unit, Vec<(&'a SuppressionComment, Severity, String)>);
+    let mut per_unit: BTreeMap<&str, Problems> = BTreeMap::new();
+    for (comment, &used) in file.suppression_comments().iter().zip(used) {
+        let Some((severity, message)) = problem(comment, metrics, used) else {
+            continue;
+        };
+        if let Some(unit) = innermost_unit(file, comment.line) {
+            per_unit
+                .entry(unit.name.as_str())
+                .or_insert_with(|| (unit, Vec::new()))
+                .1
+                .push((comment, severity, message));
+        }
+    }
+    let mut findings = Vec::new();
+    for (unit, problems) in per_unit.into_values() {
+        let occurrences = Occurrence::number(problems.iter().map(|(comment, ..)| &comment.text));
+        for ((comment, severity, message), occurrence) in problems.into_iter().zip(&occurrences) {
+            let location = Location {
+                line: comment.line,
+                ..file.location(unit)
+            };
+            findings.push(Finding::presence(
+                BAD_SUPPRESSION,
+                BAD_SUPPRESSION_VERSION,
+                location,
+                occurrence,
+                severity,
+                message,
+            ));
+        }
+    }
+    findings
+}
+
+/// The function unit around `line` that starts last (nested functions start inside their parent), else the file.
+fn innermost_unit(file: &AnalyzedFile, line: usize) -> Option<&Unit> {
+    file.units()
+        .iter()
+        .filter(|unit| {
+            unit.kind == UnitKind::Function && (unit.start_line..=unit.end_line).contains(&line)
+        })
+        .max_by_key(|unit| unit.start_line)
+        .or_else(|| file.file_unit())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ParsedFile, RepoPath};
+    use std::path::PathBuf;
+
+    /// A comment alone on `line`, right above one line of code.
+    fn comment(line: usize, text: &str) -> SuppressionComment {
+        above(line, text, line + 1..=line + 1)
+    }
+
+    fn above(line: usize, text: &str, code_lines: RangeInclusive<usize>) -> SuppressionComment {
+        SuppressionComment::new(line, text, true, Some(code_lines)).unwrap()
+    }
+
+    #[test]
+    fn only_pierzu_ignore_comments_are_suppressions() {
+        let new = |text| SuppressionComment::new(1, text, true, Some(2..=2));
+        assert!(new(" pierzu-ignore CX-01: r").is_some());
+        assert!(new("pierzu-ignore: r").is_some());
+        assert!(new(" pierzu-ignore").is_some());
+        assert!(new(" pierzu-ignored CX-01: r").is_none());
+        assert!(new(" see pierzu-ignore").is_none());
+        assert!(new(" TODO").is_none());
+    }
+
+    #[test]
+    fn names_one_or_more_metrics_and_a_reason() {
+        let ids = |text| comment(1, text).metrics;
+        let named = |list: &[&str]| Ok(list.iter().map(|id| id.to_string()).collect());
+        assert_eq!(ids(" pierzu-ignore CX-01: legacy"), named(&["CX-01"]));
+        assert_eq!(
+            ids(" pierzu-ignore CX-01, ER-02:needed"),
+            named(&["CX-01", "ER-02"])
+        );
+        assert_eq!(
+            ids(" pierzu-ignore CX-01,ER-02 : a: b"),
+            named(&["CX-01", "ER-02"])
+        );
+    }
+
+    #[test]
+    fn a_missing_reason_or_metric_is_a_problem() {
+        for text in [
+            " pierzu-ignore CX-01",
+            " pierzu-ignore CX-01:",
+            " pierzu-ignore CX-01:   ",
+        ] {
+            let problem = comment(1, text).metrics.unwrap_err();
+            assert!(problem.contains("needs a reason"), "{text}: {problem}");
+        }
+        for text in [" pierzu-ignore: because", " pierzu-ignore"] {
+            let problem = comment(1, text).metrics.unwrap_err();
+            assert!(
+                problem.contains("must name the metrics"),
+                "{text}: {problem}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_comment_after_code_is_a_problem() {
+        let trailing =
+            SuppressionComment::new(3, " pierzu-ignore ER-02: ok", false, Some(4..=4)).unwrap();
+        assert!(trailing.metrics.unwrap_err().contains("on its own line"));
+    }
+
+    const SOURCE: &str = "fn a() {}\n";
+
+    /// Function units `a` (line 2), `b` (lines 4-12, name on 6), `c` (lines 7-15) and `d` (line 20), and
+    /// `comments`. The units' lines need not match the source.
+    fn file(comments: Vec<SuppressionComment>) -> AnalyzedFile {
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .unwrap();
+        let tree = parser.parse(SOURCE, None).unwrap();
+        let parsed = ParsedFile::new(PathBuf::from("src/a.rs"), "rust", SOURCE.to_owned(), tree);
+        let function = |name: &str, start_line, name_line, end_line| Unit {
+            kind: UnitKind::Function,
+            name: name.to_owned(),
+            start_line,
+            end_line,
+            name_line,
+            bytes: 0..0,
+            node_bytes: 0..0,
+            is_test: false,
+        };
+        let units = vec![
+            Unit::file("crate".to_owned(), &parsed),
+            function("a", 2, 2, 2),
+            function("b", 4, 6, 12),
+            function("c", 7, 7, 15),
+            function("d", 20, 20, 20),
+        ];
+        AnalyzedFile::new(RepoPath::new("src/a.rs").unwrap(), parsed, units)
+            .with_suppression_comments(comments)
+    }
+
+    fn finding(metric: &'static str, unit: &str, line: usize) -> Finding {
+        let location = Location {
+            unit: unit.to_owned(),
+            file: RepoPath::new("src/a.rs").unwrap(),
+            line,
+        };
+        Finding::measured(
+            metric,
+            1,
+            location,
+            "",
+            12.0,
+            Some(10.0),
+            Severity::Warning,
+            String::new(),
+        )
+    }
+
+    /// `DU-01` is known but disabled.
+    fn metrics() -> MetricIds {
+        let enabled = ["CX-01", "CX-02", "ER-02", "IN-01"];
+        MetricIds::new(enabled.into_iter().chain(["DU-01"]), enabled)
+    }
+
+    fn apply(files: &[AnalyzedFile], findings: Vec<Finding>) -> Suppressed {
+        apply_suppressions(files, findings, &metrics())
+    }
+
+    fn kept(suppressed: &Suppressed) -> Vec<(&str, &str, usize, Severity)> {
+        suppressed
+            .findings
+            .iter()
+            .map(|finding| {
+                let (metric, unit) = (finding.metric(), finding.unit());
+                (metric, unit, finding.line(), finding.severity())
+            })
+            .collect()
+    }
+
+    const WARNING: Severity = Severity::Warning;
+    const INFO: Severity = Severity::Info;
+
+    #[test]
+    fn suppresses_the_named_metrics_on_the_code_below() {
+        let files = [file(vec![
+            comment(1, " pierzu-ignore CX-01: legacy parser"),
+            comment(19, " pierzu-ignore CX-01, ER-02: generated by hand"),
+        ])];
+        let findings = vec![
+            finding("CX-01", "a", 2),
+            finding("CX-02", "a", 2),
+            finding("CX-01", "d", 20),
+            finding("ER-02", "d", 20),
+            finding("CX-01", "c", 7),
+        ];
+        let result = apply(&files, findings);
+        assert_eq!(result.suppressed, 3);
+        assert_eq!(
+            kept(&result),
+            [("CX-02", "a", 2, WARNING), ("CX-01", "c", 7, WARNING)]
+        );
+    }
+
+    #[test]
+    fn covers_the_whole_function_below_but_not_the_functions_inside_it() {
+        let files = [file(vec![above(3, " pierzu-ignore ER-02: r", 4..=12)])];
+        let findings = vec![
+            finding("ER-02", "b", 6),
+            finding("ER-02", "b", 11),
+            finding("ER-02", "c", 8),
+        ];
+        let result = apply(&files, findings);
+        assert_eq!(result.suppressed, 2);
+        assert_eq!(kept(&result), [("ER-02", "c", 8, WARNING)]);
+    }
+
+    #[test]
+    fn a_suppression_between_attribute_and_name_covers_the_whole_function() {
+        let files = [file(vec![comment(
+            5,
+            " pierzu-ignore ER-02: checked above",
+        )])];
+        let result = apply(&files, vec![finding("ER-02", "b", 9)]);
+        assert_eq!(result.suppressed, 1);
+        assert!(result.findings.is_empty());
+    }
+
+    #[test]
+    fn covers_every_line_of_a_statement_split_over_lines() {
+        let files = [file(vec![above(8, " pierzu-ignore ER-02: r", 9..=10)])];
+        let findings = vec![finding("ER-02", "c", 10), finding("ER-02", "c", 11)];
+        let result = apply(&files, findings);
+        assert_eq!(result.suppressed, 1);
+        assert_eq!(kept(&result), [("ER-02", "c", 11, WARNING)]);
+    }
+
+    #[test]
+    fn above_an_impl_or_class_covers_the_item_but_not_its_methods() {
+        let files = [file(vec![above(
+            6,
+            " pierzu-ignore ER-02, CX-01: r",
+            7..=16,
+        )])];
+        let findings = vec![finding("ER-02", "crate", 7), finding("CX-01", "c", 7)];
+        let result = apply(&files, findings);
+        assert_eq!(result.suppressed, 2);
+        let impl_below = [file(vec![above(16, " pierzu-ignore ER-02: r", 17..=21)])];
+        let result = apply(&impl_below, vec![finding("ER-02", "d", 20)]);
+        assert_eq!(result.suppressed, 0);
+    }
+
+    #[test]
+    fn covers_findings_on_the_comments_between_it_and_the_code() {
+        let files = [file(vec![above(1, " pierzu-ignore IN-01: tracked", 3..=3)])];
+        let findings = vec![finding("IN-01", "crate", 2), finding("IN-01", "crate", 4)];
+        let result = apply(&files, findings);
+        assert_eq!(result.suppressed, 1);
+        assert_eq!(kept(&result), [("IN-01", "crate", 4, WARNING)]);
+    }
+
+    #[test]
+    fn stacked_suppressions_cover_the_same_code() {
+        let files = [file(vec![
+            above(18, " pierzu-ignore CX-01: one", 20..=20),
+            above(19, " pierzu-ignore ER-02: two", 20..=20),
+        ])];
+        let findings = vec![finding("CX-01", "d", 20), finding("ER-02", "d", 20)];
+        let result = apply(&files, findings);
+        assert_eq!(result.suppressed, 2);
+        assert!(result.findings.is_empty());
+    }
+
+    #[test]
+    fn a_suppression_that_covers_nothing_is_an_info_unless_its_metrics_are_disabled() {
+        let above_blank_line =
+            SuppressionComment::new(3, " pierzu-ignore CX-01: too far", true, None).unwrap();
+        let files = [file(vec![
+            above_blank_line,
+            comment(16, " pierzu-ignore DU-01, ER-02: r"),
+            comment(17, " pierzu-ignore DU-01: disabled"),
+        ])];
+        let result = apply(&files, vec![finding("CX-01", "d", 20)]);
+        assert_eq!(result.suppressed, 0);
+        assert_eq!(
+            kept(&result),
+            [
+                ("PZ-SUPPRESS", "crate", 3, INFO),
+                ("PZ-SUPPRESS", "crate", 16, INFO),
+                ("CX-01", "d", 20, WARNING)
+            ]
+        );
+        assert_eq!(
+            result.findings[1].message(),
+            "suppresses nothing: no ER-02 finding on the code below"
+        );
+    }
+
+    #[test]
+    fn an_unknown_metric_is_a_warning() {
+        let files = [file(vec![
+            comment(1, " pierzu-ignore CX01, CX-02: typo"),
+            comment(19, " pierzu-ignore XX-01, YY-02: typos"),
+        ])];
+        let result = apply(&files, vec![finding("CX-02", "a", 2)]);
+        assert_eq!(result.suppressed, 1);
+        let messages: Vec<_> = result.findings.iter().map(Finding::message).collect();
+        assert_eq!(
+            messages,
+            ["unknown metric CX01", "unknown metrics XX-01, YY-02"]
+        );
+        assert!(result.findings.iter().all(|f| f.severity() == WARNING));
+    }
+
+    #[test]
+    fn a_bad_suppression_is_a_warning_and_suppresses_nothing() {
+        let trailing =
+            SuppressionComment::new(7, " pierzu-ignore CX-01: same line", false, Some(8..=8))
+                .unwrap();
+        let files = [file(vec![comment(1, " pierzu-ignore CX-01"), trailing])];
+        let result = apply(&files, vec![finding("CX-01", "a", 2)]);
+        assert_eq!(result.suppressed, 0);
+        assert_eq!(
+            kept(&result),
+            [
+                ("PZ-SUPPRESS", "crate", 1, WARNING),
+                ("CX-01", "a", 2, WARNING),
+                ("PZ-SUPPRESS", "c", 7, WARNING)
+            ]
+        );
+    }
+
+    #[test]
+    fn identical_bad_suppressions_in_a_unit_get_distinct_fingerprints() {
+        let files = [file(vec![
+            comment(1, " pierzu-ignore X"),
+            comment(17, " pierzu-ignore X"),
+        ])];
+        let result = apply(&files, Vec::new());
+        assert_eq!(result.findings.len(), 2);
+        assert_ne!(
+            result.findings[0].fingerprint(),
+            result.findings[1].fingerprint()
+        );
+    }
+}
