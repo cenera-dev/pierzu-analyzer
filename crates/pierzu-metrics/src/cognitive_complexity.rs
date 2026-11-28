@@ -62,32 +62,43 @@ fn complexity(language: &dyn Language, file: &AnalyzedFile, unit: &Unit) -> usiz
     total + usize::from(recursive)
 }
 
-fn increment(kind: ConstructKind, level: usize) -> usize {
-    match kind {
+/// How a kind of construct scores: what it adds, and whether its bodies are one level deeper.
+struct Rule {
+    cost: Cost,
+    nests: bool,
+}
+
+enum Cost {
+    Free,
+    One,
+    OnePlusNesting,
+}
+
+fn rule(kind: ConstructKind) -> Rule {
+    let (cost, nests) = match kind {
         ConstructKind::If
         | ConstructKind::Switch
         | ConstructKind::Loop
         | ConstructKind::LetElse
         | ConstructKind::Ternary
-        | ConstructKind::Catch => 1 + level,
-        ConstructKind::ElseIf | ConstructKind::Else => 1,
-        ConstructKind::Try | ConstructKind::Closure | ConstructKind::MarkedBlock => 0,
+        | ConstructKind::Catch => (Cost::OnePlusNesting, true),
+        ConstructKind::ElseIf | ConstructKind::Else => (Cost::One, true),
+        ConstructKind::Closure => (Cost::Free, true),
+        ConstructKind::Try | ConstructKind::MarkedBlock => (Cost::Free, false),
+    };
+    Rule { cost, nests }
+}
+
+fn increment(kind: ConstructKind, level: usize) -> usize {
+    match rule(kind).cost {
+        Cost::Free => 0,
+        Cost::One => 1,
+        Cost::OnePlusNesting => 1 + level,
     }
 }
 
 fn nests(kind: ConstructKind) -> bool {
-    match kind {
-        ConstructKind::If
-        | ConstructKind::ElseIf
-        | ConstructKind::Else
-        | ConstructKind::Switch
-        | ConstructKind::Loop
-        | ConstructKind::LetElse
-        | ConstructKind::Ternary
-        | ConstructKind::Catch
-        | ConstructKind::Closure => true,
-        ConstructKind::Try | ConstructKind::MarkedBlock => false,
-    }
+    rule(kind).nests
 }
 
 enum Part<'tree> {
