@@ -1,0 +1,242 @@
+//! What metrics report: findings and their severity.
+
+use crate::RepoPath;
+use crate::fingerprint::{Occurrence, fingerprint};
+
+/// How serious a finding is. Ordered: `Info < Warning < Error`, so `severity >= Severity::Warning` works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Severity {
+    Info,
+    Warning,
+    Error,
+}
+
+/// Where a finding is: the unit it belongs to and the line to point the reader at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Location {
+    /// Qualified unit name (e.g. `crate::run`).
+    pub unit: String,
+    /// Relative to the repository root.
+    pub file: RepoPath,
+    /// 1-based. Shown to the reader only; not part of the fingerprint.
+    pub line: usize,
+}
+
+/// One result of a metric on a unit.
+///
+/// The fields are private and set only by [`Finding::measured`] and [`Finding::presence`], so the fingerprint
+/// is always computed, and always matches the metric, file and unit it was computed from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Finding {
+    metric: &'static str,
+    metric_version: u32,
+    location: Location,
+    value: f64,
+    threshold: Option<f64>,
+    severity: Severity,
+    message: String,
+    fingerprint: String,
+}
+
+impl Finding {
+    /// A value metric's finding: `value` was measured on the unit, `threshold` is the limit it crossed.
+    ///
+    /// `discriminator` tells apart several findings of one metric in one unit. Most value metrics have at
+    /// most one finding per unit and pass `""`; clone metrics pass the clone group's hash.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each is a distinct field of the finding; their types keep them from being swapped"
+    )]
+    pub fn measured(
+        metric: &'static str,
+        metric_version: u32,
+        location: Location,
+        discriminator: &str,
+        value: f64,
+        threshold: Option<f64>,
+        severity: Severity,
+        message: String,
+    ) -> Self {
+        debug_assert!(location.line >= 1, "finding lines are 1-based");
+        let fingerprint = fingerprint(metric, &location.file, &location.unit, discriminator);
+        Self {
+            metric,
+            metric_version,
+            location,
+            value,
+            threshold,
+            severity,
+            message,
+            fingerprint,
+        }
+    }
+
+    /// A presence rule's finding (value `1.0`, no threshold). `occurrence` tells it apart from other matches
+    /// in the same unit; get it from [`Occurrence::number`].
+    pub fn presence(
+        metric: &'static str,
+        metric_version: u32,
+        location: Location,
+        occurrence: &Occurrence,
+        severity: Severity,
+        message: String,
+    ) -> Self {
+        Self::measured(
+            metric,
+            metric_version,
+            location,
+            occurrence.key(),
+            1.0,
+            None,
+            severity,
+            message,
+        )
+    }
+
+    /// Metric ID, e.g. `"CX-01"`.
+    pub fn metric(&self) -> &'static str {
+        self.metric
+    }
+
+    pub fn metric_version(&self) -> u32 {
+        self.metric_version
+    }
+
+    /// Qualified unit name.
+    pub fn unit(&self) -> &str {
+        &self.location.unit
+    }
+
+    /// Relative to the repository root, with `/` separators on every OS.
+    pub fn file(&self) -> &RepoPath {
+        &self.location.file
+    }
+
+    /// 1-based line to point the reader at.
+    pub fn line(&self) -> usize {
+        self.location.line
+    }
+
+    /// Measured value; `1.0` for presence rules.
+    pub fn value(&self) -> f64 {
+        self.value
+    }
+
+    /// The threshold that was crossed, if any.
+    pub fn threshold(&self) -> Option<f64> {
+        self.threshold
+    }
+
+    pub fn severity(&self) -> Severity {
+        self.severity
+    }
+
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Hex SHA-1 identity used by the baseline (see [`fingerprint()`]).
+    pub fn fingerprint(&self) -> &str {
+        &self.fingerprint
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(file: &str, line: usize) -> Location {
+        Location {
+            unit: "crate::run".to_owned(),
+            file: RepoPath::new(file).unwrap(),
+            line,
+        }
+    }
+
+    fn cx(location: Location) -> Finding {
+        Finding::measured(
+            "CX-01",
+            1,
+            location,
+            "",
+            12.0,
+            Some(10.0),
+            Severity::Warning,
+            "complex".to_owned(),
+        )
+    }
+
+    #[test]
+    fn severity_is_ordered() {
+        assert!(Severity::Info < Severity::Warning);
+        assert!(Severity::Warning < Severity::Error);
+        let mut all = [Severity::Error, Severity::Info, Severity::Warning];
+        all.sort();
+        assert_eq!(all, [Severity::Info, Severity::Warning, Severity::Error]);
+    }
+
+    #[test]
+    fn value_finding_keeps_its_fields_and_fingerprint() {
+        let f = cx(at("src/a.rs", 7));
+        assert_eq!(f.metric(), "CX-01");
+        assert_eq!(f.metric_version(), 1);
+        assert_eq!(f.unit(), "crate::run");
+        assert_eq!(f.file().as_str(), "src/a.rs");
+        assert_eq!(f.line(), 7);
+        assert_eq!(f.value(), 12.0);
+        assert_eq!(f.threshold(), Some(10.0));
+        assert_eq!(f.severity(), Severity::Warning);
+        assert_eq!(f.message(), "complex");
+        // printf 'CX-01\0src/a.rs\0crate::run\0' | sha1sum
+        assert_eq!(f.fingerprint(), "6a581bbed042a1c3439a92176a8df888be6f394f");
+    }
+
+    #[test]
+    fn line_is_not_part_of_the_fingerprint() {
+        assert_eq!(
+            cx(at("src/a.rs", 7)).fingerprint(),
+            cx(at("src/a.rs", 300)).fingerprint()
+        );
+    }
+
+    #[test]
+    fn value_findings_differ_by_discriminator() {
+        let group = |hash| {
+            Finding::measured(
+                "DU-01",
+                1,
+                at("src/a.rs", 3),
+                hash,
+                2.0,
+                Some(2.0),
+                Severity::Warning,
+                "clone".to_owned(),
+            )
+        };
+        assert_ne!(group("aa11").fingerprint(), group("bb22").fingerprint());
+    }
+
+    #[test]
+    fn presence_findings_differ_by_occurrence() {
+        let numbered = Occurrence::number(["x.unwrap()", "x.unwrap()"]);
+        let presence = |o| {
+            Finding::presence(
+                "ER-02",
+                1,
+                at("src/a.rs", 3),
+                o,
+                Severity::Error,
+                "unwrap".to_owned(),
+            )
+        };
+        let (first, second) = (presence(&numbered[0]), presence(&numbered[1]));
+        assert_eq!(first.value(), 1.0);
+        assert_eq!(first.threshold(), None);
+        assert_ne!(first.fingerprint(), second.fingerprint());
+        // printf 'ER-02\0src/a.rs\0crate::run\0x.unwrap()#1' | sha1sum
+        assert_eq!(
+            second.fingerprint(),
+            "dbbede826f97566f9247a83bea419bcf4fb3c29c"
+        );
+    }
+}

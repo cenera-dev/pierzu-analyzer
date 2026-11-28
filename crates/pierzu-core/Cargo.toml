@@ -9,4 +9,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+sha1.workspace = true
+thiserror.workspace = true
 tree-sitter.workspace = true
