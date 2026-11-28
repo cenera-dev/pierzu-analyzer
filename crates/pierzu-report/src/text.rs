@@ -1,4 +1,4 @@
-use crate::{Analysis, severity_name};
+use crate::Analysis;
 use std::fmt::Write;
 
 /// One line per finding (`file:line: Severity METRIC unit: message`), then a summary line.
@@ -10,7 +10,7 @@ pub fn text(analysis: &Analysis) -> String {
             "{}:{}: {} {} {}: {}",
             finding.file(),
             finding.line(),
-            severity_name(finding.severity()),
+            finding.severity().as_str(),
             finding.metric(),
             finding.unit(),
             finding.message()

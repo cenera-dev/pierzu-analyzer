@@ -11,6 +11,17 @@ pub enum Severity {
     Error,
 }
 
+impl Severity {
+    /// The stable name output and `expected.json` use.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Info => "Info",
+            Self::Warning => "Warning",
+            Self::Error => "Error",
+        }
+    }
+}
+
 /// Where a finding is: the unit it belongs to and the line to point the reader at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Location {
@@ -164,6 +175,12 @@ mod tests {
             Severity::Warning,
             "complex".to_owned(),
         )
+    }
+
+    #[test]
+    fn severities_have_stable_capitalised_names() {
+        let names = [Severity::Info, Severity::Warning, Severity::Error].map(Severity::as_str);
+        assert_eq!(names, ["Info", "Warning", "Error"]);
     }
 
     #[test]

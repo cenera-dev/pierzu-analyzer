@@ -120,7 +120,7 @@ fn as_expected(finding: &Finding) -> Expected {
         unit: finding.unit().to_owned(),
         line: finding.line(),
         value: finding.value(),
-        severity: format!("{:?}", finding.severity()),
+        severity: finding.severity().as_str().to_owned(),
     }
 }
 

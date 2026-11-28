@@ -41,15 +41,6 @@ impl Analysis<'_> {
     }
 }
 
-/// The name reports use, as in the spec and the fixtures' `expected.json`.
-fn severity_name(severity: Severity) -> &'static str {
-    match severity {
-        Severity::Info => "Info",
-        Severity::Warning => "Warning",
-        Severity::Error => "Error",
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod sample {
     use super::*;

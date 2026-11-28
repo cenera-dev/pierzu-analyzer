@@ -1,4 +1,4 @@
-use crate::{Analysis, severity_name};
+use crate::Analysis;
 use pierzu_core::Finding;
 use serde::Serialize;
 
@@ -48,7 +48,7 @@ impl<'a> From<&'a Finding> for JsonFinding<'a> {
             unit: finding.unit(),
             value: finding.value(),
             threshold: finding.threshold(),
-            severity: severity_name(finding.severity()),
+            severity: finding.severity().as_str(),
             message: finding.message(),
             fingerprint: finding.fingerprint(),
         }
