@@ -56,7 +56,7 @@ pub fn analyze_file(path: &Path) -> Result<FileAnalysis> {
 
     let summary = FileSummary {
         path: path.to_path_buf(),
-        lines: count_lines(root, &source),
+        lines: count_lines(syntax, root, &source),
         functions: functions.len(),
     };
 

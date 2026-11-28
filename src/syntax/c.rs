@@ -1,4 +1,5 @@
 use super::Syntax;
+use super::parameters::parameters;
 use tree_sitter::Node;
 
 pub struct CSyntax;
@@ -66,6 +67,14 @@ impl Syntax for CSyntax {
 
     fn is_jump(&self, node: Node) -> bool {
         node.kind() == "goto_statement"
+    }
+
+    fn is_comment(&self, node: Node) -> bool {
+        node.kind() == "comment"
+    }
+
+    fn parameter_count(&self, func: Node, source: &str) -> usize {
+        parameters(func, source).len()
     }
 
     fn is_plain_else(&self, node: Node) -> bool {

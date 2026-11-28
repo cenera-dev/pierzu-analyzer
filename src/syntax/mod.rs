@@ -65,6 +65,10 @@ pub trait Syntax {
     fn is_jump(&self, node: Node) -> bool;
     /// `Some("&&")` / `Some("||")` when the node is a short-circuit boolean operation, else `None`.
     fn boolean_operator(&self, node: Node) -> Option<&'static str>;
+    /// A comment node (its lines count as comment, not code).
+    fn is_comment(&self, node: Node) -> bool;
+    /// Parameters a caller has to pass (C `(void)` is 0, Rust `self` receivers don't count).
+    fn parameter_count(&self, func: Node, source: &str) -> usize;
 }
 
 /// Kept for the C tests; real code uses `parse`.

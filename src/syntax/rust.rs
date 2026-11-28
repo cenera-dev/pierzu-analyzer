@@ -69,6 +69,23 @@ impl Syntax for RustSyntax {
             _ => None,
         }
     }
+
+    fn is_comment(&self, node: Node) -> bool {
+        // `///` doc comments are line_comments too
+        matches!(node.kind(), "line_comment" | "block_comment")
+    }
+
+    fn parameter_count(&self, func: Node, _source: &str) -> usize {
+        let Some(params) = func.child_by_field_name("parameters") else {
+            return 0;
+        };
+        // only `parameter`: skips `self_parameter`, comments and attributes
+        let mut cursor = params.walk();
+        params
+            .named_children(&mut cursor)
+            .filter(|p| p.kind() == "parameter")
+            .count()
+    }
 }
 
 /// Every arm after the first is one more branch. Comments are named nodes too, so look at all earlier siblings.
