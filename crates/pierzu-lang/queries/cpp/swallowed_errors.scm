@@ -1,4 +1,4 @@
-; Swallowed errors (spec C4, ER-01). A body holding only a comment is not empty: the comment documents why
+; Swallowed errors. A body holding only a comment is not empty: the comment documents why
 ; the error is ignored.
 
 ((catch_clause

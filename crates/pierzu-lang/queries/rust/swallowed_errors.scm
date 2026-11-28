@@ -1,4 +1,4 @@
-; Swallowed errors (spec ER-01). A macro call (`let _ = write!(..)`) is not a call: its result is opaque.
+; Swallowed errors. A macro call (`let _ = write!(..)`) is not a call: its result is opaque.
 ; `.await` of a call is a call. A block holding only a comment is not empty: the comment documents why the error is ignored.
 
 ((let_declaration

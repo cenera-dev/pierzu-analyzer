@@ -15,10 +15,16 @@ pub enum Pattern {
     UnsafeCode,
     /// Errors and exceptions thrown away without being looked at.
     SwallowedErrors,
+    /// Calls that crash the program instead of handling an error.
+    PanickingShortcuts,
 }
 
 impl Pattern {
-    pub const ALL: [Self; 2] = [Self::UnsafeCode, Self::SwallowedErrors];
+    pub const ALL: [Self; 3] = [
+        Self::UnsafeCode,
+        Self::SwallowedErrors,
+        Self::PanickingShortcuts,
+    ];
 
     fn index(self) -> usize {
         self as usize
@@ -45,14 +51,15 @@ pub struct PatternMatch<'a> {
 /// `"Warning"` or `"Error"`) and `message` with `#set!`. Optional captures: `@key` (the text that tells the match
 /// apart in the fingerprint when `@match` is large, e.g. a whole `unsafe fn`; several are joined) and `@callee`
 /// (the called function, for rules that let users skip calls by name). A pattern capturing `@exclude` instead
-/// marks code whose matches are dropped (Rust `const` initializers for panics). Captures starting with `_` are
-/// free for predicates.
+/// marks code whose matches are dropped (Rust `const` initializers for panics), one capturing `@include` code
+/// inside such code whose matches are kept again (a closure in a `static`, which runs when the program does):
+/// the innermost of them decides. Captures starting with `_` are free for predicates.
 #[derive(Debug)]
 pub struct PatternQuery {
     language: &'static dyn Language,
     query: Query,
-    /// The severity and message of each query pattern; `None` for an `@exclude` pattern.
-    reports: Vec<Option<(Severity, Box<str>)>>,
+    /// What each query pattern does.
+    roles: Vec<Role>,
     captures: Captures,
 }
 
@@ -62,6 +69,14 @@ struct Captures {
     key: Option<u32>,
     callee: Option<u32>,
     exclude: Option<u32>,
+    include: Option<u32>,
+}
+
+#[derive(Debug)]
+enum Role {
+    Report(Severity, Box<str>),
+    Exclude,
+    Include,
 }
 
 impl PatternQuery {
@@ -74,14 +89,15 @@ impl PatternQuery {
             key: capture("key"),
             callee: capture("callee"),
             exclude: capture("exclude"),
+            include: capture("include"),
         };
-        let reports = (0..query.pattern_count())
-            .map(|pattern| report(&query, pattern, &captures))
+        let roles = (0..query.pattern_count())
+            .map(|pattern| role(&query, pattern, &captures))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             language,
             query,
-            reports,
+            roles,
             captures,
         })
     }
@@ -94,28 +110,34 @@ impl PatternQuery {
         source: &'a str,
         skip: &[Range<usize>],
     ) -> Vec<PatternMatch<'a>> {
-        if self.is_inside_excluded(node, source) {
-            return Vec::new();
-        }
-        let mut skip = skip.to_vec();
+        let mut marked = self.marks_around(node, source);
         let mut candidates = Vec::new();
         let mut cursor = QueryCursor::new();
         let mut matches = cursor.matches(&self.query, node, source.as_bytes());
         while let Some(found) = matches.next() {
-            match &self.reports[found.pattern_index] {
-                None => skip.extend(
-                    captured(found.captures(), self.captures.exclude).map(|node| node.byte_range()),
-                ),
-                Some(report) => candidates.push((found.captures().to_vec(), report)),
+            let captures = found.captures();
+            match &self.roles[found.pattern_index] {
+                Role::Report(severity, message) => {
+                    candidates.push((captures.to_vec(), *severity, message));
+                }
+                role => marked.extend(self.marks(role, captures)),
             }
         }
+        // The innermost marked code around a match decides.
+        let is_excluded = |start: usize| {
+            marked
+                .iter()
+                .filter(|(range, _)| range.contains(&start))
+                .max_by_key(|(range, _)| range.start)
+                .is_some_and(|(_, excluded)| *excluded)
+        };
         let text = |node: Node| &source[node.byte_range()];
         let mut found: Vec<PatternMatch> = candidates
             .into_iter()
-            .filter_map(|(captures, (severity, message))| {
+            .filter_map(|(captures, severity, message)| {
                 let node = captured(&captures, self.captures.matched).next()?;
                 let start = node.start_byte();
-                if skip.iter().any(|range| range.contains(&start)) {
+                if skip.iter().any(|range| range.contains(&start)) || is_excluded(start) {
                     return None;
                 }
                 let keys: Vec<&str> = captured(&captures, self.captures.key).map(text).collect();
@@ -130,7 +152,7 @@ impl PatternQuery {
                     callee: captured(&captures, self.captures.callee)
                         .next()
                         .map(|callee| self.call_path(callee, source)),
-                    severity: *severity,
+                    severity,
                     message,
                 })
             })
@@ -156,22 +178,36 @@ impl PatternQuery {
         names
     }
 
-    /// Whether an ancestor of `node` is excluded code (a function nested in a Rust `const` initializer).
-    fn is_inside_excluded(&self, node: Node, source: &str) -> bool {
+    /// The code marked by patterns that start at an ancestor of `node` (a Rust `const` initializer around a nested
+    /// function), as `(range, excluded)`.
+    fn marks_around(&self, node: Node, source: &str) -> Vec<(Range<usize>, bool)> {
+        let mut marked = Vec::new();
         if self.captures.exclude.is_none() {
-            return false;
+            return marked;
         }
         let mut cursor = QueryCursor::new();
         cursor.set_max_start_depth(Some(0));
         for ancestor in std::iter::successors(node.parent(), Node::parent) {
             let mut matches = cursor.matches(&self.query, ancestor, source.as_bytes());
             while let Some(found) = matches.next() {
-                if self.reports[found.pattern_index].is_none() {
-                    return true;
-                }
+                marked.extend(self.marks(&self.roles[found.pattern_index], found.captures()));
             }
         }
-        false
+        marked
+    }
+
+    /// The `(range, excluded)` of the code a match of an `@exclude` / `@include` pattern marks.
+    fn marks<'b>(
+        &self,
+        role: &Role,
+        captures: &'b [QueryCapture],
+    ) -> impl Iterator<Item = (Range<usize>, bool)> + 'b {
+        let (index, excluded) = match role {
+            Role::Exclude => (self.captures.exclude, true),
+            Role::Include => (self.captures.include, false),
+            Role::Report(..) => (None, false),
+        };
+        captured(captures, index).map(move |node| (node.byte_range(), excluded))
     }
 }
 
@@ -186,12 +222,8 @@ fn captured<'a, 'tree>(
         .map(|capture| capture.node)
 }
 
-/// The severity and message pattern `index` sets, or `None` when it only marks excluded code.
-fn report(
-    query: &Query,
-    index: usize,
-    captures: &Captures,
-) -> Result<Option<(Severity, Box<str>)>, String> {
+/// What pattern `index` does: report a finding (with the severity and message it sets) or mark code.
+fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String> {
     let problem = |what: &str| Err(format!("query pattern {index}: {what}"));
     if !query.general_predicates(index).is_empty() {
         return problem("unknown predicate");
@@ -214,10 +246,13 @@ fn report(
             .and_then(|property| property.value.as_deref())
     };
     if quantifier(captures.exclude) != CaptureQuantifier::Zero {
-        return Ok(None);
+        return Ok(Role::Exclude);
+    }
+    if quantifier(captures.include) != CaptureQuantifier::Zero {
+        return Ok(Role::Include);
     }
     if quantifier(captures.matched) != CaptureQuantifier::One {
-        return problem("must capture exactly one @match (or @exclude)");
+        return problem("must capture exactly one @match (or @exclude / @include)");
     }
     let Some(severity) = property("severity").and_then(Severity::from_name) else {
         return problem("needs (#set! severity \"Info\" | \"Warning\" | \"Error\")");
@@ -225,7 +260,7 @@ fn report(
     let Some(message) = property("message") else {
         return problem("needs (#set! message \"...\")");
     };
-    Ok(Some((severity, message.into())))
+    Ok(Role::Report(severity, message.into()))
 }
 
 /// The query for `pattern` in `language` (one of [`LANGUAGES`]), compiled on first use. `None` when the language
@@ -315,14 +350,16 @@ mod tests {
           (#set! severity "Warning") (#set! message "panic"))
         ((identifier) @match (#eq? @match "late") (#set! severity "Info") (#set! message "late"))
         (const_item) @exclude
+        (closure_expression) @include
     "#;
 
     #[test]
     fn matches_come_in_source_order_without_excluded_code() {
-        let code = "fn f() { late; panic!(\"a\"); }\nconst C: () = panic!(\"c\");\nfn g() { panic!(\"b\"); }\n";
+        let code = "fn f() { late; panic!(\"a\"); }\nconst C: () = panic!(\"c\");\nfn g() { panic!(\"b\"); }\n\
+                    const L: fn() = || { panic!(\"d\") };\n";
         assert_eq!(
             keys(&Rust, PANICS_OUTSIDE_CONSTS, code),
-            ["late", "panic!(\"a\")", "panic!(\"b\")"]
+            ["late", "panic!(\"a\")", "panic!(\"b\")", "panic!(\"d\")"]
         );
     }
 

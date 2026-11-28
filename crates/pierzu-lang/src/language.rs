@@ -52,6 +52,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         None
     }
 
+    /// A program run only while building the project (Rust `build.rs`), which reports errors by panicking.
+    /// Default: none.
+    fn is_build_script(&self, _file: &ParsedFile) -> bool {
+        false
+    }
+
     /// The file unit first, then the functions in source order, repeated names numbered and test code marked.
     fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
         let mut units = numbered_units(self, file);

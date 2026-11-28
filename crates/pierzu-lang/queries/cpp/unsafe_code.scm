@@ -1,4 +1,4 @@
-; Unsafe code and type escapes (spec C4, EH-01).
+; Unsafe code and type escapes.
 
 ((call_expression
   function: (template_function

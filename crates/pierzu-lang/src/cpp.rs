@@ -51,6 +51,9 @@ impl Language for Cpp {
         Some(match pattern {
             Pattern::UnsafeCode => include_str!("../queries/cpp/unsafe_code.scm"),
             Pattern::SwallowedErrors => include_str!("../queries/cpp/swallowed_errors.scm"),
+            Pattern::PanickingShortcuts => {
+                include_str!("../queries/cpp/panicking_shortcuts.scm")
+            }
         })
     }
 

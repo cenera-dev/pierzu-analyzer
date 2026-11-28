@@ -1,4 +1,4 @@
-; Unsafe code and type escapes (spec EH-01). Token trees of macros hold no expressions, so nothing inside a
+; Unsafe code and type escapes. Token trees of macros hold no expressions, so nothing inside a
 ; macro call matches.
 
 ; The keyword is the key, so editing inside the block keeps the fingerprint.

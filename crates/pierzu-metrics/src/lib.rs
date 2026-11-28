@@ -8,6 +8,7 @@ mod exact_clones;
 mod file_length;
 mod function_length;
 mod nesting_depth;
+mod panicking_shortcuts;
 mod parameter_count;
 mod presence;
 mod swallowed_errors;
@@ -22,6 +23,7 @@ pub use exact_clones::ExactClones;
 pub use file_length::FileLength;
 pub use function_length::FunctionLength;
 pub use nesting_depth::NestingDepth;
+pub use panicking_shortcuts::PanickingShortcuts;
 pub use parameter_count::ParameterCount;
 use pierzu_core::Metric;
 pub use swallowed_errors::SwallowedErrors;
@@ -38,5 +40,6 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(UnsafeCode),
         Box::new(SwallowedErrors::default()),
         Box::new(ExactClones),
+        Box::new(PanickingShortcuts),
     ]
 }

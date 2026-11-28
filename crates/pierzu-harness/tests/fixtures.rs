@@ -57,3 +57,8 @@ fn swallowed_errors() {
 fn exact_clones() {
     assert_fixtures_pass(pierzu_metrics::ExactClones);
 }
+
+#[test]
+fn panicking_shortcuts() {
+    assert_fixtures_pass(pierzu_metrics::PanickingShortcuts);
+}
