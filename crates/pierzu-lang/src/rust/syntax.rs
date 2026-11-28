@@ -79,6 +79,10 @@ impl Syntax for RustSyntax {
         })
     }
 
+    fn is_type_arguments(&self, node: Node) -> bool {
+        node.kind() == "type_arguments"
+    }
+
     fn is_labeled_jump(&self, node: Node) -> bool {
         matches!(node.kind(), "break_expression" | "continue_expression")
             && child_of_kind(node, "label").is_some()

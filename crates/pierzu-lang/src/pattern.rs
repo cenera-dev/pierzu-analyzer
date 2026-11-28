@@ -1,7 +1,7 @@
 //! Presence rules as tree-sitter queries: each language describes what a rule matches in its own grammar
 //! (`queries/<language>/<rule>.scm`), so the metric reporting the matches never names a node kind.
 
-use crate::{LANGUAGES, Language};
+use crate::{LANGUAGES, Language, next_outside_subtree};
 use pierzu_core::Severity;
 use std::ops::Range;
 use std::sync::OnceLock;
@@ -13,10 +13,12 @@ use tree_sitter::{CaptureQuantifier, Node, Query, QueryCapture, QueryCursor};
 pub enum Pattern {
     /// Unsafe code and casts that can break types or truncate values.
     TypeEscapes,
+    /// Errors and exceptions thrown away without being looked at.
+    SwallowedErrors,
 }
 
 impl Pattern {
-    pub const ALL: [Self; 1] = [Self::TypeEscapes];
+    pub const ALL: [Self; 2] = [Self::TypeEscapes, Self::SwallowedErrors];
 
     fn index(self) -> usize {
         self as usize
@@ -30,8 +32,9 @@ pub struct PatternMatch<'a> {
     pub node: Node<'a>,
     /// What tells this match apart from others in the same unit (the `@key` captures' text, else the node's).
     pub key: String,
-    /// The called function's text (`fs::remove_file`, `tx.send`), when the pattern captures one.
-    pub callee: Option<String>,
+    /// The called function's path, name by name (`self.tx.send` → `["self", "tx", "send"]`), without generic
+    /// arguments or comments, when the pattern captures one.
+    pub callee: Option<Vec<&'a str>>,
     pub severity: Severity,
     pub message: &'a str,
 }
@@ -46,6 +49,7 @@ pub struct PatternMatch<'a> {
 /// free for predicates.
 #[derive(Debug)]
 pub struct PatternQuery {
+    language: &'static dyn Language,
     query: Query,
     /// The severity and message of each query pattern; `None` for an `@exclude` pattern.
     reports: Vec<Option<(Severity, Box<str>)>>,
@@ -61,9 +65,9 @@ struct Captures {
 }
 
 impl PatternQuery {
-    /// Compiles `source` for `grammar` and checks the conventions in the module docs.
-    pub fn new(grammar: &tree_sitter::Language, source: &str) -> Result<Self, String> {
-        let query = Query::new(grammar, source).map_err(|error| error.to_string())?;
+    /// Compiles `source` for `language` and checks the conventions above.
+    pub fn new(language: &'static dyn Language, source: &str) -> Result<Self, String> {
+        let query = Query::new(&language.grammar(), source).map_err(|error| error.to_string())?;
         let capture = |name| query.capture_index_for_name(name);
         let captures = Captures {
             matched: capture("match"),
@@ -75,6 +79,7 @@ impl PatternQuery {
             .map(|pattern| report(&query, pattern, &captures))
             .collect::<Result<_, _>>()?;
         Ok(Self {
+            language,
             query,
             reports,
             captures,
@@ -86,7 +91,7 @@ impl PatternQuery {
     pub fn matches<'a>(
         &'a self,
         node: Node<'a>,
-        source: &str,
+        source: &'a str,
         skip: &[Range<usize>],
     ) -> Vec<PatternMatch<'a>> {
         if self.is_inside_excluded(node, source) {
@@ -124,7 +129,7 @@ impl PatternQuery {
                     key,
                     callee: captured(&captures, self.captures.callee)
                         .next()
-                        .map(|node| text(node).to_owned()),
+                        .map(|callee| self.call_path(callee, source)),
                     severity: *severity,
                     message,
                 })
@@ -132,6 +137,23 @@ impl PatternQuery {
             .collect();
         found.sort_by_key(|found| (found.node.start_byte(), found.node.end_byte()));
         found
+    }
+
+    fn call_path<'a>(&self, callee: Node, source: &'a str) -> Vec<&'a str> {
+        let mut names = Vec::new();
+        let mut cursor = callee.walk();
+        let mut more = true;
+        while more {
+            let node = cursor.node();
+            let skipped =
+                self.language.is_comment(node) || self.language.syntax().is_type_arguments(node);
+            if !skipped && node.is_named() && node.child_count() == 0 {
+                names.push(&source[node.byte_range()]);
+            }
+            more = (!skipped && cursor.goto_first_child())
+                || next_outside_subtree(&mut cursor, callee);
+        }
+        names
     }
 
     /// Whether an ancestor of `node` is excluded code (a function nested in a Rust `const` initializer).
@@ -218,7 +240,7 @@ pub fn pattern_query(language: &dyn Language, pattern: Pattern) -> Option<&'stat
                     .iter()
                     .map(|&pattern| {
                         let source = language.pattern_source(pattern)?;
-                        PatternQuery::new(&language.grammar(), source).ok()
+                        PatternQuery::new(*language, source).ok()
                     })
                     .collect()
             })
@@ -233,14 +255,14 @@ pub fn pattern_query(language: &dyn Language, pattern: Pattern) -> Option<&'stat
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Rust, parse_source};
+    use crate::{Cpp, Rust, parse_source};
 
     #[test]
     fn every_query_compiles_and_follows_the_conventions() {
         for language in LANGUAGES {
             for pattern in Pattern::ALL {
                 if let Some(source) = language.pattern_source(pattern) {
-                    let compiled = PatternQuery::new(&language.grammar(), source);
+                    let compiled = PatternQuery::new(*language, source);
                     assert!(
                         compiled.is_ok(),
                         "{} {pattern:?}: {:?}",
@@ -253,7 +275,7 @@ mod tests {
     }
 
     fn check(source: &str) -> Result<PatternQuery, String> {
-        PatternQuery::new(&Rust.grammar(), source)
+        PatternQuery::new(&Rust, source)
     }
 
     #[test]
@@ -278,8 +300,8 @@ mod tests {
         assert!(check("(const_item) @exclude").is_ok());
     }
 
-    fn keys(language: &dyn Language, query: &str, code: &str) -> Vec<String> {
-        let query = PatternQuery::new(&language.grammar(), query).unwrap();
+    fn keys(language: &'static dyn Language, query: &str, code: &str) -> Vec<String> {
+        let query = PatternQuery::new(language, query).unwrap();
         let file = parse_source(language, "a".into(), code.to_owned()).unwrap();
         query
             .matches(file.tree().root_node(), file.source(), &[])
@@ -306,7 +328,7 @@ mod tests {
 
     #[test]
     fn code_inside_excluded_code_has_no_matches() {
-        let query = PatternQuery::new(&Rust.grammar(), PANICS_OUTSIDE_CONSTS).unwrap();
+        let query = PatternQuery::new(&Rust, PANICS_OUTSIDE_CONSTS).unwrap();
         let code = "const F: fn() = { fn g() { panic!(\"x\") } g };\n";
         let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
         let g = file
@@ -324,5 +346,40 @@ mod tests {
               (#set! severity "Warning") (#set! message "unsafe fn"))
         "#;
         assert_eq!(keys(&Rust, query, "unsafe fn f() { 1 }"), ["unsafe f"]);
+    }
+
+    fn callees(language: &'static dyn Language, code: &str) -> Vec<Vec<String>> {
+        let query = PatternQuery::new(
+            language,
+            r#"((call_expression function: (_) @callee) @match
+                 (#set! severity "Info") (#set! message "call"))"#,
+        )
+        .unwrap();
+        let file = parse_source(language, "a".into(), code.to_owned()).unwrap();
+        query
+            .matches(file.tree().root_node(), file.source(), &[])
+            .into_iter()
+            .map(|found| {
+                found
+                    .callee
+                    .unwrap()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn callees_are_names_without_generic_arguments_or_comments() {
+        assert_eq!(
+            callees(&Rust, "fn f() { self.tx.send::<Vec<u8>>(); }"),
+            [["self", "tx", "send"]]
+        );
+        assert_eq!(
+            callees(&Rust, "fn f() { std::fs:: /* c */ remove_file(); }"),
+            [["std", "fs", "remove_file"]]
+        );
+        assert_eq!(callees(&Cpp, "void f() { p->get<int>(); }"), [["p", "get"]]);
     }
 }

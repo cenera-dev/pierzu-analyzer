@@ -73,6 +73,9 @@ pub trait Syntax: Send + Sync {
     /// A jump to a label: Rust `break 'a` / `continue 'a`, C++ `goto`.
     fn is_labeled_jump(&self, node: Node) -> bool;
 
+    /// Generic or template arguments (`::<Vec<u8>>`, `<int>`), which are not part of a called name.
+    fn is_type_arguments(&self, node: Node) -> bool;
+
     /// Whether `node` calls `function` itself. `own_path` is the function's qualified unit name split at `::`
     /// (`["geo", "Rect", "area"]`). Rust: `f(..)` in a free function, `Self::f(..)` or `self.f(..)` in a method.
     /// C++: `f(..)`, `this->f(..)`, or a call whose written scope ends the function's own (`Rect::f(..)`).

@@ -47,3 +47,8 @@ fn parameter_count() {
 fn unsafe_and_type_escapes() {
     assert_fixtures_pass(pierzu_metrics::TypeEscapes);
 }
+
+#[test]
+fn swallowed_errors() {
+    assert_fixtures_pass(pierzu_metrics::SwallowedErrors::default());
+}

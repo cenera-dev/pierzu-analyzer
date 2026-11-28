@@ -34,7 +34,7 @@ pub(crate) fn findings(
         .map(|other| other.node_bytes.clone())
         .collect();
     if unit.kind == UnitKind::File {
-        elsewhere.extend(language.test_ranges(file.parsed()));
+        elsewhere.extend_from_slice(file.test_ranges());
     }
     let matches: Vec<PatternMatch> = query
         .matches(file.node(unit), file.parsed().source(), &elsewhere)

@@ -66,6 +66,10 @@ impl Syntax for CppSyntax {
         })
     }
 
+    fn is_type_arguments(&self, node: Node) -> bool {
+        node.kind() == "template_argument_list"
+    }
+
     fn is_labeled_jump(&self, node: Node) -> bool {
         node.kind() == "goto_statement"
     }
