@@ -67,3 +67,8 @@ fn panicking_shortcuts() {
 fn renamed_clones() {
     assert_fixtures_pass(pierzu_metrics::RenamedClones);
 }
+
+#[test]
+fn lint_suppressions() {
+    assert_fixtures_pass(pierzu_metrics::LintSuppressions);
+}

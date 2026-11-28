@@ -164,6 +164,12 @@ fn is_crate_dir(dir: &Path) -> bool {
         .is_ok_and(|manifest| manifest.contains_key("package"))
 }
 
+/// Whether the file at this crate-relative path is a crate root, where inner attributes apply to the whole crate:
+/// `src/lib.rs`, `src/main.rs` and binaries. `src/mod.rs` is named `crate` too but is a module.
+pub(super) fn is_crate_root(path: &Path) -> bool {
+    module_path(path) == ["crate"] && path.file_stem().is_some_and(|stem| stem != "mod")
+}
+
 /// The module a file defines, from its crate-relative path: `src/lib.rs` and `src/main.rs` → `crate`,
 /// `src/mod.rs` → `crate`, `src/a/mod.rs` → `a`, `src/a/b.rs` → `a::b` (`src/p/src/l.rs` → `p::src::l`). Binaries (`src/bin/x.rs`,
 /// `src/bin/x/main.rs`) are crate roots like `src/main.rs`. Other crate files are named by their path

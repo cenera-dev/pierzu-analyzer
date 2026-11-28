@@ -1,8 +1,10 @@
+mod attributes;
+mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
 
-use crate::{Language, Pattern, Syntax};
+use crate::{Language, LintSuppression, Pattern, Syntax};
 use pierzu_core::{ParsedFile, Unit};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -63,5 +65,9 @@ impl Language for Rust {
                 include_str!("../queries/rust/panicking_shortcuts.scm")
             }
         })
+    }
+
+    fn lint_suppressions(&self, file: &ParsedFile) -> Vec<LintSuppression> {
+        suppressions::lint_suppressions(file)
     }
 }

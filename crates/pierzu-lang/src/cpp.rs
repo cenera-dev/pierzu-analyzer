@@ -1,10 +1,11 @@
 mod names;
+mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
 
 use crate::paths::{file_name_only, relative_to};
-use crate::{Language, Pattern, Syntax};
+use crate::{Language, LintSuppression, Pattern, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -55,6 +56,10 @@ impl Language for Cpp {
                 include_str!("../queries/cpp/panicking_shortcuts.scm")
             }
         })
+    }
+
+    fn lint_suppressions(&self, file: &ParsedFile) -> Vec<LintSuppression> {
+        suppressions::lint_suppressions(file)
     }
 
     /// The MISSING `;` of a Catch2 / doctest test macro call before its block (spec C1).

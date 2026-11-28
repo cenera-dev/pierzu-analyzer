@@ -7,6 +7,7 @@ mod cyclomatic_complexity;
 mod exact_clones;
 mod file_length;
 mod function_length;
+mod lint_suppressions;
 mod nesting_depth;
 mod panicking_shortcuts;
 mod parameter_count;
@@ -23,6 +24,7 @@ pub use cyclomatic_complexity::Cyclomatic;
 pub use exact_clones::ExactClones;
 pub use file_length::FileLength;
 pub use function_length::FunctionLength;
+pub use lint_suppressions::LintSuppressions;
 pub use nesting_depth::NestingDepth;
 pub use panicking_shortcuts::PanickingShortcuts;
 pub use parameter_count::ParameterCount;
@@ -40,6 +42,7 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(FileLength),
         Box::new(ParameterCount),
         Box::new(UnsafeCode),
+        Box::new(LintSuppressions),
         Box::new(SwallowedErrors::default()),
         Box::new(ExactClones),
         Box::new(PanickingShortcuts),

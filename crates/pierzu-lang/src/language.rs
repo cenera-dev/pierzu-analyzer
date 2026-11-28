@@ -1,6 +1,5 @@
-use crate::Pattern;
 use crate::paths::file_name_only;
-use crate::{Cpp, Rust, Syntax};
+use crate::{Cpp, LintSuppression, Pattern, Rust, Syntax};
 use pierzu_core::{
     AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
 };
@@ -56,6 +55,11 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// Default: none.
     fn is_build_script(&self, _file: &ParsedFile) -> bool {
         false
+    }
+
+    /// Every lint the file switches off (spec EH-02), in source order. Default: none.
+    fn lint_suppressions(&self, _file: &ParsedFile) -> Vec<LintSuppression> {
+        Vec::new()
     }
 
     /// The file unit first, then the functions in source order, repeated names numbered and test code marked.

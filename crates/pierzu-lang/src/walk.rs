@@ -73,6 +73,20 @@ fn push_children<'tree>(stack: &mut Vec<Step<'tree>>, node: Node<'tree>) {
     stack[start..].reverse();
 }
 
+/// Every node below `root`, named or not, in source order; iterative like [`walk_scopes`].
+pub(crate) fn descendants<'tree>(root: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+    let mut cursor = root.walk();
+    let mut more = cursor.goto_first_child();
+    std::iter::from_fn(move || {
+        if !more {
+            return None;
+        }
+        let node = cursor.node();
+        more = cursor.goto_first_child() || next_outside_subtree(&mut cursor, root);
+        Some(node)
+    })
+}
+
 /// Moves `cursor` past the current node's subtree to the next node inside `root`; `false` when there is none.
 pub fn next_outside_subtree(cursor: &mut TreeCursor, root: Node) -> bool {
     loop {

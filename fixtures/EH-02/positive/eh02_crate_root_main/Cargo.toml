@@ -1,0 +1,7 @@
+[package]
+name = "eh02_crate_root_main"
+version = "0.0.0"
+edition = "2024"
+
+# Not a member of the Pierzu workspace.
+[workspace]

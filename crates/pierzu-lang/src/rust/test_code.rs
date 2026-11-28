@@ -1,5 +1,6 @@
 //! Which parts of a Rust file are test code (spec §1.1).
 
+use super::attributes::{attribute_of, path_and_arguments};
 use crate::paths::normal_parts;
 use pierzu_core::ParsedFile;
 use std::ops::Range;
@@ -118,27 +119,15 @@ fn has_inner_cfg_test(container: Node, source: &str) -> bool {
         .any(|node| attribute_of(node).is_some_and(|attribute| is_cfg_test(attribute, source)))
 }
 
-fn attribute_of(attribute_item: Node) -> Option<Node> {
-    let mut cursor = attribute_item.walk();
-    attribute_item
-        .named_children(&mut cursor)
-        .find(|child| child.kind() == "attribute")
-}
-
 /// Exactly `cfg(test)`: `cfg(not(test))` or `cfg(all(test, ...))` are not recognised (conservative).
 fn is_cfg_test(attribute: Node, source: &str) -> bool {
-    let is_cfg = attribute
-        .named_child(0)
-        .is_some_and(|path| &source[path.byte_range()] == "cfg");
-    is_cfg
-        && attribute
-            .child_by_field_name("arguments")
-            .is_some_and(|arguments| {
-                source[arguments.byte_range()]
-                    .chars()
-                    .filter(|c| !c.is_whitespace())
-                    .eq("(test)".chars())
-            })
+    path_and_arguments(attribute, source).is_some_and(|(path, arguments)| {
+        path == "cfg"
+            && source[arguments.byte_range()]
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .eq("(test)".chars())
+    })
 }
 
 fn ends_in_test(attribute: Node, source: &str) -> bool {

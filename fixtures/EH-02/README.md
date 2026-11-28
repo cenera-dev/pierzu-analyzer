@@ -5,8 +5,9 @@ Presence rule, PerFile, also counts in test code. Rust (`.rs`) and C++ (`.cpp`, 
 ## Conventions
 
 - **File unit (Rust)**: fixture files are not inside a crate, so the module path is the **file stem**
-  (`positive/eh02_allow_dead_code.rs` → `eh02_allow_dead_code`). Exception: a file named `lib.rs` or `main.rs`
-  is a **crate root** with unit `crate` (spec §1.2), wherever it sits (`positive/eh02_crate_root_lib/lib.rs`).
+  (`positive/eh02_allow_dead_code.rs` → `eh02_allow_dead_code`). Exception: a crate root is `src/lib.rs` or
+  `src/main.rs` of a crate with a `Cargo.toml`, as everywhere else, with unit `crate` (spec §1.2)
+  (`positive/eh02_crate_root_lib/src/lib.rs`).
 - **File unit (C++)**: the **file name with extension** (`eh02_nolint.cpp`); C++ unit names have no file part.
 - **`line`**: the line of the attribute, `#pragma` or comment. All attributes here fit on one line.
 - **One finding per lint/warning/check listed**, so `expected.json` holds identical entries more than once
