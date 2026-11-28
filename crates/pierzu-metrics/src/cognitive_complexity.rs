@@ -125,21 +125,29 @@ fn boolean_sequences(syntax: &dyn Syntax, visited: &Visited) -> usize {
                 previous = Some(operator);
             }
             Part::Operand(node) => {
-                let Some(operator) = syntax.boolean_operator(node) else {
-                    continue;
-                };
-                let mut cursor = node.walk();
-                let operands: Vec<_> = node.named_children(&mut cursor).collect();
-                for (index, operand) in operands.into_iter().enumerate().rev() {
-                    stack.push(Part::Operand(operand));
-                    if index > 0 {
-                        stack.push(Part::Operator(operator));
-                    }
+                if let Some(operator) = syntax.boolean_operator(node) {
+                    push_operands(&mut stack, node, operator);
                 }
             }
         }
     }
     sequences
+}
+
+/// Pushes the operands of `node` with `operator` between them, so they pop in source order.
+fn push_operands<'tree>(
+    stack: &mut Vec<Part<'tree>>,
+    node: Node<'tree>,
+    operator: BooleanOperator,
+) {
+    let mut cursor = node.walk();
+    let operands: Vec<_> = node.named_children(&mut cursor).collect();
+    for (index, operand) in operands.into_iter().enumerate().rev() {
+        stack.push(Part::Operand(operand));
+        if index > 0 {
+            stack.push(Part::Operator(operator));
+        }
+    }
 }
 
 #[cfg(test)]
