@@ -231,7 +231,10 @@ mod tests {
         assert_eq!(finding.severity(), Severity::Warning);
         assert_eq!(finding.message(), "complex");
         // printf 'CX-01\0src/a.rs\0crate::run\0' | sha1sum
-        assert_eq!(finding.fingerprint(), "6a581bbed042a1c3439a92176a8df888be6f394f");
+        assert_eq!(
+            finding.fingerprint(),
+            "6a581bbed042a1c3439a92176a8df888be6f394f"
+        );
     }
 
     #[test]
