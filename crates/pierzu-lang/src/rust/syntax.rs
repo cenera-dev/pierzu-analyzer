@@ -168,6 +168,10 @@ impl Syntax for RustSyntax {
             })
             .collect()
     }
+
+    fn is_block(&self, node: Node) -> bool {
+        node.kind() == "block"
+    }
 }
 
 fn is_method(function: Node) -> bool {

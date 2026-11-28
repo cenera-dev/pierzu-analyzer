@@ -52,3 +52,8 @@ fn unsafe_code() {
 fn swallowed_errors() {
     assert_fixtures_pass(pierzu_metrics::SwallowedErrors::default());
 }
+
+#[test]
+fn exact_clones() {
+    assert_fixtures_pass(pierzu_metrics::ExactClones);
+}

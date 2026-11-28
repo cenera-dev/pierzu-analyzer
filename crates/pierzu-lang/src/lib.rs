@@ -27,5 +27,5 @@ pub use paths::project_root;
 pub use pattern::{Pattern, PatternMatch, PatternQuery, pattern_query};
 pub use rust::Rust;
 pub use syntax::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
-pub use tokens::{Token, tokens};
+pub use tokens::{Stream, Token, tokens};
 pub use walk::next_outside_subtree;

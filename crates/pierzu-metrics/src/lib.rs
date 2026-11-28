@@ -1,8 +1,10 @@
 //! One module per metric and the list of all metrics.
 
+mod clones;
 mod cognitive_complexity;
 mod construct_walk;
 mod cyclomatic_complexity;
+mod exact_clones;
 mod file_length;
 mod function_length;
 mod nesting_depth;
@@ -16,6 +18,7 @@ mod unsafe_code;
 
 pub use cognitive_complexity::Cognitive;
 pub use cyclomatic_complexity::Cyclomatic;
+pub use exact_clones::ExactClones;
 pub use file_length::FileLength;
 pub use function_length::FunctionLength;
 pub use nesting_depth::NestingDepth;
@@ -34,5 +37,6 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(ParameterCount),
         Box::new(UnsafeCode),
         Box::new(SwallowedErrors::default()),
+        Box::new(ExactClones),
     ]
 }

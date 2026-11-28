@@ -461,6 +461,8 @@ version = "0.1.0"
 dependencies = [
  "pierzu-core",
  "pierzu-lang",
+ "rayon",
+ "sha1",
  "tree-sitter",
 ]
 

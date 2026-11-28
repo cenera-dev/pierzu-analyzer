@@ -154,6 +154,10 @@ impl Syntax for CppSyntax {
         }
         parameters
     }
+
+    fn is_block(&self, node: Node) -> bool {
+        node.kind() == "compound_statement"
+    }
 }
 
 /// `(void)`: one unnamed parameter of type `void`.

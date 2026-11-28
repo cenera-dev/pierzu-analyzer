@@ -2,20 +2,42 @@
 //! comments, each with its exact text and its normalized form (names and literals replaced by what they are).
 
 use crate::{Language, Placeholder, TokenRole};
+use std::borrow::Cow;
 use tree_sitter::Node;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Token<'a> {
     pub kind: &'a str,
-    pub text: &'a str,
+    /// Owned only for a literal written in several parts, whose layout and comments are left out.
+    pub text: Cow<'a, str>,
+    /// Byte offset of the token's start in the source.
+    pub start: usize,
     pub placeholder: Option<Placeholder>,
 }
 
-impl<'a> Token<'a> {
-    pub fn normalized(&self) -> &'a str {
+/// Which form of the tokens clones are compared by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stream {
+    /// `kind:text`.
+    Exact,
+    /// Names and literals replaced by their placeholder, other tokens `kind:text`.
+    Normalized,
+}
+
+impl Token<'_> {
+    pub fn normalized(&self) -> &str {
         match self.placeholder {
             Some(placeholder) => placeholder.as_str(),
-            None => self.text,
+            None => &self.text,
+        }
+    }
+
+    /// The token as `stream` reads it, in parts written one after the other. A placeholder has no `:`, so it
+    /// never reads like a token as written.
+    pub fn parts(&self, stream: Stream) -> [&str; 3] {
+        match self.placeholder {
+            Some(placeholder) if stream == Stream::Normalized => [placeholder.as_str(), "", ""],
+            _ => [self.kind, ":", &self.text],
         }
     }
 }
@@ -32,17 +54,23 @@ pub fn tokens<'a>(language: &dyn Language, fragment: Node<'a>, source: &'a str) 
         if node.is_missing() || language.is_comment(node) {
             continue;
         }
-        let token = |placeholder| Token {
+        let token = |text, placeholder| Token {
             kind: node.kind(),
-            text: source.get(node.byte_range()).unwrap_or_default(),
+            text,
+            start: node.start_byte(),
             placeholder,
         };
         let role = inherited.or_else(|| syntax.token_role(node, parent));
         match role {
             Some(TokenRole::Ignored) => {}
-            Some(TokenRole::Normalized(placeholder)) => tokens.push(token(Some(placeholder))),
+            Some(TokenRole::Normalized(placeholder)) => {
+                tokens.push(token(
+                    literal_text(language, node, source),
+                    Some(placeholder),
+                ));
+            }
             _ if node.child_count() == 0 && !node.byte_range().is_empty() => {
-                tokens.push(token(None));
+                tokens.push(token(Cow::Borrowed(text(node, source)), None));
             }
             role => {
                 let start = stack.len();
@@ -55,6 +83,28 @@ pub fn tokens<'a>(language: &dyn Language, fragment: Node<'a>, source: &'a str) 
         }
     }
     tokens
+}
+
+fn text<'a>(node: Node, source: &'a str) -> &'a str {
+    source.get(node.byte_range()).unwrap_or_default()
+}
+
+/// The text of a name or literal without what lies between its parts: C++ `"a"\n  /* c */ "b"` reads `"a""b"`,
+/// like `"a" "b"`.
+fn literal_text<'a>(language: &dyn Language, literal: Node, source: &'a str) -> Cow<'a, str> {
+    let mut cursor = literal.walk();
+    let parts: Vec<Node> = literal.children(&mut cursor).collect();
+    let contiguous = parts
+        .windows(2)
+        .all(|pair| pair[0].end_byte() == pair[1].start_byte());
+    if contiguous && !parts.iter().any(|&part| language.is_comment(part)) {
+        return Cow::Borrowed(text(literal, source));
+    }
+    parts
+        .into_iter()
+        .filter(|&part| !language.is_comment(part))
+        .map(|part| text(part, source))
+        .collect()
 }
 
 #[cfg(test)]
@@ -199,6 +249,14 @@ mod tests {
         assert_eq!(
             normalized(&Cpp, "s = \"a\"\n    \"b\";"),
             normalized(&Cpp, "s = \"ab\";")
+        );
+    }
+
+    #[test]
+    fn the_layout_and_comments_between_cpp_string_parts_are_not_part_of_the_exact_text() {
+        assert_eq!(
+            streams(&Cpp, "s = \"a\"\n    /* c */ \"b\";").0,
+            streams(&Cpp, "s = \"a\" \"b\";").0
         );
     }
 

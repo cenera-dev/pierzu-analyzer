@@ -48,6 +48,18 @@ pub(crate) fn finding(
     value: usize,
     what: &str,
 ) -> Vec<Finding> {
+    discriminated_finding(metric, ctx, location, "", value, what)
+}
+
+/// [`finding`] with a fingerprint discriminator, for metrics that report several findings per unit.
+pub(crate) fn discriminated_finding(
+    metric: &dyn Metric,
+    ctx: &Ctx,
+    location: Location,
+    discriminator: &str,
+    value: usize,
+    what: &str,
+) -> Vec<Finding> {
     let value = value as f64;
     let Some((severity, threshold)) = ctx.config.thresholds.and_then(|t| t.classify(value)) else {
         return Vec::new();
@@ -56,7 +68,7 @@ pub(crate) fn finding(
         metric.id(),
         metric.version(),
         location,
-        "",
+        discriminator,
         value,
         Some(threshold),
         severity,

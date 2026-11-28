@@ -96,6 +96,9 @@ pub trait Syntax: Send + Sync {
     /// and not template parameters. A destructured parameter is one; C++ `(void)` has none and a C++ C-style
     /// `...` is one (a Rust C-variadic is not counted). `source` is the file's text.
     fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>>;
+
+    /// A block of statements, the fragments clone detection compares: Rust `block`, C++ `compound_statement`.
+    fn is_block(&self, node: Node) -> bool;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
