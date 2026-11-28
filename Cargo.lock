@@ -406,6 +406,8 @@ dependencies = [
  "pierzu-lang",
  "pierzu-metrics",
  "pierzu-report",
+ "serde",
+ "toml",
 ]
 
 [[package]]

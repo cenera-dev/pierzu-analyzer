@@ -1,4 +1,4 @@
-use crate::{DiscoverError, ParseError, SourceFile, discover};
+use crate::{DiscoverError, ParseError, PathPatterns, SourceFile, discover_ignoring};
 use pierzu_core::AnalyzedFile;
 use rayon::iter::Either;
 use rayon::prelude::*;
@@ -17,7 +17,12 @@ pub struct Loaded {
 
 /// Discovers, reads and parses every supported file under `root` (in parallel). Generated files are left out.
 pub fn load(root: &Path) -> Result<Loaded, DiscoverError> {
-    let discovery = discover(root)?;
+    load_ignoring(root, &PathPatterns::default())
+}
+
+/// [`load`] without the paths `ignored` matches (see [`discover_ignoring`]).
+pub fn load_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Loaded, DiscoverError> {
+    let discovery = discover_ignoring(root, ignored)?;
     let (files, mut errors): (Vec<_>, Vec<_>) = discovery
         .files
         .par_iter()

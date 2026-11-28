@@ -1,0 +1,2 @@
+# Fixtures hold deliberately unhealthy code for the metric tests.
+ignore = ["fixtures/"]

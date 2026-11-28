@@ -1,6 +1,6 @@
-use crate::paths::locate;
-use crate::{Language, ParseError, language_for_path, parse_source, read_source};
-use ignore::{DirEntry, WalkBuilder};
+use crate::paths::{Location, locate};
+use crate::{Language, ParseError, PathPatterns, language_for_path, parse_source, read_source};
+use ignore::{DirEntry, Walk, WalkBuilder};
 use pierzu_core::{ParsedFile, RepoPath};
 use std::fs::File;
 use std::io::{self, Read};
@@ -71,6 +71,13 @@ pub enum DiscoverError {
 /// name). Files whose content says they are generated are skipped when read: see [`SourceFile::read`]. `root`
 /// may also be a single file.
 pub fn discover(root: &Path) -> Result<Discovery, DiscoverError> {
+    discover_ignoring(root, &PathPatterns::default())
+}
+
+/// [`discover`] without the files and folders below `root` that `ignored` (relative to the project root)
+/// matches; ignored folders are not walked. `root` itself is never ignored, even inside an ignored folder:
+/// asking for a path by name analyzes it, as `git` and `ripgrep` do with explicit paths.
+pub fn discover_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Discovery, DiscoverError> {
     check_readable(root).map_err(|cause| DiscoverError::Unreadable {
         path: root.to_path_buf(),
         cause,
@@ -78,16 +85,7 @@ pub fn discover(root: &Path) -> Result<Discovery, DiscoverError> {
     let location = locate(root).ok_or_else(|| DiscoverError::Unresolvable {
         path: root.to_path_buf(),
     })?;
-    // A project outside a repository may sit in any folder (a tarball in a cache that ignores everything), so
-    // the folders around it say nothing about its files.
-    let walk = WalkBuilder::new(root)
-        .require_git(location.in_repository)
-        .parents(location.in_repository)
-        .ignore(!location.in_repository)
-        .git_global(false)
-        .git_exclude(false)
-        .filter_entry(|entry| !is_build_output(entry))
-        .build();
+    let walk = walker(root, &location, ignored);
     let project_root: Arc<Path> = location.project_root.into();
     let source_file = |entry: DirEntry| -> Option<SourceFile> {
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -125,6 +123,38 @@ pub fn discover(root: &Path) -> Result<Discovery, DiscoverError> {
     })
 }
 
+fn walker(root: &Path, location: &Location, ignored: &PathPatterns) -> Walk {
+    let is_ignored = ignore_filter(root, &location.from_project_root, ignored);
+    // A project outside a repository may sit in any folder (a tarball in a cache that ignores everything), so
+    // the folders around it say nothing about its files.
+    WalkBuilder::new(root)
+        .require_git(location.in_repository)
+        .parents(location.in_repository)
+        .ignore(!location.in_repository)
+        .git_global(false)
+        .git_exclude(false)
+        .filter_entry(move |entry| !is_build_output(entry) && !is_ignored(entry))
+        .build()
+}
+/// Whether a walked entry below `root` is ignored; `from_project_root` turns its path into the patterns' base.
+fn ignore_filter(
+    root: &Path,
+    from_project_root: &Path,
+    ignored: &PathPatterns,
+) -> impl Fn(&DirEntry) -> bool + Send + Sync + 'static {
+    let (root, from_project_root, ignored) = (
+        root.to_path_buf(),
+        from_project_root.to_path_buf(),
+        ignored.clone(),
+    );
+    move |entry: &DirEntry| {
+        entry.depth() > 0
+            && entry.path().strip_prefix(&root).is_ok_and(|below_root| {
+                let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
+                ignored.matches_entry(&from_project_root.join(below_root), is_dir)
+            })
+    }
+}
 fn check_readable(root: &Path) -> io::Result<()> {
     if std::fs::metadata(root)?.is_dir() {
         std::fs::read_dir(root)?;

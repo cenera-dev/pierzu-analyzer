@@ -1,6 +1,7 @@
 //! Command-line interface: commands, pierzu.toml and exit codes.
 
 mod check;
+mod config;
 
 use clap::{Parser, Subcommand};
 use std::process::ExitCode;

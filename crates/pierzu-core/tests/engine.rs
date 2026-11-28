@@ -362,3 +362,22 @@ fn per_file_metrics_reading_only_test_code_keep_the_findings_on_its_lines() {
         ]
     );
 }
+
+#[test]
+fn a_registered_config_replaces_the_default() {
+    let mut registry = Registry::new();
+    let config = MetricConfig {
+        thresholds: Some(Thresholds {
+            warn: 5.0,
+            error: 9.0,
+        }),
+    };
+    let probe = Probe {
+        id: "U",
+        scope: Scope::PerFile,
+        test_code: TestCode::Exclude,
+    };
+    registry.register_with(Box::new(probe), config);
+    let findings = run_metrics(&registry, &[analyzed("a.rs", "fn f() {}\n")]);
+    assert_eq!(render(&findings), ["U file:a.rs a.rs:1 files=1 warn=5"]);
+}

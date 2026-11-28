@@ -3,7 +3,7 @@
 // Helpers outside `#[test]` functions aren't covered by clippy.toml's test allowance; this whole file is a test.
 #![allow(clippy::unwrap_used)]
 
-use pierzu_lang::discover;
+use pierzu_lang::{PathPatterns, discover, discover_ignoring};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -391,4 +391,29 @@ fn cpp_test_files_and_test_macro_bodies_are_test_code() {
         test_flags(&root.join("libs/geo/test")),
         ["main.cpp: false false"]
     );
+}
+
+#[test]
+fn ignored_folders_are_skipped_unless_analyzed_by_name() {
+    let root = project(
+        "discover-ignoring",
+        &[
+            ("src/a.rs", ""),
+            ("vendor/b.rs", ""),
+            ("src/gen/c.rs", ""),
+            (".git/HEAD", ""),
+        ],
+    );
+    let ignored = PathPatterns::new(&root, &["vendor/".into(), "/src/gen/".into()]).unwrap();
+    let paths = |analyzed: &Path| -> Vec<String> {
+        discover_ignoring(analyzed, &ignored)
+            .unwrap()
+            .files
+            .iter()
+            .map(|file| file.repo_path.to_string())
+            .collect()
+    };
+    assert_eq!(paths(&root), ["src/a.rs"]);
+    assert_eq!(paths(&root.join("src").join("gen")), ["src/gen/c.rs"]);
+    fs::remove_dir_all(root).unwrap();
 }

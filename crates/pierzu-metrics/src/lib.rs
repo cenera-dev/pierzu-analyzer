@@ -13,7 +13,7 @@ mod threshold;
 pub use cx01::Cyclomatic;
 pub use cx02::Cognitive;
 pub use eh01::TypeEscapes;
-use pierzu_core::{Metric, Registry};
+use pierzu_core::Metric;
 pub use sz01::FunctionLength;
 
 pub fn all() -> Vec<Box<dyn Metric>> {
@@ -23,13 +23,4 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(FunctionLength),
         Box::new(TypeEscapes),
     ]
-}
-
-/// Every metric with its default configuration.
-pub fn registry() -> Registry {
-    let mut registry = Registry::new();
-    for metric in all() {
-        registry.register(metric);
-    }
-    registry
 }

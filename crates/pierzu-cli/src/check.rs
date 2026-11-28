@@ -1,3 +1,4 @@
+use crate::config::Config;
 use clap::ValueEnum;
 use pierzu_core::run_metrics;
 use pierzu_report::{Analysis, json, text};
@@ -20,8 +21,13 @@ enum Format {
 
 /// Prints the report on stdout and unreadable files as warnings on stderr. Findings never fail the run yet:
 /// failing is the ratchet's job. Finding no file to analyze is an error, so a wrong path can't pass a CI gate.
+/// The configuration is the `pierzu.toml` at the project root (the repository root, or the analyzed folder
+/// outside a repository).
 pub fn run(args: &Args) -> Result<(), String> {
-    let loaded = pierzu_lang::load(&args.path).map_err(|error| error.to_string())?;
+    let metrics = pierzu_metrics::all();
+    let config = Config::load(&pierzu_lang::project_root(&args.path), &metrics)?;
+    let loaded = pierzu_lang::load_ignoring(&args.path, &config.ignore)
+        .map_err(|error| error.to_string())?;
     for error in &loaded.errors {
         eprintln!("pierzu: warning: {error}");
     }
@@ -31,7 +37,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             args.path.display()
         ));
     }
-    let findings = run_metrics(&pierzu_metrics::registry(), &loaded.files);
+    let mut findings = run_metrics(&config.registry(metrics), &loaded.files);
+    findings.retain(|finding| config.reports(finding));
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
         files: loaded.files.len(),

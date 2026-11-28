@@ -6,6 +6,7 @@ mod language;
 mod load;
 mod loc;
 mod parse;
+mod path_patterns;
 mod paths;
 mod pattern;
 mod rust;
@@ -14,11 +15,14 @@ mod tokens;
 mod walk;
 
 pub use cpp::Cpp;
-pub use discover::{DiscoverError, Discovery, SourceFile, discover, is_generated};
+pub use discover::{
+    DiscoverError, Discovery, SourceFile, discover, discover_ignoring, is_generated,
+};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
-pub use load::{Loaded, load};
+pub use load::{Loaded, load, load_ignoring};
 pub use loc::{CodeLines, production_loc};
 pub use parse::{ParseError, parse_file, parse_source, read_source};
+pub use path_patterns::PathPatterns;
 pub use paths::project_root;
 pub use pattern::{Pattern, PatternMatch, PatternQuery, pattern_query};
 pub use rust::Rust;

@@ -66,3 +66,94 @@ fn bad_arguments_are_a_tool_error() {
     assert_eq!(check(&["--format", "xml"]).status.code(), Some(2));
     assert_eq!(pierzu(&[]).status.code(), Some(2));
 }
+
+/// A fresh folder in the system temp dir, outside any repository: its own project root unless it holds `.git`.
+fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("pierzu-cli-{name}-{}", std::process::id()));
+    if root.exists() {
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+    for (path, content) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    root
+}
+
+const COMPLEX: &str = "fn f(a: bool) {\n    if a {}\n    if a {}\n    if a {}\n}\n";
+
+#[test]
+fn bad_configuration_is_a_tool_error() {
+    for (name, config) in [
+        ("bad-toml", "ignore = [\n"),
+        ("unknown-metric", "[metrics.XX-01]\nwarn = 1\n"),
+    ] {
+        let files = [
+            ("pierzu.toml", config),
+            ("src/a.rs", COMPLEX),
+            (".git/HEAD", ""),
+        ];
+        let root = project(name, &files);
+        let output = pierzu(&["check", root.to_str().unwrap()]);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("pierzu.toml"), "{stderr}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn configuration_sets_thresholds_and_ignored_paths() {
+    let root = project(
+        "configured",
+        &[
+            (
+                "pierzu.toml",
+                "ignore = [\"gen/\"]\n\n[metrics.CX-01]\nwarn = 4\n",
+            ),
+            ("src/a.rs", COMPLEX),
+            ("gen/b.rs", COMPLEX),
+            (".git/HEAD", ""),
+        ],
+    );
+    let output = pierzu(&["check", root.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(0));
+    let report = stdout(&output);
+    assert!(report.contains("src/a.rs:1: Warning CX-01"), "{report}");
+    assert!(!report.contains("gen/b.rs"), "{report}");
+    let gen_only = pierzu(&["check", root.join("gen").to_str().unwrap()]);
+    assert!(stdout(&gen_only).contains("gen/b.rs:1: Warning CX-01"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn allow_in_paths_are_relative_to_the_repository_root_whatever_is_analyzed() {
+    let config = "[metrics.CX-01]\nwarn = 4\nallow_in = [\"/src/main.rs\"]\n";
+    let root = project(
+        "allow-in",
+        &[
+            ("pierzu.toml", config),
+            ("src/main.rs", COMPLEX),
+            ("src/lib.rs", COMPLEX),
+            ("tools/src/main.rs", COMPLEX),
+            (".git/HEAD", ""),
+        ],
+    );
+    for analyzed in [root.clone(), root.join("src"), root.join("tools")] {
+        let output = pierzu(&["check", analyzed.to_str().unwrap()]);
+        let report = stdout(&output);
+        assert!(
+            !report.lines().any(|line| line.starts_with("src/main.rs:")),
+            "{report}"
+        );
+    }
+    let tools = stdout(&pierzu(&["check", root.join("tools").to_str().unwrap()])).to_owned();
+    assert!(
+        tools.contains("tools/src/main.rs:1: Warning CX-01"),
+        "{tools}"
+    );
+    let src = stdout(&pierzu(&["check", root.join("src").to_str().unwrap()])).to_owned();
+    assert!(src.contains("src/lib.rs:1: Warning CX-01"), "{src}");
+    std::fs::remove_dir_all(root).unwrap();
+}

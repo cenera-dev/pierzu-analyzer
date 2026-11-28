@@ -28,7 +28,20 @@ impl Registry {
     /// Adds `metric` with its default configuration.
     pub fn register(&mut self, metric: Box<dyn Metric>) {
         let config = metric.default_config();
+        self.register_with(metric, config);
+    }
+
+    /// Adds `metric` with `config` (a configuration file's overrides of its default).
+    pub fn register_with(&mut self, metric: Box<dyn Metric>, config: MetricConfig) {
         self.entries.push(Entry { metric, config });
+    }
+
+    /// The configuration the metric with this ID runs with; `None` when it is not registered.
+    pub fn config(&self, id: &str) -> Option<&MetricConfig> {
+        self.entries
+            .iter()
+            .find(|entry| entry.metric.id() == id)
+            .map(|entry| &entry.config)
     }
 
     fn of_scope(&self, scope: Scope) -> impl Iterator<Item = &Entry> {
