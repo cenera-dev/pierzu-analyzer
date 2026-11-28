@@ -5,21 +5,54 @@
 
 use pierzu_lang::{PathPatterns, discover, discover_ignoring};
 use std::fs;
+use std::ops::Deref;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
-/// A fresh directory holding `files` (path, content). It lives in the system temp folder, outside any git
-/// repository, so this repo's own ignore files don't apply to it.
-fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+/// A folder in the system temp folder, outside any git repository so this repo's own ignore files don't apply to
+/// it. Removed on drop, so a failing test leaves nothing behind.
+struct TempProject(PathBuf);
+
+impl Deref for TempProject {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempProject {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A fresh folder holding `files` (path, content).
+fn project(name: &str, files: &[(&str, &str)]) -> TempProject {
     let root = std::env::temp_dir().join(format!("pierzu-{name}-{}", std::process::id()));
     if root.exists() {
         fs::remove_dir_all(&root).unwrap();
     }
+    let project = TempProject(root);
     for (path, content) in files {
-        let path = root.join(path);
+        let path = project.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, content).unwrap();
     }
-    root
+    project
+}
+
+#[test]
+fn a_failing_test_leaves_no_folder_behind() {
+    let mut path = PathBuf::new();
+    let failure = catch_unwind(AssertUnwindSafe(|| {
+        let root = project("discover-cleanup", &[("src/a.rs", "")]);
+        path = root.to_path_buf();
+        assert!(path.exists());
+        panic!("on purpose");
+    }));
+    assert!(failure.is_err());
+    assert!(!path.exists(), "{}", path.display());
 }
 
 fn found(root: &Path) -> Vec<String> {
@@ -415,5 +448,4 @@ fn ignored_folders_are_skipped_unless_analyzed_by_name() {
     };
     assert_eq!(paths(&root), ["src/a.rs"]);
     assert_eq!(paths(&root.join("src").join("gen")), ["src/gen/c.rs"]);
-    fs::remove_dir_all(root).unwrap();
 }
