@@ -24,6 +24,21 @@ impl Syntax for RustSyntax {
             _ => false,
         }
     }
+
+    fn is_nesting(&self, node: Node) -> bool {
+        matches!(
+            node.kind(),
+            "if_expression"
+                | "while_expression"
+                | "for_expression"
+                | "loop_expression"
+                | "match_expression"
+        )
+    }
+
+    fn is_else_if(&self, node: Node) -> bool {
+        node.kind() == "if_expression" && node.parent().is_some_and(|p| p.kind() == "else_clause")
+    }
 }
 
 /// Every arm after the first is one more branch. Comments are named nodes too, so look at all earlier siblings.

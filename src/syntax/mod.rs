@@ -53,6 +53,10 @@ pub trait Syntax {
     fn is_function(&self, node: Node) -> bool;
     fn function_name(&self, func: Node, source: &str) -> String;
     fn is_decision(&self, node: Node) -> bool;
+    /// Opens a nesting level (branches, loops, multi-way branches).
+    fn is_nesting(&self, node: Node) -> bool;
+    /// An `if` that continues an `else` chain, so it isn't one level deeper.
+    fn is_else_if(&self, node: Node) -> bool;
 }
 
 /// Kept for the C tests; real code uses `parse`.

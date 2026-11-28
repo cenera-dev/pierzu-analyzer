@@ -30,6 +30,21 @@ impl Syntax for CSyntax {
             _ => false,
         }
     }
+
+    fn is_nesting(&self, node: Node) -> bool {
+        matches!(
+            node.kind(),
+            "if_statement"
+                | "for_statement"
+                | "while_statement"
+                | "do_statement"
+                | "switch_statement"
+        )
+    }
+
+    fn is_else_if(&self, node: Node) -> bool {
+        is_else_if(node) // the free function below; still used directly by cognitive until 5.4d
+    }
 }
 
 pub(crate) fn is_else_if(node: Node) -> bool {

@@ -1,6 +1,5 @@
 use super::FunctionMetric;
 use crate::syntax::Syntax;
-use crate::syntax::c::is_else_if;
 use tree_sitter::Node;
 
 pub struct Nesting;
@@ -14,24 +13,17 @@ impl FunctionMetric for Nesting {
         Self::NAME
     }
 
-    fn measure(&self, _syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
-        max_nesting_depth(func)
+    fn measure(&self, syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
+        max_nesting_depth(syntax, func)
     }
 }
 
-pub fn max_nesting_depth(node: Node) -> usize {
-    max_depth(node, 0)
+pub fn max_nesting_depth(syntax: &dyn Syntax, node: Node) -> usize {
+    max_depth(syntax, node, 0)
 }
 
-fn is_nesting(node: Node) -> bool {
-    matches!(
-        node.kind(),
-        "if_statement" | "for_statement" | "while_statement" | "do_statement" | "switch_statement"
-    )
-}
-
-fn max_depth(node: Node, depth: usize) -> usize {
-    let depth = if is_nesting(node) && !is_else_if(node) {
+fn max_depth(syntax: &dyn Syntax, node: Node, depth: usize) -> usize {
+    let depth = if syntax.is_nesting(node) && !syntax.is_else_if(node) {
         depth + 1
     } else {
         depth
@@ -40,7 +32,7 @@ fn max_depth(node: Node, depth: usize) -> usize {
     let mut max = depth;
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        max = max.max(max_depth(child, depth));
+        max = max.max(max_depth(syntax, child, depth));
     }
     max
 }
@@ -49,13 +41,13 @@ fn max_depth(node: Node, depth: usize) -> usize {
 mod tests {
     use super::*;
     use crate::syntax::c::CSyntax;
-    use crate::syntax::parse_c;
+    use crate::syntax::{Language, parse, parse_c};
 
-    fn depth_of(src: &str) -> usize {
-        let tree = parse_c(src);
+    fn depth_of(language: Language, src: &str) -> usize {
+        let tree = parse(language, src);
         let func = tree.root_node().child(0).unwrap();
-        assert_eq!(func.kind(), "function_definition");
-        max_nesting_depth(func)
+        assert!(language.syntax().is_function(func));
+        max_nesting_depth(language.syntax(), func)
     }
 
     #[test]
@@ -81,7 +73,7 @@ void f(int a) {
 
     #[test]
     fn flat_function_has_zero_depth() {
-        assert_eq!(depth_of("int f(void) { return 1; }"), 0);
+        assert_eq!(depth_of(Language::C, "int f(void) { return 1; }"), 0);
     }
 
     #[test]
@@ -96,7 +88,7 @@ void f(int a) {
     if (a) {}
 }
 "#;
-        assert_eq!(depth_of(src), 3);
+        assert_eq!(depth_of(Language::C, src), 3);
     }
 
     #[test]
@@ -111,6 +103,32 @@ void f(int a) {
     }
 }
 "#;
-        assert_eq!(depth_of(src), 2);
+        assert_eq!(depth_of(Language::C, src), 2);
+    }
+
+    #[test]
+    fn rust_blocks_nest_and_match_counts() {
+        let src = r#"
+fn f(x: i32) {
+    for i in v {
+        match x {
+            1 => if a {},
+            _ => {}
+        }
+    }
+    if a {
+    } else if b {
+        loop {}
+    }
+}
+"#;
+        // for > match > if = 3; the else-if chain stays at 1, its loop is 2
+        assert_eq!(depth_of(Language::Rust, src), 3);
+    }
+
+    #[test]
+    fn rust_else_if_chain_is_flat() {
+        let src = "fn f() { if a {} else if b {} else if c {} }";
+        assert_eq!(depth_of(Language::Rust, src), 1);
     }
 }
