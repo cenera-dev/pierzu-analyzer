@@ -8,7 +8,8 @@ Presence rule, PerFile, **runs on test code only**. Rust (`.rs`) and C++ (`.cpp`
   (`positive/eh03_ignored_test.rs` → `eh03_ignored_test`).
 - **File unit (C++)**: the **file name with extension** (`eh03_gtest_skip.cpp`).
 - **`line`**: the `#[ignore]` attribute line (Rust); the `TEST(...)` line for a `DISABLED_` name, the
-  `GTEST_SKIP()` line, the comment line for a commented-out test.
+  `GTEST_SKIP()` line, the `TEST_CASE(...)` line for a hidden Catch2 tag, the `doctest::skip()` line, the
+  comment line for a commented-out test.
 - **`file`**: relative to this folder, `/` separators.
 - **Test code**: `#[cfg(test)]` items, functions with a `test` attribute, any path with a `tests/` component.
   All C++ positives live in `positive/tests/` so the whole file is test code: a top-level comment or the
@@ -24,10 +25,11 @@ Presence rule, PerFile, **runs on test code only**. Rust (`.rs`) and C++ (`.cpp`
   `/* #[test] */` do not match (`negative/eh03_comment_lookalikes.rs`).
 - Only the **test name** (second argument) is checked for `DISABLED_`; a `DISABLED_` suite name is not covered.
 
-## Not covered: Catch2 `[.]` / `[!hide]` tags and `doctest::skip()`
+## Catch2 `[.]` / `[!hide]` tags and `doctest::skip()`
 
-`TEST_CASE("name", "[.]") { ... }` does not parse as a `function_definition` in tree-sitter-cpp 0.23.4: the
-string arguments make it an `expression_statement` with a `MISSING ";"` node followed by a bare
-`compound_statement`. Fixtures must parse without `ERROR`/`MISSING` nodes, so these two counting rules have no
-fixture. The same parse problem means C1 cannot recognise Catch2/doctest test bodies as test code; the spec
-needs a decision (e.g. recognise the `expression_statement` + `compound_statement` pair).
+`TEST_CASE("name", "[.]") { ... }` parses as an `expression_statement` with a `MISSING ";"` followed by a bare
+`compound_statement`; spec C1 (2026-11-28) accepts that MISSING `;` for known test macros, so these fixtures
+parse. `positive/tests/eh03_catch2_hidden_tag.cpp` covers `[.]`, `[!hide]` and `[!HIDE]` (tags compared
+case-insensitively, as Catch2 does); `positive/tests/eh03_doctest_skip.cpp` covers `doctest::skip()`;
+`negative/tests/eh03_catch2_doctest_running.cpp` has a non-hiding tag (`[fast]`), no tag, and no skip.
+Not covered (spec silent): other dot tags such as `[.slow]`, and `doctest::skip(false)`.

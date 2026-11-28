@@ -15,5 +15,9 @@
   { "file": "positive/tests/eh03_commented_out_test.cpp", "unit": "eh03_commented_out_test.cpp", "line": 6, "value": 1, "severity": "Warning" },
   { "file": "positive/tests/eh03_commented_out_test.cpp", "unit": "eh03_commented_out_test.cpp", "line": 7, "value": 1, "severity": "Warning" },
   { "file": "positive/tests/eh03_commented_out_test.cpp", "unit": "eh03_commented_out_test.cpp", "line": 8, "value": 1, "severity": "Warning" },
-  { "file": "positive/tests/eh03_commented_out_test.cpp", "unit": "eh03_commented_out_test.cpp", "line": 9, "value": 1, "severity": "Warning" }
+  { "file": "positive/tests/eh03_commented_out_test.cpp", "unit": "eh03_commented_out_test.cpp", "line": 9, "value": 1, "severity": "Warning" },
+  { "file": "positive/tests/eh03_catch2_hidden_tag.cpp", "unit": "eh03_catch2_hidden_tag.cpp", "line": 3, "value": 1, "severity": "Warning" },
+  { "file": "positive/tests/eh03_catch2_hidden_tag.cpp", "unit": "eh03_catch2_hidden_tag.cpp", "line": 7, "value": 1, "severity": "Warning" },
+  { "file": "positive/tests/eh03_catch2_hidden_tag.cpp", "unit": "eh03_catch2_hidden_tag.cpp", "line": 11, "value": 1, "severity": "Warning" },
+  { "file": "positive/tests/eh03_doctest_skip.cpp", "unit": "eh03_doctest_skip.cpp", "line": 3, "value": 1, "severity": "Warning" }
 ]
