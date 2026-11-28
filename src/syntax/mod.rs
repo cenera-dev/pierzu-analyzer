@@ -57,6 +57,14 @@ pub trait Syntax {
     fn is_nesting(&self, node: Node) -> bool;
     /// An `if` that continues an `else` chain, so it isn't one level deeper.
     fn is_else_if(&self, node: Node) -> bool;
+    /// An `else` that isn't followed by `if` (cognitive complexity: +1, no nesting).
+    fn is_plain_else(&self, node: Node) -> bool;
+    /// Structures that score 1 + nesting in cognitive complexity and nest what's inside them.
+    fn increments_nesting(&self, node: Node) -> bool;
+    /// A jump to somewhere else in the function: C `goto`, Rust labeled `break` / `continue`.
+    fn is_jump(&self, node: Node) -> bool;
+    /// `Some("&&")` / `Some("||")` when the node is a short-circuit boolean operation, else `None`.
+    fn boolean_operator(&self, node: Node) -> Option<&'static str>;
 }
 
 /// Kept for the C tests; real code uses `parse`.

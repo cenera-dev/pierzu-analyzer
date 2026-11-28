@@ -39,6 +39,36 @@ impl Syntax for RustSyntax {
     fn is_else_if(&self, node: Node) -> bool {
         node.kind() == "if_expression" && node.parent().is_some_and(|p| p.kind() == "else_clause")
     }
+
+    fn is_plain_else(&self, node: Node) -> bool {
+        node.kind() == "else_clause"
+            && node
+                .named_child(0)
+                .is_some_and(|p| p.kind() != "if_expression")
+    }
+
+    fn increments_nesting(&self, node: Node) -> bool {
+        self.is_nesting(node)
+    }
+
+    fn is_jump(&self, node: Node) -> bool {
+        // `break 'outer` / `continue 'outer`: the label comes first, before any break value
+        matches!(node.kind(), "break_expression" | "continue_expression")
+            && node.named_child(0).is_some_and(|c| c.kind() == "label")
+    }
+
+    fn boolean_operator(&self, node: Node) -> Option<&'static str> {
+        if node.kind() != "binary_expression" {
+            return None;
+        }
+
+        let op = node.child_by_field_name("operator")?.kind();
+        match op {
+            "&&" => Some("&&"),
+            "||" => Some("||"),
+            _ => None,
+        }
+    }
 }
 
 /// Every arm after the first is one more branch. Comments are named nodes too, so look at all earlier siblings.

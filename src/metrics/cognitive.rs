@@ -1,6 +1,5 @@
 use super::FunctionMetric;
 use crate::syntax::Syntax;
-use crate::syntax::c::{has_operator, is_else_if, is_plain_else};
 use tree_sitter::Node;
 
 pub struct Cognitive;
@@ -14,49 +13,44 @@ impl FunctionMetric for Cognitive {
         Self::NAME
     }
 
-    fn measure(&self, _syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
-        cognitive_complexity(func)
+    fn measure(&self, syntax: &dyn Syntax, func: Node, _source: &str) -> usize {
+        cognitive_complexity(syntax, func)
     }
 }
 
-pub fn cognitive_complexity(func: Node) -> usize {
-    cognitive(func, 0)
+pub fn cognitive_complexity(syntax: &dyn Syntax, func: Node) -> usize {
+    cognitive(syntax, func, 0)
 }
 
-fn starts_bool_sequence(node: Node) -> bool {
-    for op in ["&&", "||"] {
-        if has_operator(node, op) {
-            return !node.parent().is_some_and(|p| has_operator(p, op));
-        }
+/// A sequence of like operators (`a && b && c`) counts once; it starts where the parent isn't the same operator.
+fn starts_bool_sequence(syntax: &dyn Syntax, node: Node) -> bool {
+    match syntax.boolean_operator(node) {
+        Some(op) => node.parent().and_then(|p| syntax.boolean_operator(p)) != Some(op),
+        None => false,
     }
-    false
 }
 
-fn cognitive(node: Node, nesting: usize) -> usize {
+fn cognitive(syntax: &dyn Syntax, node: Node, nesting: usize) -> usize {
     let mut score = 0;
     let mut child_nesting = nesting;
 
-    match node.kind() {
-        "if_statement" if is_else_if(node) => score += 1,
-        "if_statement"
-        | "for_statement"
-        | "while_statement"
-        | "do_statement"
-        | "switch_statement"
-        | "conditional_expression" => {
-            score += 1 + child_nesting;
-            child_nesting = nesting + 1;
-        }
-        "else_clause" if is_plain_else(node) => score += 1,
-        "goto_statement" => score += 1,
-        _ if starts_bool_sequence(node) => score += 1,
-        _ => {}
+    // `else if` first: it is also an `if`, but gets no nesting penalty
+    if syntax.is_else_if(node) {
+        score += 1;
+    } else if syntax.increments_nesting(node) {
+        score += 1 + nesting;
+        child_nesting = nesting + 1;
+    } else if syntax.is_plain_else(node)
+        || syntax.is_jump(node)
+        || starts_bool_sequence(syntax, node)
+    {
+        score += 1;
     }
 
     let mut cursor = node.walk();
 
     for child in node.children(&mut cursor) {
-        score += cognitive(child, child_nesting);
+        score += cognitive(syntax, child, child_nesting);
     }
     score
 }
@@ -65,14 +59,13 @@ fn cognitive(node: Node, nesting: usize) -> usize {
 mod tests {
     use super::*;
     use crate::syntax::c::CSyntax;
-    use crate::syntax::parse_c;
+    use crate::syntax::{Language, parse, parse_c};
 
-    fn cognitive_of(src: &str) -> usize {
-        let tree = parse_c(src);
+    fn cognitive_of(language: Language, src: &str) -> usize {
+        let tree = parse(language, src);
         let func = tree.root_node().child(0).unwrap();
-
-        assert_eq!(func.kind(), "function_definition");
-        cognitive_complexity(func)
+        assert!(language.syntax().is_function(func));
+        cognitive_complexity(language.syntax(), func)
     }
 
     #[test]
@@ -105,7 +98,7 @@ void f(int a) {
 }
 "#;
         // for: 1 + 0, if: 1 + 1, while: 1 + 2
-        assert_eq!(cognitive_of(src), 6);
+        assert_eq!(cognitive_of(Language::C, src), 6);
     }
 
     #[test]
@@ -119,7 +112,7 @@ int f(int x) {
     }
 }
 "#;
-        assert_eq!(cognitive_of(src), 1);
+        assert_eq!(cognitive_of(Language::C, src), 1);
     }
 
     #[test]
@@ -134,7 +127,7 @@ void f(int a) {
 }
 "#;
         // if: 1, else if: 1, else if: 1, nested if: 1 + 1
-        assert_eq!(cognitive_of(src), 5);
+        assert_eq!(cognitive_of(Language::C, src), 5);
     }
 
     #[test]
@@ -151,22 +144,55 @@ done:
 }
 "#;
         // if: 1, goto: 1, else: 1
-        assert_eq!(cognitive_of(src), 3);
+        assert_eq!(cognitive_of(Language::C, src), 3);
     }
 
     #[test]
     fn cognitive_boolean_sequences() {
+        let c = Language::C;
         assert_eq!(
-            cognitive_of("int f(int a, int b, int c) { return a && b && c; }"),
+            cognitive_of(c, "int f(int a, int b, int c) { return a && b && c; }"),
             1
         );
         assert_eq!(
-            cognitive_of("int f(int a, int b, int c) { return a && b || c; }"),
+            cognitive_of(c, "int f(int a, int b, int c) { return a && b || c; }"),
             2
         );
         assert_eq!(
-            cognitive_of("int f(int a, int b, int c) { return a || b && c; }"),
+            cognitive_of(c, "int f(int a, int b, int c) { return a || b && c; }"),
             2
+        );
+    }
+
+    #[test]
+    fn cognitive_counts_every_rust_structure() {
+        let src = r#"
+fn f(x: i32) {
+    'outer: for i in v {
+        if a && b || c {
+            break 'outer;
+        } else if d {
+        } else {
+            continue;
+        }
+    }
+}
+"#;
+        // for 1 + if 2 + && 1 + || 1 + break 'outer 1 + else if 1 + else 1 = 8
+        assert_eq!(cognitive_of(Language::Rust, src), 8);
+    }
+
+    #[test]
+    fn cognitive_rust_match_counts_once() {
+        let src = "fn f() { match x { 1 => {}, 2 => {}, _ => {} } }";
+        assert_eq!(cognitive_of(Language::Rust, src), 1);
+    }
+
+    #[test]
+    fn cognitive_plain_break_is_not_a_jump() {
+        assert_eq!(
+            cognitive_of(Language::Rust, "fn f() { loop { break; } }"),
+            1
         );
     }
 }

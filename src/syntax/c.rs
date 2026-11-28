@@ -43,24 +43,35 @@ impl Syntax for CSyntax {
     }
 
     fn is_else_if(&self, node: Node) -> bool {
-        is_else_if(node) // the free function below; still used directly by cognitive until 5.4d
+        node.kind() == "if_statement" && node.parent().is_some_and(|p| p.kind() == "else_clause")
     }
-}
 
-pub(crate) fn is_else_if(node: Node) -> bool {
-    node.kind() == "if_statement" && node.parent().is_some_and(|p| p.kind() == "else_clause")
-}
+    fn boolean_operator(&self, node: Node) -> Option<&'static str> {
+        if node.kind() != "binary_expression" {
+            return None;
+        }
 
-pub(crate) fn is_plain_else(node: Node) -> bool {
-    node.kind() == "else_clause"
-        && node
-            .named_child(0)
-            .is_some_and(|p| p.kind() != "if_statement")
-}
+        let op = node.child_by_field_name("operator")?.kind();
+        match op {
+            "&&" => Some("&&"),
+            "||" => Some("||"),
+            _ => None,
+        }
+    }
 
-pub(crate) fn has_operator(node: Node, op: &str) -> bool {
-    node.kind() == "binary_expression"
-        && node
-            .child_by_field_name("operator")
-            .is_some_and(|p| p.kind() == op)
+    fn increments_nesting(&self, node: Node) -> bool {
+        // the ternary scores like an `if`, but isn't a nesting level for the Nesting metric
+        self.is_nesting(node) || node.kind() == "conditional_expression"
+    }
+
+    fn is_jump(&self, node: Node) -> bool {
+        node.kind() == "goto_statement"
+    }
+
+    fn is_plain_else(&self, node: Node) -> bool {
+        node.kind() == "else_clause"
+            && node
+                .named_child(0)
+                .is_some_and(|p| p.kind() != "if_statement")
+    }
 }
