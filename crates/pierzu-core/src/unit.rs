@@ -73,6 +73,15 @@ pub fn number_duplicate_names(units: &mut [Unit]) {
     }
 }
 
+/// Marks as test code every unit that lies entirely inside one of `tests` (byte ranges).
+pub fn mark_test_units(units: &mut [Unit], tests: &[Range<usize>]) {
+    for unit in units {
+        unit.is_test = tests
+            .iter()
+            .any(|test| test.start <= unit.bytes.start && unit.bytes.end <= test.end);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

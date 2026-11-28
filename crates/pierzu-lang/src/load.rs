@@ -38,10 +38,7 @@ fn analyze(source: &SourceFile) -> Result<Option<AnalyzedFile>, ParseError> {
     let Some(parsed) = source.parse()? else {
         return Ok(None);
     };
-    let units = source.language.extract_units(&parsed);
-    Ok(Some(AnalyzedFile::new(
-        source.repo_path.clone(),
-        parsed,
-        units,
-    )))
+    Ok(Some(
+        source.language.analyze(source.repo_path.clone(), parsed),
+    ))
 }

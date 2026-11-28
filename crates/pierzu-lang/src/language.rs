@@ -1,7 +1,9 @@
 use crate::Pattern;
 use crate::paths::file_name_only;
 use crate::{Cpp, Rust, Syntax};
-use pierzu_core::{ParsedFile, Unit, number_duplicate_names};
+use pierzu_core::{
+    AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
+};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -52,17 +54,24 @@ pub trait Language: Send + Sync + std::fmt::Debug {
 
     /// The file unit first, then the functions in source order, repeated names numbered and test code marked.
     fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
-        let mut units = vec![Unit::file(self.file_unit_name(file), file)];
-        units.extend(self.function_units(file));
-        number_duplicate_names(&mut units[1..]);
-        let tests = self.test_ranges(file);
-        for unit in &mut units {
-            unit.is_test = tests
-                .iter()
-                .any(|test| test.start <= unit.bytes.start && unit.bytes.end <= test.end);
-        }
+        let mut units = numbered_units(self, file);
+        mark_test_units(&mut units, &self.test_ranges(file));
         units
     }
+
+    /// The file ready for the engine: [`extract_units`](Self::extract_units) and its test code.
+    fn analyze(&self, path: RepoPath, parsed: ParsedFile) -> AnalyzedFile {
+        let units = numbered_units(self, &parsed);
+        let tests = self.test_ranges(&parsed);
+        AnalyzedFile::new(path, parsed, units).with_test_ranges(tests)
+    }
+}
+
+fn numbered_units<L: Language + ?Sized>(language: &L, file: &ParsedFile) -> Vec<Unit> {
+    let mut units = vec![Unit::file(language.file_unit_name(file), file)];
+    units.extend(language.function_units(file));
+    number_duplicate_names(&mut units[1..]);
+    units
 }
 
 /// Every supported language. The extension lists must not overlap.
@@ -120,6 +129,18 @@ mod tests {
         assert_eq!(name_for("lib.RS"), Some("rust"));
         assert_eq!(name_for("A.CPP"), Some("cpp"));
         assert_eq!(name_for("a.H"), Some("cpp"));
+    }
+
+    #[test]
+    fn analyzed_files_carry_their_test_code_and_marked_units() {
+        let source = "fn prod() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n";
+        let parsed = crate::parse_source(&Rust, "src/a.rs".into(), source.to_owned()).unwrap();
+        let ranges = Rust.test_ranges(&parsed);
+        let units = Rust.extract_units(&parsed);
+        let file = Rust.analyze(RepoPath::new("src/a.rs").unwrap(), parsed);
+        assert_eq!(file.test_ranges(), ranges);
+        assert_eq!(file.units(), units);
+        assert!(file.units().iter().any(|unit| unit.is_test));
     }
 
     #[test]

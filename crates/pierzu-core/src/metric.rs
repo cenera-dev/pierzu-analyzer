@@ -14,12 +14,38 @@ pub enum Scope {
     PerDiff,
 }
 
+/// Which code a metric reads (spec §1.4: test code is left out unless the metric says otherwise).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TestCode {
+    #[default]
+    Exclude,
+    Include,
+    Only,
+}
+
+impl TestCode {
+    pub fn accepts(self, is_test: bool) -> bool {
+        match self {
+            Self::Exclude => !is_test,
+            Self::Include => true,
+            Self::Only => is_test,
+        }
+    }
+}
+
 pub trait Metric: Send + Sync {
     /// The spec's metric ID, e.g. `"CX-01"`.
     fn id(&self) -> &'static str;
     /// Bumped when the counting rules change, so the ratchet can tell old values from new ones.
     fn version(&self) -> u32;
     fn scope(&self) -> Scope;
+    /// `PerUnit`: which units the engine hands the metric. `PerFile`: `Exclude` skips test files, `Only` runs
+    /// on files holding test code and keeps only the findings on its lines (see
+    /// [`AnalyzedFile::is_test_line`]). A parse error anywhere in a file still turns off its `PerFile` metrics,
+    /// whatever they read. `CrossFile` metrics check it themselves.
+    fn test_code(&self) -> TestCode {
+        TestCode::Exclude
+    }
     /// Used when no configuration file overrides it.
     fn default_config(&self) -> MetricConfig {
         MetricConfig::default()

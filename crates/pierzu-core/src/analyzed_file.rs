@@ -1,12 +1,15 @@
-use crate::{Location, ParsedFile, RepoPath, Unit, UnitKind};
+use crate::{Location, ParsedFile, RepoPath, Unit, UnitKind, mark_test_units};
+use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
 
-/// A parsed file ready for the engine: its repository path (what findings report) and its units.
+/// A parsed file ready for the engine: its repository path (what findings report), its units and its test code.
 #[derive(Debug)]
 pub struct AnalyzedFile {
     path: RepoPath,
     parsed: ParsedFile,
     units: Vec<Unit>,
+    test_ranges: Vec<Range<usize>>,
+    test_lines: Vec<RangeInclusive<usize>>,
 }
 
 impl AnalyzedFile {
@@ -16,7 +19,18 @@ impl AnalyzedFile {
             path,
             parsed,
             units,
+            test_ranges: Vec::new(),
+            test_lines: Vec::new(),
         }
+    }
+
+    /// The byte ranges of the file's test code, which must not overlap; the units inside them become test units.
+    pub fn with_test_ranges(mut self, mut ranges: Vec<Range<usize>>) -> Self {
+        ranges.sort_unstable_by_key(|range| range.start);
+        mark_test_units(&mut self.units, &ranges);
+        self.test_lines = line_spans(self.parsed.source(), &ranges);
+        self.test_ranges = ranges;
+        self
     }
 
     pub fn path(&self) -> &RepoPath {
@@ -29,6 +43,26 @@ impl AnalyzedFile {
 
     pub fn units(&self) -> &[Unit] {
         &self.units
+    }
+
+    /// Sorted by start.
+    pub fn test_ranges(&self) -> &[Range<usize>] {
+        &self.test_ranges
+    }
+
+    pub fn has_test_code(&self) -> bool {
+        !self.test_ranges.is_empty()
+    }
+
+    /// Whether test code covers `line` (1-based), even in part: a line where production code ends and a test
+    /// starts counts as test code.
+    pub fn is_test_line(&self, line: usize) -> bool {
+        // Disjoint ranges sorted by start also have sorted ends, so the last span starting by `line` is the only
+        // one that can reach it.
+        let starting = self
+            .test_lines
+            .partition_point(|lines| *lines.start() <= line);
+        starting > 0 && self.test_lines[starting - 1].contains(&line)
     }
 
     pub fn file_unit(&self) -> Option<&Unit> {
@@ -47,15 +81,17 @@ impl AnalyzedFile {
         }
     }
 
-    /// Whether metrics may measure `unit`: not test code, and no parse error inside it (a file unit contains
-    /// every error of its file). The engine applies this to per-unit and per-file metrics; cross-file metrics
-    /// apply it themselves.
+    /// Whether a metric that leaves test code out may measure `unit`: not test code, and no parse error inside
+    /// it (a file unit contains every error of its file). Cross-file metrics apply it themselves.
     pub fn is_measurable(&self, unit: &Unit) -> bool {
-        !unit.is_test
-            && self
-                .parsed
-                .first_unaccepted_error(self.node(unit))
-                .is_none()
+        !unit.is_test && self.is_readable(unit)
+    }
+
+    /// No parse error inside `unit`.
+    pub fn is_readable(&self, unit: &Unit) -> bool {
+        self.parsed
+            .first_unaccepted_error(self.node(unit))
+            .is_none()
     }
 
     /// Where a finding on `unit` points: its name line.
@@ -65,5 +101,46 @@ impl AnalyzedFile {
             file: self.path.clone(),
             line: unit.name_line,
         }
+    }
+}
+
+/// The 1-based lines each of `ranges` (sorted and disjoint) touches.
+fn line_spans(source: &str, ranges: &[Range<usize>]) -> Vec<RangeInclusive<usize>> {
+    let bytes = source.as_bytes();
+    let newlines = |from: usize, to: usize| {
+        let end = to.min(bytes.len());
+        bytes[from.min(end)..end]
+            .iter()
+            .filter(|&&byte| byte == b'\n')
+            .count()
+    };
+    let mut at = 0;
+    let mut line = 1;
+    ranges
+        .iter()
+        .map(|range| {
+            let first = line + newlines(at, range.start);
+            let last_byte = range.end.saturating_sub(1).max(range.start);
+            line = first + newlines(range.start, last_byte);
+            at = last_byte;
+            first..=line
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_range_spans_the_lines_of_its_first_and_last_byte() {
+        let source = "a\nb\nc\n";
+        assert_eq!(
+            line_spans(source, &[0..2, 2..4, 4..6]),
+            [1..=1, 2..=2, 3..=3]
+        );
+        assert_eq!(line_spans(source, &[0..6, 6..6]), [1..=3, 4..=4]);
+        assert_eq!(line_spans(source, &[1..3, 3..5]), [1..=2, 2..=3]);
+        assert_eq!(line_spans("", &[0..0, 0..0]), [1..=1, 1..=1]);
     }
 }

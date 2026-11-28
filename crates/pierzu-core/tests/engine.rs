@@ -2,12 +2,18 @@
 
 use pierzu_core::{
     AnalyzedFile, Ctx, Finding, Location, Metric, MetricConfig, PARSE_ERROR, ParsedFile, Registry,
-    RepoPath, Scope, Severity, Thresholds, Unit, UnitKind, run_metrics,
+    RepoPath, Scope, Severity, TestCode, Thresholds, Unit, UnitKind, run_metrics,
 };
+use std::ops::Range;
 use std::path::PathBuf;
 
 /// Parses `source` as Rust and takes every top-level `function_item` as a function unit named after its file.
 fn analyzed(path: &str, source: &str) -> AnalyzedFile {
+    with_tests(path, source, Vec::new())
+}
+
+/// [`analyzed`], with `tests` as its test code.
+fn with_tests(path: &str, source: &str, tests: Vec<Range<usize>>) -> AnalyzedFile {
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
@@ -16,7 +22,12 @@ fn analyzed(path: &str, source: &str) -> AnalyzedFile {
     let parsed = ParsedFile::new(PathBuf::from(path), "rust", source.to_owned(), tree);
     let mut units = vec![Unit::file(format!("file:{path}"), &parsed)];
     units.extend(function_units(&parsed));
-    AnalyzedFile::new(RepoPath::new(path).unwrap(), parsed, units)
+    AnalyzedFile::new(RepoPath::new(path).unwrap(), parsed, units).with_test_ranges(tests)
+}
+
+/// The byte range of `part` in `source`, from its start to the end of the file.
+fn from(source: &str, part: &str) -> Range<usize> {
+    source.find(part).unwrap()..source.len()
 }
 
 fn function_units(parsed: &ParsedFile) -> Vec<Unit> {
@@ -36,6 +47,7 @@ fn function_units(parsed: &ParsedFile) -> Vec<Unit> {
 struct Probe {
     id: &'static str,
     scope: Scope,
+    test_code: TestCode,
 }
 
 impl Metric for Probe {
@@ -49,6 +61,10 @@ impl Metric for Probe {
 
     fn scope(&self) -> Scope {
         self.scope
+    }
+
+    fn test_code(&self) -> TestCode {
+        self.test_code
     }
 
     fn default_config(&self) -> MetricConfig {
@@ -91,11 +107,78 @@ impl Metric for Probe {
 }
 
 fn registry(probes: &[(&'static str, Scope)]) -> Registry {
+    registry_reading(
+        probes
+            .iter()
+            .map(|&(id, scope)| (id, scope, TestCode::Exclude)),
+    )
+}
+
+fn registry_reading(probes: impl IntoIterator<Item = (&'static str, Scope, TestCode)>) -> Registry {
     let mut registry = Registry::new();
-    for &(id, scope) in probes {
-        registry.register(Box::new(Probe { id, scope }));
+    for (id, scope, test_code) in probes {
+        registry.register(Box::new(Probe {
+            id,
+            scope,
+            test_code,
+        }));
     }
     registry
+}
+
+/// A per-file metric with one finding on every line of the file.
+struct EveryLine {
+    id: &'static str,
+    test_code: TestCode,
+}
+
+impl Metric for EveryLine {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn version(&self) -> u32 {
+        1
+    }
+
+    fn scope(&self) -> Scope {
+        Scope::PerFile
+    }
+
+    fn test_code(&self) -> TestCode {
+        self.test_code
+    }
+
+    fn run(&self, ctx: &Ctx) -> Vec<Finding> {
+        let file = ctx.file.unwrap();
+        let lines = file.parsed().source().lines().count();
+        (1..=lines)
+            .map(|line| {
+                let location = Location {
+                    line,
+                    ..file.location(file.file_unit().unwrap())
+                };
+                Finding::measured(
+                    self.id,
+                    1,
+                    location,
+                    "",
+                    1.0,
+                    None,
+                    Severity::Info,
+                    String::new(),
+                )
+            })
+            .collect()
+    }
+}
+
+/// `file:line metric` per finding.
+fn lines(findings: &[Finding]) -> Vec<String> {
+    findings
+        .iter()
+        .map(|f| format!("{}:{} {}", f.file(), f.line(), f.metric()))
+        .collect()
 }
 
 /// `metric unit file:line message` per finding.
@@ -215,4 +298,67 @@ fn file_units_are_the_root_node_even_when_one_item_spans_the_file() {
     assert_eq!(file.node(file_unit).kind(), "source_file");
     let function = &file.units()[1];
     assert_eq!(file.node(function).kind(), "function_item");
+}
+
+#[test]
+fn per_unit_metrics_get_the_units_their_test_code_accepts() {
+    let source = "fn prod() {}\n#[test]\nfn check() {}\n";
+    let files = [with_tests("a.rs", source, vec![from(source, "#[test]")])];
+    let registry = registry_reading([
+        ("E", Scope::PerUnit, TestCode::Exclude),
+        ("I", Scope::PerUnit, TestCode::Include),
+        ("O", Scope::PerUnit, TestCode::Only),
+    ]);
+    assert_eq!(
+        render(&run_metrics(&registry, &files)),
+        [
+            "E file:a.rs a.rs:1 files=1 warn=3",
+            "E prod a.rs:1 files=1 warn=3",
+            "I file:a.rs a.rs:1 files=1 warn=3",
+            "I prod a.rs:1 files=1 warn=3",
+            "I check a.rs:3 files=1 warn=3",
+            "O check a.rs:3 files=1 warn=3",
+        ]
+    );
+}
+
+#[test]
+fn a_test_file_is_left_out_unless_the_metric_reads_test_code() {
+    let source = "fn check() {}\n";
+    let whole_file = 0..source.len();
+    let files = [with_tests("t.rs", source, vec![whole_file])];
+    let registry = registry_reading([
+        ("E", Scope::PerFile, TestCode::Exclude),
+        ("I", Scope::PerFile, TestCode::Include),
+        ("O", Scope::PerFile, TestCode::Only),
+        ("U", Scope::PerUnit, TestCode::Exclude),
+    ]);
+    assert_eq!(
+        render(&run_metrics(&registry, &files)),
+        [
+            "I file:t.rs t.rs:1 files=1 warn=3",
+            "O file:t.rs t.rs:1 files=1 warn=3",
+        ]
+    );
+}
+
+#[test]
+fn per_file_metrics_reading_only_test_code_keep_the_findings_on_its_lines() {
+    let source = "fn a() {}\n#[cfg(test)]\nmod t {\n}\nfn b() {}\n";
+    let tests = source.find("#[cfg").unwrap()..source.find("fn b").unwrap();
+    let files = [
+        with_tests("a.rs", source, vec![tests]),
+        analyzed("b.rs", "fn c() {}\n"),
+    ];
+    let mut registry = Registry::new();
+    for (id, test_code) in [("I", TestCode::Include), ("O", TestCode::Only)] {
+        registry.register(Box::new(EveryLine { id, test_code }));
+    }
+    assert_eq!(
+        lines(&run_metrics(&registry, &files)),
+        [
+            "a.rs:1 I", "a.rs:2 I", "a.rs:2 O", "a.rs:3 I", "a.rs:3 O", "a.rs:4 I", "a.rs:4 O",
+            "a.rs:5 I", "b.rs:1 I",
+        ]
+    );
 }

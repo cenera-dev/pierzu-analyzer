@@ -1,7 +1,8 @@
 //! Runs the registered metrics over analyzed files and returns their findings in a stable order.
 
 use crate::{
-    AnalyzedFile, Ctx, Finding, Location, Metric, MetricConfig, RepoPath, Scope, Severity, Unit,
+    AnalyzedFile, Ctx, Finding, Location, Metric, MetricConfig, RepoPath, Scope, Severity,
+    TestCode, Unit,
 };
 use rayon::prelude::*;
 
@@ -30,30 +31,35 @@ impl Registry {
         self.entries.push(Entry { metric, config });
     }
 
-    fn run<'a>(&'a self, scope: Scope, base: Ctx<'a>) -> impl Iterator<Item = Finding> + 'a {
+    fn of_scope(&self, scope: Scope) -> impl Iterator<Item = &Entry> {
         self.entries
             .iter()
             .filter(move |entry| entry.metric.scope() == scope)
-            .flat_map(move |entry| {
-                entry.metric.run(&Ctx {
-                    config: &entry.config,
-                    ..base
-                })
-            })
+    }
+}
+
+impl Entry {
+    fn run(&self, base: Ctx) -> Vec<Finding> {
+        self.metric.run(&Ctx {
+            config: &self.config,
+            ..base
+        })
     }
 }
 
 /// Runs every metric of `registry` on `files` and returns the findings sorted by file, line, metric (then unit,
 /// fingerprint and message), so the output is the same on every run whatever the thread scheduling.
 ///
-/// Units that are not [measurable](AnalyzedFile::is_measurable) are skipped; a file with parse errors gets one
+/// Each metric gets the units its [`TestCode`] accepts that hold no parse error; a file with parse errors gets one
 /// `PZ-PARSE` Info. `PerDiff` metrics don't run yet: there is no diff to give them.
 pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> {
     let mut findings: Vec<Finding> = files
         .par_iter()
         .flat_map_iter(|file| run_on_file(registry, file, files))
         .collect();
-    findings.extend(registry.run(Scope::CrossFile, unconfigured(None, None, files)));
+    for entry in registry.of_scope(Scope::CrossFile) {
+        findings.extend(entry.run(unconfigured(None, None, files)));
+    }
     findings.par_sort_unstable_by(|a, b| sort_key(a).cmp(&sort_key(b)));
     findings
 }
@@ -89,22 +95,48 @@ fn run_on_file(
     file: &AnalyzedFile,
     all_files: &[AnalyzedFile],
 ) -> Vec<Finding> {
-    let measurable = file.units().iter().filter(|unit| file.is_measurable(unit));
-    let mut findings: Vec<Finding> = measurable
-        .flat_map(|unit| {
-            registry.run(
-                Scope::PerUnit,
-                unconfigured(Some(file), Some(unit), all_files),
-            )
-        })
-        .collect();
-    if file
-        .file_unit()
-        .is_some_and(|unit| file.is_measurable(unit))
-    {
-        findings.extend(registry.run(Scope::PerFile, unconfigured(Some(file), None, all_files)));
+    let per_unit: Vec<&Entry> = registry.of_scope(Scope::PerUnit).collect();
+    let mut findings = Vec::new();
+    for unit in file.units() {
+        let accepts = |entry: &&&Entry| entry.metric.test_code().accepts(unit.is_test);
+        if !per_unit.iter().any(|entry| accepts(&entry)) || !file.is_readable(unit) {
+            continue;
+        }
+        for entry in per_unit.iter().filter(accepts) {
+            findings.extend(entry.run(unconfigured(Some(file), Some(unit), all_files)));
+        }
+    }
+    if let Some(file_unit) = file.file_unit().filter(|unit| file.is_readable(unit)) {
+        for entry in registry.of_scope(Scope::PerFile) {
+            findings.extend(run_per_file(entry, file, file_unit, all_files));
+        }
     }
     findings.extend(parse_error_finding(file));
+    findings
+}
+
+/// A file unit is test code only when the whole file is, so a metric reading test code only runs on every file
+/// holding some and keeps the findings on its lines; one on a line of production code (a whole-file result on
+/// line 1, say) is dropped.
+fn run_per_file(
+    entry: &Entry,
+    file: &AnalyzedFile,
+    file_unit: &Unit,
+    all_files: &[AnalyzedFile],
+) -> Vec<Finding> {
+    let test_code = entry.metric.test_code();
+    let runs = match test_code {
+        TestCode::Exclude => !file_unit.is_test,
+        TestCode::Include => true,
+        TestCode::Only => file.has_test_code(),
+    };
+    if !runs {
+        return Vec::new();
+    }
+    let mut findings = entry.run(unconfigured(Some(file), None, all_files));
+    if let TestCode::Only = test_code {
+        findings.retain(|finding| file.is_test_line(finding.line()));
+    }
     findings
 }
 
