@@ -1,6 +1,7 @@
 //! Cyclomatic complexity: 1 + the decision points of a function (closures and lambdas included, nested
 //! functions and macro arguments excluded).
 
+use crate::construct_walk::FunctionTree;
 use crate::threshold;
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Thresholds};
 use pierzu_lang::{Syntax, next_outside_subtree};
@@ -37,23 +38,23 @@ impl Metric for Cyclomatic {
             self,
             ctx,
             "cyclomatic complexity",
-            |language, file, unit| complexity(language.syntax(), file.node(unit)),
+            |language, file, unit| complexity(language.syntax(), &FunctionTree::of(file, unit)),
         )
     }
 }
 
-fn complexity(syntax: &dyn Syntax, function: Node) -> usize {
+fn complexity(syntax: &dyn Syntax, function: &FunctionTree) -> usize {
     let mut total = 1;
-    let mut cursor = function.walk();
+    let mut cursor = function.node.walk();
     let mut more = cursor.goto_first_child();
     while more {
         let node = cursor.node();
-        let opaque = syntax.is_opaque(node);
-        if !opaque {
+        let owned = function.owns(syntax, node);
+        if owned {
             total += decisions(syntax, node);
         }
-        more =
-            (!opaque && cursor.goto_first_child()) || next_outside_subtree(&mut cursor, function);
+        more = (owned && cursor.goto_first_child())
+            || next_outside_subtree(&mut cursor, function.node);
     }
     total
 }
@@ -77,7 +78,7 @@ mod tests {
         ];
         for (fixture, expected) in cases {
             let found = function_values("CX-01", fixture, |language, file, unit| {
-                complexity(language.syntax(), file.node(unit))
+                complexity(language.syntax(), &FunctionTree::of(file, unit))
             });
             assert_eq!(found.len(), 1, "{fixture}: {found:?}");
             assert_eq!(found[0].1, expected, "{fixture}");

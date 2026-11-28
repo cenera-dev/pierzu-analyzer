@@ -51,7 +51,7 @@ impl Metric for SwallowedErrors {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        presence::findings(self, ctx, Pattern::SwallowedErrors, |found| {
+        presence::pattern_findings(self, ctx, Pattern::SwallowedErrors, |found| {
             !found
                 .callee
                 .as_deref()

@@ -7,7 +7,6 @@ mod cyclomatic_complexity;
 mod exact_clones;
 mod file_length;
 mod function_length;
-mod line_findings;
 mod lint_suppressions;
 mod nesting_depth;
 mod panicking_shortcuts;

@@ -2,7 +2,7 @@
 //! (`queries/<language>/<rule>.scm`), so the metric reporting the matches never names a node kind.
 
 use crate::{LANGUAGES, Language, next_outside_subtree};
-use pierzu_core::Severity;
+use pierzu_core::{CodeRegion, ParsedFile, Severity};
 use regex::Regex;
 use std::ops::Range;
 use std::sync::OnceLock;
@@ -140,18 +140,19 @@ impl PatternQuery {
         })
     }
 
-    /// The matches inside `node` (whose tree was parsed from `source`), in source order, without those starting
-    /// in `skip` or inside excluded code (around `node` too).
-    pub fn matches<'a>(
-        &'a self,
-        node: Node<'a>,
-        source: &'a str,
-        skip: &[Range<usize>],
-    ) -> Vec<PatternMatch<'a>> {
-        let mut marked = self.marks_around(node, source);
+    /// The matches of `file` starting in `code`, in source order, without those inside excluded code.
+    pub fn matches<'a>(&'a self, file: &'a ParsedFile, code: &CodeRegion) -> Vec<PatternMatch<'a>> {
+        let source = file.source();
+        let span = code.span();
+        let root = file.tree().root_node();
+        let around = root
+            .descendant_for_byte_range(span.start, span.end)
+            .unwrap_or(root);
+        let mut marked = self.marks_around(around, source);
         let mut candidates = Vec::new();
         let mut cursor = QueryCursor::new();
-        let mut matches = cursor.matches(&self.query, node, source.as_bytes());
+        cursor.set_byte_range(span.clone());
+        let mut matches = cursor.matches(&self.query, around, source.as_bytes());
         while let Some(found) = matches.next() {
             let captures = found.captures();
             match &self.roles[found.pattern_index] {
@@ -181,7 +182,7 @@ impl PatternQuery {
             .filter_map(|(captures, report)| {
                 let node = captured(&captures, self.captures.matched).next()?;
                 let start = node.start_byte();
-                if skip.iter().any(|range| range.contains(&start)) || is_excluded(start) {
+                if !code.contains(start) || is_excluded(start) {
                     return None;
                 }
                 let keys: Vec<&str> = captured(&captures, self.captures.key).map(text).collect();
@@ -403,11 +404,33 @@ mod tests {
         assert!(check("(const_item) @exclude").is_ok());
     }
 
+    fn whole(file: &ParsedFile) -> CodeRegion {
+        (0..file.source().len()).into()
+    }
+
+    #[test]
+    fn only_matches_starting_in_the_code_count() {
+        let query = PatternQuery::new(&Rust, PANICS_OUTSIDE_CONSTS).unwrap();
+        let code = "fn f() { panic!(\"a\"); fn g() { panic!(\"b\"); } panic!(\"c\"); }\n";
+        let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
+        let g = code.find("fn g").unwrap()..code.find(" panic!(\"c").unwrap();
+        let outside_g = CodeRegion::new(0..code.len(), [g.clone()]);
+        let keys = |region: &CodeRegion| -> Vec<String> {
+            query
+                .matches(&file, region)
+                .into_iter()
+                .map(|found| found.key)
+                .collect()
+        };
+        assert_eq!(keys(&outside_g), ["panic!(\"a\")", "panic!(\"c\")"]);
+        assert_eq!(keys(&g.into()), ["panic!(\"b\")"]);
+    }
+
     fn keys(language: &'static dyn Language, query: &str, code: &str) -> Vec<String> {
         let query = PatternQuery::new(language, query).unwrap();
         let file = parse_source(language, "a".into(), code.to_owned()).unwrap();
         query
-            .matches(file.tree().root_node(), file.source(), &[])
+            .matches(&file, &whole(&file))
             .into_iter()
             .map(|found| found.key)
             .collect()
@@ -436,12 +459,8 @@ mod tests {
         let query = PatternQuery::new(&Rust, PANICS_OUTSIDE_CONSTS).unwrap();
         let code = "const F: fn() = { fn g() { panic!(\"x\") } g };\n";
         let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
-        let g = file
-            .tree()
-            .root_node()
-            .descendant_for_byte_range(code.find("fn g").unwrap(), code.find(" g }").unwrap())
-            .unwrap();
-        assert!(query.matches(g, file.source(), &[]).is_empty());
+        let g = code.find("fn g").unwrap()..code.find(" g }").unwrap();
+        assert!(query.matches(&file, &g.into()).is_empty());
     }
 
     #[test]
@@ -462,7 +481,7 @@ mod tests {
         .unwrap();
         let file = parse_source(language, "a".into(), code.to_owned()).unwrap();
         query
-            .matches(file.tree().root_node(), file.source(), &[])
+            .matches(&file, &whole(&file))
             .into_iter()
             .map(|found| {
                 found
@@ -486,7 +505,7 @@ mod tests {
         let query = PatternQuery::new(&Cpp, query).unwrap();
         let file = parse_source(&Cpp, "a.cpp".into(), code.to_owned()).unwrap();
         let lines: Vec<usize> = query
-            .matches(file.tree().root_node(), file.source(), &[])
+            .matches(&file, &whole(&file))
             .iter()
             .map(|found| found.node.start_position().row + 1)
             .collect();

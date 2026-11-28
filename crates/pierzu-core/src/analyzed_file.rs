@@ -1,4 +1,6 @@
-use crate::{Location, ParsedFile, RepoPath, SuppressionComment, Unit, UnitKind, mark_test_units};
+use crate::{
+    CodeRegion, Location, ParsedFile, RepoPath, SuppressionComment, Unit, UnitKind, mark_test_units,
+};
 use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
 
@@ -101,6 +103,54 @@ impl AnalyzedFile {
                 .descendant_for_byte_range(unit.node_bytes.start, unit.node_bytes.end)
                 .unwrap_or(root),
         }
+    }
+
+    /// The bytes that belong to `unit`: its span without the functions nested in it. The file unit has only
+    /// what is outside every function and outside test code.
+    pub fn code_of(&self, unit: &Unit) -> CodeRegion {
+        let from = self
+            .units
+            .partition_point(|other| other.bytes.start < unit.bytes.start);
+        let mut covered = unit.bytes.start;
+        let nested = self.units[from..]
+            .iter()
+            .take_while(|other| other.bytes.start < unit.bytes.end)
+            .filter(|other| {
+                other.kind == UnitKind::Function
+                    && other.bytes != unit.bytes
+                    && other.bytes.end <= unit.bytes.end
+            })
+            .filter(|other| {
+                let outermost = other.bytes.start >= covered;
+                covered = covered.max(other.bytes.end);
+                outermost
+            })
+            .map(|other| other.bytes.clone());
+        let tests = match unit.kind {
+            UnitKind::File => &self.test_ranges[..],
+            UnitKind::Function => &[],
+        };
+        CodeRegion::new(unit.bytes.clone(), nested.chain(tests.iter().cloned()))
+    }
+
+    /// The whole file without its test code.
+    pub fn production_code(&self) -> CodeRegion {
+        CodeRegion::new(
+            0..self.parsed.source().len(),
+            self.test_ranges.iter().cloned(),
+        )
+    }
+
+    /// The index in [`units`](Self::units) of the function nested deepest around `bytes`. Units are in source
+    /// order, so it is the last one that starts by `bytes` and contains them.
+    pub fn innermost_function(&self, bytes: &Range<usize>) -> Option<usize> {
+        let before = self
+            .units
+            .partition_point(|unit| unit.bytes.start <= bytes.start);
+        (0..before).rev().find(|&index| {
+            let unit = &self.units[index];
+            unit.kind == UnitKind::Function && bytes.end <= unit.bytes.end
+        })
     }
 
     /// Whether a metric that leaves test code out may measure `unit`: not test code, and no parse error inside

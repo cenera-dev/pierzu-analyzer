@@ -4,7 +4,6 @@
 use crate::threshold;
 use pierzu_core::{AnalyzedFile, Ctx, Finding, Metric, MetricConfig, Scope, Thresholds, Unit};
 use pierzu_lang::{CodeLines, Language};
-use std::ops::Range;
 
 pub struct FunctionLength;
 
@@ -38,20 +37,8 @@ impl Metric for FunctionLength {
 }
 
 fn length(language: &dyn Language, file: &AnalyzedFile, unit: &Unit) -> usize {
-    let lines = CodeLines::within(language, file.parsed(), unit.bytes.clone());
-    lines.count(unit.bytes.clone(), &nested_functions(file, unit))
-}
-
-/// The functions inside `unit`: units are in source order (the file unit first, starting at 0), so they are the
-/// ones right after it that start before it ends.
-fn nested_functions(file: &AnalyzedFile, unit: &Unit) -> Vec<Range<usize>> {
-    let units = file.units();
-    let after = units.partition_point(|other| other.bytes.start <= unit.bytes.start);
-    units[after..]
-        .iter()
-        .take_while(|other| other.bytes.start < unit.bytes.end)
-        .map(|other| other.bytes.clone())
-        .collect()
+    let code = file.code_of(unit);
+    CodeLines::within(language, file.parsed(), code.span().clone()).count(&code)
 }
 
 #[cfg(test)]

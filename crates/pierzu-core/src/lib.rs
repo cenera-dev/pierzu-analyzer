@@ -1,6 +1,7 @@
 //! Language-neutral models and engine: units, findings, the Metric trait, fingerprints, suppressions.
 
 mod analyzed_file;
+mod code_region;
 mod engine;
 mod finding;
 mod fingerprint;
@@ -12,6 +13,7 @@ mod suppression;
 mod unit;
 
 pub use analyzed_file::AnalyzedFile;
+pub use code_region::CodeRegion;
 pub use engine::{PARSE_ERROR, Registry, run_metrics};
 pub use finding::{Finding, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};

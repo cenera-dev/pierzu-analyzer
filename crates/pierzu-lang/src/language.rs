@@ -173,6 +173,32 @@ mod tests {
     }
 
     #[test]
+    fn a_unit_owns_its_code_without_nested_functions_and_test_code() {
+        let source = "fn outer() {\n    #[inline]\n    fn inner() {}\n}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n";
+        let parsed = crate::parse_source(&Rust, "src/a.rs".into(), source.to_owned()).unwrap();
+        let file = Rust.analyze(RepoPath::new("src/a.rs").unwrap(), parsed);
+        let [file_unit, outer, inner, test] = file.units() else {
+            panic!("{:?}", file.units());
+        };
+        let inner_span = source.find("#[inline]").unwrap()..source.find("}\n}").unwrap() + 1;
+        let tests_span = source.find("#[cfg(test)]").unwrap()..source.len() - 1;
+        assert_eq!(inner.bytes, inner_span);
+        assert_eq!(file.code_of(outer).holes(), [inner_span]);
+        assert_eq!(
+            file.code_of(file_unit).holes(),
+            [outer.bytes.clone(), tests_span]
+        );
+        assert!(file.code_of(test).holes().is_empty());
+        let body = source.find("{}").unwrap();
+        assert_eq!(file.innermost_function(&(body..body + 2)), Some(2));
+        assert_eq!(file.innermost_function(&(0..1)), Some(1));
+        assert_eq!(
+            file.innermost_function(&(source.len() - 1..source.len())),
+            None
+        );
+    }
+
+    #[test]
     fn other_files_have_no_language() {
         for path in ["README.md", "Makefile", "a.c", ".rs", "a.rs.bak"] {
             assert_eq!(name_for(path), None, "{path}");

@@ -20,6 +20,6 @@ impl Metric for UnsafeCode {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        presence::findings(self, ctx, Pattern::UnsafeCode, |_| true)
+        presence::pattern_findings(self, ctx, Pattern::UnsafeCode, |_| true)
     }
 }

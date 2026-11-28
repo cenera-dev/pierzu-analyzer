@@ -1,6 +1,6 @@
 //! Lint suppressions: attributes, pragmas and comments that switch a lint or warning off, test code included.
 
-use crate::line_findings::{self, LineMatch, file_and_language};
+use crate::presence::{LineMatch, file_and_language, file_findings};
 use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, TestCode};
 use pierzu_lang::SuppressionKind;
 
@@ -44,6 +44,6 @@ impl Metric for LintSuppressions {
                 }
             })
             .collect();
-        line_findings::findings(self, file, matches)
+        file_findings(self, file, matches)
     }
 }

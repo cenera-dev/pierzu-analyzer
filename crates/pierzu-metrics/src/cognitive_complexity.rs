@@ -2,7 +2,7 @@
 //! `else` / `else if` and labeled jumps cost 1, each run of the same boolean operator costs 1, and a function
 //! that calls itself costs 1 more.
 
-use crate::construct_walk::{Visited, walk_nesting};
+use crate::construct_walk::{FunctionTree, Visited, walk_nesting};
 use crate::threshold;
 use pierzu_core::{AnalyzedFile, Ctx, Finding, Metric, MetricConfig, Scope, Thresholds, Unit};
 use pierzu_lang::{BooleanOperator, ConstructKind, Language, Syntax};
@@ -41,7 +41,7 @@ impl Metric for Cognitive {
 
 fn complexity(language: &dyn Language, file: &AnalyzedFile, unit: &Unit) -> usize {
     let syntax = language.syntax();
-    let function = file.node(unit);
+    let function = FunctionTree::of(file, unit);
     let source = file.parsed().source();
     let own_name = unit
         .name
@@ -50,14 +50,14 @@ fn complexity(language: &dyn Language, file: &AnalyzedFile, unit: &Unit) -> usiz
     let own_path: Vec<&str> = own_name.split("::").collect();
     let mut total = 0;
     let mut recursive = false;
-    walk_nesting(syntax, function, nests, |visited| {
+    walk_nesting(syntax, &function, nests, |visited| {
         if let Some(construct) = &visited.construct {
             total += increment(construct.kind, visited.level);
         }
         total += usize::from(syntax.is_labeled_jump(visited.node));
         total += boolean_sequences(syntax, visited);
         recursive =
-            recursive || syntax.is_recursive_call(function, &own_path, visited.node, source);
+            recursive || syntax.is_recursive_call(function.node, &own_path, visited.node, source);
     });
     total + usize::from(recursive)
 }

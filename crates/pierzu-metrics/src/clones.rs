@@ -2,7 +2,7 @@
 //! their groups by token stream, the maximality rule, and the findings of a group.
 
 use crate::threshold;
-use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, Thresholds, Unit, UnitKind};
+use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, Thresholds, Unit};
 use pierzu_lang::{CodeLines, Language, Stream, Token, language_named, tokens};
 use rayon::prelude::*;
 use sha1::{Digest, Sha1};
@@ -99,14 +99,16 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
         let bytes = node.byte_range();
         let mut enclosing = parent;
         if syntax.is_block(node)
-            && let Some(unit) = owner(file, &measurable, &bytes)
+            && let Some(owner) = file
+                .innermost_function(&bytes)
+                .filter(|&owner| measurable[owner])
         {
             let tokens = within(&tokens, &bytes);
-            if tokens.len() >= MIN_TOKENS && lines.count(bytes, &[]) >= MIN_LOC {
+            if tokens.len() >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LOC {
                 enclosing = Some(fragments.len());
                 fragments.push(Fragment {
                     file,
-                    unit,
+                    unit: &file.units()[owner],
                     line: node.start_position().row + 1,
                     parent,
                     exact_hash: hash(tokens, Stream::Exact),
@@ -122,24 +124,6 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
         stack[start..].reverse();
     }
     fragments
-}
-
-/// The innermost function holding `bytes`, when it is measurable. Units are in source order, so the innermost
-/// is the last one that starts before `bytes` and contains it.
-fn owner<'a>(
-    file: &'a AnalyzedFile,
-    measurable: &[bool],
-    bytes: &Range<usize>,
-) -> Option<&'a Unit> {
-    let units = file.units();
-    let before = units.partition_point(|unit| unit.bytes.start <= bytes.start);
-    let index = (0..before).rev().find(|&index| {
-        let unit = &units[index];
-        unit.kind == UnitKind::Function
-            && unit.node_bytes.start <= bytes.start
-            && bytes.end <= unit.node_bytes.end
-    })?;
-    measurable[index].then_some(&units[index])
 }
 
 /// The tokens starting inside `bytes`; `tokens` are in source order.

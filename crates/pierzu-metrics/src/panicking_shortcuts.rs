@@ -28,6 +28,6 @@ impl Metric for PanickingShortcuts {
         if in_build_script {
             return Vec::new();
         }
-        presence::findings(self, ctx, Pattern::PanickingShortcuts, |_| true)
+        presence::pattern_findings(self, ctx, Pattern::PanickingShortcuts, |_| true)
     }
 }

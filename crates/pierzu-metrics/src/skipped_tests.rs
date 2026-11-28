@@ -1,7 +1,7 @@
 //! Skipped tests: tests marked to be left out, tests that skip themselves, and tests left in comments. Runs on
 //! test code only.
 
-use crate::line_findings::{self, LineMatch, file_and_language};
+use crate::presence::{LineMatch, file_and_language, file_findings};
 use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, TestCode};
 use pierzu_lang::{Skip, SkippedTest};
 
@@ -38,7 +38,7 @@ impl Metric for SkippedTests {
                 message: message(found),
             })
             .collect();
-        line_findings::findings(self, file, matches)
+        file_findings(self, file, matches)
     }
 }
 

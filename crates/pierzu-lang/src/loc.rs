@@ -2,7 +2,7 @@
 //! comment. Doc comments are comments; a `//` inside a string is code.
 
 use crate::{Language, language_named};
-use pierzu_core::{AnalyzedFile, ParsedFile};
+use pierzu_core::{AnalyzedFile, CodeRegion, ParsedFile};
 use std::ops::Range;
 
 /// Counts the lines of code of byte ranges of one file, inside the range it was built for. It finds the comments
@@ -30,26 +30,24 @@ impl<'a> CodeLines<'a> {
         }
     }
 
-    /// Lines with code inside `bytes`, not counting code inside `excluded` (nested functions, test code). `bytes`
-    /// must lie inside the range the counter was built for. Range bounds are node or line boundaries of the file,
-    /// so they fall on characters.
-    pub fn count(&self, bytes: Range<usize>, excluded: &[Range<usize>]) -> usize {
+    /// Lines with code in `region`, which must lie inside the range the counter was built for. Region bounds are
+    /// node or line boundaries of the file, so they fall on characters.
+    pub fn count(&self, region: &CodeRegion) -> usize {
+        let bytes = region.span();
         debug_assert!(
             self.within.start <= bytes.start && bytes.end <= self.within.end,
             "a counter only knows the comments of its own range"
         );
         let on_char = |at: usize| self.source.is_char_boundary(at.min(self.source.len()));
         debug_assert!(
-            std::iter::once(&bytes)
-                .chain(excluded)
+            std::iter::once(bytes)
+                .chain(region.holes())
                 .all(|range| on_char(range.start) && on_char(range.end)),
             "byte ranges must fall on characters"
         );
         let end = bytes.end.min(self.source.len());
-        let mut excluded = excluded.to_vec();
-        excluded.sort_unstable_by_key(|range| range.start);
-        let mut comments = self.comments_in(&bytes).iter().peekable();
-        let mut excluded = excluded.iter().peekable();
+        let mut comments = self.comments_in(bytes).iter().peekable();
+        let mut excluded = region.holes().iter().peekable();
         let mut lines = 0;
         let mut at = bytes.start;
         while at < end {
@@ -124,7 +122,7 @@ fn comments(language: &dyn Language, file: &ParsedFile, bytes: &Range<usize>) ->
 pub fn production_loc(file: &AnalyzedFile) -> usize {
     let parsed = file.parsed();
     language_named(parsed.language()).map_or(0, |language| {
-        CodeLines::new(language, parsed).count(0..parsed.source().len(), file.test_ranges())
+        CodeLines::new(language, parsed).count(&file.production_code())
     })
 }
 
@@ -140,7 +138,7 @@ mod tests {
 
     fn loc(language: &dyn Language, source: &str) -> usize {
         let file = parse(language, source);
-        CodeLines::new(language, &file).count(0..source.len(), &[])
+        CodeLines::new(language, &file).count(&(0..source.len()).into())
     }
 
     #[test]
@@ -202,15 +200,18 @@ mod tests {
         let file = parse(&Rust, source);
         let lines = CodeLines::new(&Rust, &file);
         let b = source.find("fn b").unwrap();
-        assert_eq!(lines.count(0..b, &[]), 3);
-        assert_eq!(lines.count(b..source.len(), &[]), 1);
+        assert_eq!(lines.count(&(0..b).into()), 3);
+        assert_eq!(lines.count(&(b..source.len()).into()), 1);
         let one = source.find("1;").unwrap();
         let statement = one..one + 2;
         assert_eq!(
-            lines.count(0..source.len(), std::slice::from_ref(&statement)),
+            lines.count(&CodeRegion::new(0..source.len(), [statement])),
             3
         );
-        assert_eq!(lines.count(0..source.len(), &[0..b, 0..1]), 1);
+        assert_eq!(
+            lines.count(&CodeRegion::new(0..source.len(), [0..b, 0..1])),
+            1
+        );
     }
 
     #[test]
@@ -219,7 +220,7 @@ mod tests {
         let file = parse(&Rust, source);
         let b = source.find("/* b").unwrap();
         let lines = CodeLines::within(&Rust, &file, b..source.len());
-        assert_eq!(lines.count(b..source.len(), &[]), 3);
+        assert_eq!(lines.count(&(b..source.len()).into()), 3);
         assert_eq!(lines.comments.len(), 3);
     }
 

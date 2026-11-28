@@ -21,6 +21,6 @@ impl Metric for Stubs {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        presence::findings(self, ctx, Pattern::Stubs, |_| true)
+        presence::pattern_findings(self, ctx, Pattern::Stubs, |_| true)
     }
 }

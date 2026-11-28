@@ -1,7 +1,7 @@
 //! Nesting depth: how many control-flow bodies the deepest code of a function sits in. The function body is
 //! depth 0; an `else if` is a sibling of its `if`, not nested in it.
 
-use crate::construct_walk::walk_nesting;
+use crate::construct_walk::{FunctionTree, walk_nesting};
 use crate::threshold;
 use pierzu_core::{AnalyzedFile, Ctx, Finding, Metric, MetricConfig, Scope, Thresholds, Unit};
 use pierzu_lang::{ConstructKind, Language};
@@ -41,7 +41,8 @@ impl Metric for NestingDepth {
 /// nests).
 fn deepest(language: &dyn Language, file: &AnalyzedFile, unit: &Unit) -> (usize, usize) {
     let (mut max, mut line) = (0, unit.name_line);
-    walk_nesting(language.syntax(), file.node(unit), nests, |visited| {
+    let function = FunctionTree::of(file, unit);
+    walk_nesting(language.syntax(), &function, nests, |visited| {
         let Some(construct) = &visited.construct else {
             return;
         };
