@@ -2,6 +2,9 @@
 
 This page shows how to accept the findings that you have now, and fail only on new or worse findings.
 
+> **Experimental.** The baseline has known problems (see [Known limits](known-limits.md#baseline)). Do not use it
+> to decide if a pull request can be merged. The file format will change.
+
 A **baseline** is a list of accepted findings. The **ratchet** compares the findings of the current code with the
 baseline. The code can get better, but it cannot get worse.
 
@@ -25,7 +28,7 @@ Pierzu writes `.pierzu/baseline.json` in the root of the git repository. The fil
 {
   "version": 1,
   "tool_version": "0.1.0",
-  "commit": "13db6af11fa06da26483118c30b5e2b45f04b0b8",
+  "commit": "486d6f7de7135528c872eb4386a695937daaf15e",
   "metrics": {
     "CX-01": 1,
     "CX-02": 1,
@@ -66,7 +69,7 @@ pierzu check .
 ...
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
 health 89/100
-ratchet: 0 new, 0 worse, 0 improved, 0 fixed
+ratchet (experimental): 0 new, 0 worse, 0 improved, 0 fixed
 ratchet passed
 ```
 
@@ -96,7 +99,7 @@ src/orders.rs: health 85/100
 src/prices.rs: health 91/100
 8 findings (0 errors, 8 warnings, 0 info) in 3 files
 health 88/100
-ratchet: 1 new, 1 worse, 0 improved, 0 fixed
+ratchet (experimental): 1 new, 1 worse, 0 improved, 0 fixed
   new: src/orders.rs:40 ER-02 orders::last_item: 1
   worse: src/orders.rs:7 CX-01 orders::shipping_cost: 11 -> 12
 ratchet failed
@@ -133,14 +136,17 @@ example `EH-02`) on that file. When the file has a parse error at the time of th
 entry for these findings. When you repair the syntax error, they are new:
 
 ```text
-ratchet: 1 new, 0 worse, 0 improved, 0 fixed
+ratchet (experimental): 3 new, 0 worse, 0 improved, 0 fixed
   new: src/orders.rs:7 CX-01 orders::shipping_cost: 11
+  new: src/orders.rs:7 CX-02 orders::shipping_cost: 23
+  new: src/orders.rs:13 CX-03 orders::shipping_cost: 5
 ratchet failed
 ```
 
 Fix the finding, or accept it with `pierzu baseline .`.
 
-If a file gets a parse error later, Pierzu keeps its entries. A `pierzu-ignore PZ-PARSE` comment does not change this.
+If a file gets a parse error later, Pierzu keeps its entries, with some exceptions
+([Known limits](known-limits.md#baseline)). A `pierzu-ignore PZ-PARSE` comment does not change this.
 
 ### Exception that never fails
 
@@ -149,12 +155,13 @@ If a file gets a parse error later, Pierzu keeps its entries. A `pierzu-ignore P
   baseline has version 0 of `CX-01`, and the current Pierzu has version 1:
 
   ```text
-  ratchet: 0 new, 0 worse, 0 improved, 0 fixed
+  ratchet (experimental): 0 new, 0 worse, 0 improved, 0 fixed
     notice: CX-01 changed from version 0 to 1: its findings are compared but never fail; re-baseline with `pierzu baseline .`
   ratchet passed
   ```
 
-  Run `pierzu baseline .` and commit the file.
+  Run `pierzu baseline .` and commit the file. If it stops with `changed version`, see
+  [Known limits](known-limits.md#baseline).
 
 ## A change that makes the code better
 
@@ -167,7 +174,7 @@ pierzu check .
 ```text
 ...
 health 90/100
-ratchet: 0 new, 0 worse, 0 improved, 1 fixed
+ratchet (experimental): 0 new, 0 worse, 0 improved, 1 fixed
   fixed: src/prices.rs EH-02 prices: 1
 ratchet passed
 ```
@@ -202,9 +209,11 @@ To write the baseline for one folder, give the folder:
 pierzu baseline src/legacy
 ```
 
-Pierzu keeps the entries of the other folders as they are.
+Pierzu keeps the entries of the other folders as they are, but it can lose clone entries (`DU-01`, `DU-02`). Prefer
+`pierzu baseline .`.
 
-Pierzu does not write a baseline when it cannot read some files. Thus their accepted findings are not lost.
+Pierzu does not write a baseline when it cannot read some source files. Thus their accepted findings are not lost.
+This does not include files that a mistake in a `.gitignore` file hides.
 
 ## What the ratchet compares with
 

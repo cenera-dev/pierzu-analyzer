@@ -3,7 +3,7 @@
 This page shows how to accept one finding in the code with a `// pierzu-ignore` comment.
 
 Use a suppression only when the code is correct and a change makes it worse. Always give the reason. To accept
-many old findings at once, use a baseline (see [Baseline and ratchet](baseline-and-ratchet.md)). To accept a metric
+many old findings at once, there is an experimental baseline (see [Baseline and ratchet](baseline-and-ratchet.md)). To accept a metric
 in a full file, use `allow_in` (see [Configuration](configuration.md)).
 
 ## Suppress a finding on one line

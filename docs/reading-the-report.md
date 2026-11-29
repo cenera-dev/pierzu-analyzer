@@ -99,7 +99,7 @@ health 89/100
 When there is a baseline, the report ends with the ratchet result:
 
 ```text
-ratchet: 1 new, 1 worse, 0 improved, 0 fixed
+ratchet (experimental): 1 new, 1 worse, 0 improved, 0 fixed
   new: src/orders.rs:40 ER-02 orders::last_item: 1
   worse: src/orders.rs:7 CX-01 orders::shipping_cost: 11 -> 12
 ratchet failed

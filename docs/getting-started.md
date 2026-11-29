@@ -158,7 +158,7 @@ pierzu check --help
 ```
 
 ```text
-Analyze the files under a path, print the findings and compare them with the baseline
+Analyze the files under a path, print the findings and compare them with the baseline (experimental)
 
 Usage: pierzu.exe check [OPTIONS] <PATH>
 
@@ -176,4 +176,5 @@ This output is from Windows, so the program name is `pierzu.exe`. On Linux and m
 
 - [Reading the report](reading-the-report.md)
 - [Baseline and ratchet](baseline-and-ratchet.md)
+- [Known limits](known-limits.md)
 - [Continuous integration](continuous-integration.md)
