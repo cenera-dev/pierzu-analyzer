@@ -142,7 +142,7 @@ src/config.rs:7: Warning suppression_problem config::host: a suppression needs a
 src/config.rs:8: Warning panicking_shortcuts config::host: `.unwrap()` panics on `None` / `Err`
 src/config.rs:12: Warning panicking_shortcuts config::user: `.unwrap()` panics on `None` / `Err`
 src/config.rs:12: Warning suppression_problem config::user: a suppression must be on its own line, directly above the code
-src/config.rs:15: Warning suppression_problem config: unknown metric panics; the metrics you can suppress are cognitive_complexity, cyclomatic_complexity, exact_clones, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unreadable_code, unsafe_code
+src/config.rs:15: Warning suppression_problem config: unknown metric panics; the metric names are cognitive_complexity, cyclomatic_complexity, exact_clones, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unreadable_code, unsafe_code
 src/config.rs:17: Info unsafe_code config::timeout: `as` cast to a number type can truncate the value
 src/config.rs:20: Info suppression_problem config: suppresses nothing: no cyclomatic_complexity finding on the code below
 ```

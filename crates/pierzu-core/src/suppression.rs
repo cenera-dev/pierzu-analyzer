@@ -220,7 +220,7 @@ impl Problem {
         if !unknown.is_empty() {
             let plural = if unknown.len() == 1 { "" } else { "s" };
             let message = format!(
-                "unknown metric{plural} {}; the metrics you can suppress are {}",
+                "unknown metric{plural} {}; the metric names are {}",
                 unknown.join(", "),
                 metrics.suppressible().join(", ")
             );
@@ -616,7 +616,7 @@ mod tests {
         let result = apply(&files, vec![finding("cognitive_complexity", "a", 2)]);
         assert_eq!(result.suppressed, 1);
         let messages: Vec<_> = result.findings.iter().map(Finding::message).collect();
-        let known = "the metrics you can suppress are cognitive_complexity, \
+        let known = "the metric names are cognitive_complexity, \
                      cyclomatic_complexity, exact_clones, \
                      panicking_shortcuts, stubs, unreadable_code";
         assert_eq!(
