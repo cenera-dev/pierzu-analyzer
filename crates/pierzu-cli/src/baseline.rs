@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// A folder or a single file. Entries of files outside it are kept as they are.
+    /// A folder or a single file. Entries of files outside it are kept, but clone entries can be lost.
     path: PathBuf,
     /// Only remove the entries whose findings are gone; never add one.
     #[arg(long)]

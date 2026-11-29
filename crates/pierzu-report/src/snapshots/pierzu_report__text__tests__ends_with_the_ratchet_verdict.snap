@@ -4,7 +4,7 @@ expression: text(&analysis)
 ---
 0 findings (0 errors, 0 warnings, 0 info) in 1 file
 health 100/100
-ratchet: 2 new, 1 worse, 1 improved, 1 fixed
+ratchet (experimental): 2 new, 1 worse, 1 improved, 1 fixed
   new: src/a.rs:3 CX-01 crate::added: 12
   new: src/a.rs:3 CX-01 crate::recounted: 11 (does not fail: see the notices)
   worse: src/a.rs:3 CX-01 crate::grown: 12 -> 15

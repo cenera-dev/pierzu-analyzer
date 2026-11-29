@@ -28,9 +28,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Analyze the files under a path, print the findings and compare them with the baseline.
+    /// Analyze the files under a path, print the findings and compare them with the baseline (experimental).
     Check(check::Args),
-    /// Write `.pierzu/baseline.json`: the findings the ratchet accepts.
+    /// Experimental, not for gating CI: write `.pierzu/baseline.json`, the findings the ratchet accepts.
     Baseline(baseline::Args),
 }
 

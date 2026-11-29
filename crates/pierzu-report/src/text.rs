@@ -47,7 +47,7 @@ pub fn text(analysis: &Analysis) -> String {
 fn ratchet(out: &mut String, comparison: &Comparison) {
     let _ = writeln!(
         out,
-        "ratchet: {} new, {} worse, {} improved, {} fixed",
+        "ratchet (experimental): {} new, {} worse, {} improved, {} fixed",
         comparison.new.len(),
         comparison.worse.len(),
         comparison.improved.len(),
