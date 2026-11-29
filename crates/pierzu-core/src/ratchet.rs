@@ -184,7 +184,7 @@ mod tests {
             Severity::Info
         };
         let basics = FindingBasics {
-            metric: "CX-01",
+            metric: "cyclomatic_complexity",
             metric_version: 1,
             location: location(unit),
             severity,
@@ -198,7 +198,7 @@ mod tests {
             .iter()
             .map(|occurrence| {
                 let basics = FindingBasics {
-                    metric: "ER-02",
+                    metric: "panicking_shortcuts",
                     metric_version: 1,
                     location: location(unit),
                     severity: Severity::Warning,
@@ -218,7 +218,10 @@ mod tests {
     }
 
     fn versions() -> BTreeMap<String, u32> {
-        BTreeMap::from([("CX-01".to_owned(), 1), ("ER-02".to_owned(), 1)])
+        BTreeMap::from([
+            ("cyclomatic_complexity".to_owned(), 1),
+            ("panicking_shortcuts".to_owned(), 1),
+        ])
     }
 
     fn baseline(findings: &[Finding]) -> Baseline {
@@ -351,7 +354,7 @@ mod tests {
     #[test]
     fn a_changed_metric_is_compared_but_never_fails() {
         let mut base = baseline(&[cyclomatic("f", 12.0)]);
-        base.metrics.insert("CX-01".to_owned(), 0);
+        base.metrics.insert("cyclomatic_complexity".to_owned(), 0);
         let head = [cyclomatic("f", 14.0), cyclomatic("g", 11.0)];
         let result = compare(&base, &head, |_| true);
         assert_eq!(result.worse.len(), 1);
@@ -360,7 +363,7 @@ mod tests {
         assert_eq!(
             result.version_changes,
             [MetricVersionChange {
-                metric: "CX-01".to_owned(),
+                metric: "cyclomatic_complexity".to_owned(),
                 baseline_version: Some(0),
                 version: 1
             }]
@@ -370,7 +373,7 @@ mod tests {
     #[test]
     fn a_metric_the_baseline_does_not_know_never_fails() {
         let mut base = baseline(&[]);
-        base.metrics.remove("ER-02");
+        base.metrics.remove("panicking_shortcuts");
         let result = compare(&base, &unwraps("f", 1), |_| true);
         assert_eq!(result.new.len(), 1);
         assert!(result.passed());
@@ -380,7 +383,7 @@ mod tests {
     #[test]
     fn unrelated_changed_metrics_are_not_mentioned() {
         let mut base = baseline(&[cyclomatic("f", 12.0)]);
-        base.metrics.insert("ER-02".to_owned(), 0);
+        base.metrics.insert("panicking_shortcuts".to_owned(), 0);
         let result = compare(&base, &[cyclomatic("f", 12.0)], |_| true);
         assert!(result.version_changes.is_empty());
     }

@@ -2,9 +2,7 @@ use crate::analysis::{Analyzed, analyze};
 use crate::baseline;
 use crate::print;
 use clap::ValueEnum;
-use pierzu_core::{
-    AnalyzedFile, BASELINE_PATH, BaselineEntry, Comparison, Finding, Health, Ratchet,
-};
+use pierzu_core::{AnalyzedFile, BaselineEntry, Comparison, Finding, Health, Ratchet};
 use pierzu_report::{Analysis, json, text};
 use std::path::PathBuf;
 
@@ -44,7 +42,7 @@ pub fn run(args: &Args) -> Result<bool, String> {
 
 /// The findings compared with `.pierzu/baseline.json` at the project root; `None` without one.
 fn compare_with_baseline(analyzed: &Analyzed) -> Result<Option<Comparison>, String> {
-    let Some(baseline) = baseline::read(&analyzed.project_root.join(BASELINE_PATH))? else {
+    let Some(baseline) = baseline::read(&analyzed.project_root)? else {
         return Ok(None);
     };
     let ratchet = Ratchet {

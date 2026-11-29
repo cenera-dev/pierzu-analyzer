@@ -68,7 +68,7 @@ mod tests {
     #[test]
     fn folder_patterns_match_every_file_below() {
         let fixtures = patterns(&["fixtures/"]);
-        assert!(fixtures.matches("fixtures/CX-01/a.rs"));
+        assert!(fixtures.matches("fixtures/cyclomatic_complexity/a.rs"));
         assert!(fixtures.matches("crates/x/fixtures/a.rs"));
         assert!(!fixtures.matches("fixtures"));
         assert!(!fixtures.matches("src/fixtures.rs"));

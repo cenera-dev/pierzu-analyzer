@@ -3,7 +3,7 @@ source: crates/pierzu-report/src/json.rs
 expression: "json(&sample::analysis(&findings, &health)).unwrap()"
 ---
 {
-  "version": 6,
+  "version": 7,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
@@ -16,7 +16,7 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
   },
   "findings": [
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
       "file": "src/a.rs",
       "line": 3,
@@ -25,10 +25,10 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 12 (threshold 10)",
-      "fingerprint": "6a581bbed042a1c3439a92176a8df888be6f394f"
+      "fingerprint": "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
       "file": "src/b.rs",
       "line": 7,
@@ -37,7 +37,7 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
       "threshold": 10.0,
       "severity": "Error",
       "message": "cyclomatic complexity 25 (threshold 10)",
-      "fingerprint": "12c319e993572b03c07169815b0bba313cbb8148"
+      "fingerprint": "8115104982da8476411e30d7c0afaa5eb8a85957"
     }
   ],
   "files": [

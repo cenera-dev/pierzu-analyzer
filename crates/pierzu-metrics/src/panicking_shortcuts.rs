@@ -9,7 +9,7 @@ pub struct PanickingShortcuts;
 
 impl Metric for PanickingShortcuts {
     fn id(&self) -> &'static str {
-        "ER-02"
+        "panicking_shortcuts"
     }
 
     fn version(&self) -> u32 {

@@ -15,7 +15,7 @@ const THRESHOLDS: Thresholds = Thresholds {
 
 impl Metric for NestingDepth {
     fn id(&self) -> &'static str {
-        "CX-03"
+        "nesting_depth"
     }
 
     fn version(&self) -> u32 {
@@ -83,26 +83,26 @@ mod tests {
     fn functions_below_the_threshold_have_their_exact_values() {
         let cases: [(&str, &[(&str, usize)]); 6] = [
             (
-                "negative/cx03_below_warn.rs",
-                &[("cx03_below_warn::sum_pos", 3)],
+                "negative/nesting_depth_below_warn.rs",
+                &[("nesting_depth_below_warn::sum_pos", 3)],
             ),
-            ("negative/cx03_below_warn.cpp", &[("sum_pos", 3)]),
+            ("negative/nesting_depth_below_warn.cpp", &[("sum_pos", 3)]),
             (
-                "negative/cx03_else_if_chain.rs",
-                &[("cx03_else_if_chain::label", 3)],
+                "negative/nesting_depth_else_if_chain.rs",
+                &[("nesting_depth_else_if_chain::label", 3)],
             ),
-            ("negative/cx03_else_if_chain.cpp", &[("label", 3)]),
-            ("negative/cx03_plain_blocks.cpp", &[("total", 3)]),
+            ("negative/nesting_depth_else_if_chain.cpp", &[("label", 3)]),
+            ("negative/nesting_depth_plain_blocks.cpp", &[("total", 3)]),
             (
-                "negative/cx03_not_counted.rs",
+                "negative/nesting_depth_not_counted.rs",
                 &[
-                    ("cx03_not_counted::outer", 2),
-                    ("cx03_not_counted::outer::inner", 3),
+                    ("nesting_depth_not_counted::outer", 2),
+                    ("nesting_depth_not_counted::outer::inner", 3),
                 ],
             ),
         ];
         for (fixture, expected) in cases {
-            let found = function_values("CX-03", fixture, depth);
+            let found = function_values("nesting_depth", fixture, depth);
             let expected: Vec<_> = expected
                 .iter()
                 .map(|(unit, value)| (unit.to_string(), *value))

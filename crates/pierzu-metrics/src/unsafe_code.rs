@@ -8,7 +8,7 @@ pub struct UnsafeCode;
 
 impl Metric for UnsafeCode {
     fn id(&self) -> &'static str {
-        "EH-01"
+        "unsafe_code"
     }
 
     fn version(&self) -> u32 {

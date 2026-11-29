@@ -101,7 +101,7 @@ impl Syntax for CppSyntax {
                 .all(|(written, own)| written == own)
     }
 
-    /// Preprocessor lines are not compared (spec C3), but the code between `#if` and `#endif` is.
+    /// Preprocessor lines are not compared, but the code between `#if` and `#endif` is.
     fn token_role(&self, node: Node, parent: Option<Node>) -> Option<TokenRole> {
         let is_preprocessor_line = matches!(
             node.kind(),
@@ -126,7 +126,7 @@ impl Syntax for CppSyntax {
     }
 
     /// Plain and defaulted parameter declarations and a C-style `...`; parameter packs (`Ts... rest`) are not
-    /// counted (the spec lists only those).
+    /// counted.
     fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>> {
         let Some(list) = parameter_list(function, source) else {
             return Vec::new();

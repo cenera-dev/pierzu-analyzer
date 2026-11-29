@@ -1,4 +1,4 @@
-//! Tests that don't run, as each language finds them (spec EH-03).
+//! Tests that don't run, as each language finds them.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkippedTest {

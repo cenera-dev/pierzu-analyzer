@@ -52,7 +52,7 @@ pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
     units
 }
 
-/// A function template's unit starts at its `template <...>` line (spec SZ-01), however many levels there are.
+/// A function template's unit starts at its `template <...>` line, however many levels there are.
 fn outermost_template(node: Node) -> Node {
     let mut start = node;
     while let Some(parent) = start

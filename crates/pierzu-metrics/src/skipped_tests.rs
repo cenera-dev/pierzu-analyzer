@@ -9,7 +9,7 @@ pub struct SkippedTests;
 
 impl Metric for SkippedTests {
     fn id(&self) -> &'static str {
-        "EH-03"
+        "skipped_tests"
     }
 
     fn version(&self) -> u32 {

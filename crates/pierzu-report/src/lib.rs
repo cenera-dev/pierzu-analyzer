@@ -54,7 +54,7 @@ pub(crate) mod sample {
     pub fn finding(file: &str, line: usize, value: f64, severity: Severity) -> Finding {
         Finding::measured(
             FindingBasics {
-                metric: "CX-01",
+                metric: "cyclomatic_complexity",
                 metric_version: 1,
                 location: Location {
                     unit: "crate::run".to_owned(),
@@ -98,7 +98,7 @@ pub(crate) mod sample {
     pub fn comparison() -> Comparison {
         let change = |unit: &str, baseline_value, value, fails| Change {
             fingerprint: format!("{unit}-fingerprint"),
-            metric: "CX-01",
+            metric: "cyclomatic_complexity",
             file: "src/a.rs".to_owned(),
             line: 3,
             unit: unit.to_owned(),
@@ -115,13 +115,13 @@ pub(crate) mod sample {
             improved: vec![change("crate::shrunk", Some(15.0), 12.5, false)],
             fixed: vec![BaselineEntry {
                 fingerprint: "gone-fingerprint".to_owned(),
-                metric: "ER-02".to_owned(),
+                metric: "panicking_shortcuts".to_owned(),
                 file: "src/b.rs".to_owned(),
                 unit: "crate::gone".to_owned(),
                 value: 1.0,
             }],
             version_changes: vec![MetricVersionChange {
-                metric: "CX-01".to_owned(),
+                metric: "cyclomatic_complexity".to_owned(),
                 baseline_version: Some(1),
                 version: 2,
             }],

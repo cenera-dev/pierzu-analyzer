@@ -28,7 +28,7 @@ pub(super) fn skipped_tests(file: &ParsedFile) -> Vec<SkippedTest> {
     found
 }
 
-/// `^\s*//\s*#\[(tokio::)?test\]` (spec EH-03), applied literally: `/// #[test]` and
+/// `^\s*//\s*#\[(tokio::)?test\]`, applied literally: `/// #[test]` and
 /// `// #[tokio::test(flavor = "..")]` don't match.
 fn is_commented_out_test(comment: &str) -> bool {
     comment

@@ -13,7 +13,7 @@ const THRESHOLDS: Thresholds = Thresholds {
 
 impl Metric for ParameterCount {
     fn id(&self) -> &'static str {
-        "SZ-03"
+        "parameter_count"
     }
 
     fn version(&self) -> u32 {
@@ -46,7 +46,7 @@ mod tests {
     use crate::test_support::function_values;
 
     fn counts(fixture: &str) -> Vec<usize> {
-        function_values("SZ-03", fixture, count)
+        function_values("parameter_count", fixture, count)
             .into_iter()
             .map(|(_, count)| count)
             .collect()
@@ -55,14 +55,20 @@ mod tests {
     #[test]
     fn functions_below_the_threshold_have_their_exact_values() {
         let cases: [(&str, &[usize]); 8] = [
-            ("negative/sz03_below_warn.rs", &[4]),
-            ("negative/sz03_below_warn.cpp", &[4]),
-            ("negative/sz03_few_params.rs", &[0, 1]),
-            ("edge/sz03_edge_self_not_counted.rs", &[4, 4, 4, 4, 4]),
-            ("edge/sz03_edge_this_not_counted.cpp", &[4]),
-            ("edge/sz03_edge_template_params_not_counted.cpp", &[4]),
-            ("edge/sz03_edge_void_params.cpp", &[0]),
-            ("edge/sz03_edge_closure_params.rs", &[0]),
+            ("negative/parameter_count_below_warn.rs", &[4]),
+            ("negative/parameter_count_below_warn.cpp", &[4]),
+            ("negative/parameter_count_few_params.rs", &[0, 1]),
+            (
+                "edge/parameter_count_edge_self_not_counted.rs",
+                &[4, 4, 4, 4, 4],
+            ),
+            ("edge/parameter_count_edge_this_not_counted.cpp", &[4]),
+            (
+                "edge/parameter_count_edge_template_params_not_counted.cpp",
+                &[4],
+            ),
+            ("edge/parameter_count_edge_void_params.cpp", &[0]),
+            ("edge/parameter_count_edge_closure_params.rs", &[0]),
         ];
         for (fixture, expected) in cases {
             assert_eq!(counts(fixture), expected, "{fixture}");

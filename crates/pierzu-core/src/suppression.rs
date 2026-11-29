@@ -1,4 +1,4 @@
-//! Inline suppressions: a `// pierzu-ignore <ID>[,<ID>]: <reason>` comment silences those metrics on the code
+//! Inline suppressions: a `// pierzu-ignore <metric>[,<metric>]: <reason>` comment silences those metrics on the code
 //! right below it.
 
 use crate::engine::{PARSE_ERROR_VERSION, sort_findings};
@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
 /// Reported for a `pierzu-ignore` comment that suppresses nothing or names an unknown metric.
-pub const BAD_SUPPRESSION: &str = "PZ-SUPPRESS";
+pub const BAD_SUPPRESSION: &str = "suppression_problem";
 pub const BAD_SUPPRESSION_VERSION: u32 = 2;
 
 /// The findings Pierzu reports itself rather than through a metric, with their versions.
@@ -35,7 +35,7 @@ pub struct SuppressionComment {
     /// the comment and the comments right under it (other suppressions, doc comments). `None` when a blank line
     /// or the end of a block comes first.
     pub code_lines: Option<RangeInclusive<usize>>,
-    /// The metric IDs it names, or why it suppresses nothing.
+    /// The metrics it names, or why it suppresses nothing.
     metrics: Result<Vec<String>, &'static str>,
 }
 
@@ -92,9 +92,11 @@ fn parse_directive(directive: &str, own_line: bool) -> Result<Vec<String>, &'sta
         .map(str::to_owned)
         .collect();
     if ids.is_empty() {
-        Err("a suppression must name the metrics it suppresses: `// pierzu-ignore <ID>: <reason>`")
+        Err(
+            "a suppression must name the metrics it suppresses: `// pierzu-ignore <metric>: <reason>`",
+        )
     } else if reason.trim().is_empty() {
-        Err("a suppression needs a reason: `// pierzu-ignore <ID>: <reason>`")
+        Err("a suppression needs a reason: `// pierzu-ignore <metric>: <reason>`")
     } else {
         Ok(ids)
     }
@@ -123,12 +125,21 @@ impl MetricIds {
             enabled: enabled.into_iter().chain(built_in).collect(),
         }
     }
+
+    /// Suppression problems are found after suppressing, so naming them has no effect.
+    fn suppressible(&self) -> Vec<&'static str> {
+        self.known
+            .iter()
+            .copied()
+            .filter(|id| *id != BAD_SUPPRESSION)
+            .collect()
+    }
 }
 
 /// Findings after inline suppressions.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Suppressed {
-    /// The findings no suppression covers, plus a `PZ-SUPPRESS` per problem suppression: a Warning when it is
+    /// The findings no suppression covers, plus a `suppression_problem` per problem suppression: a Warning when it is
     /// malformed, misplaced or names an unknown metric, an Info when it is well formed but covers no finding of
     /// an enabled metric. In the engine's order.
     pub findings: Vec<Finding>,
@@ -185,7 +196,7 @@ fn suppress(files: &[AnalyzedFile], finding: &Finding, used: &mut [Vec<bool>]) -
     covered
 }
 
-/// A suppression that deserves a `PZ-SUPPRESS`.
+/// A suppression that deserves a `suppression_problem`.
 struct Problem {
     line: usize,
     /// Unused suppressions are numbered apart, so adding or removing one never renumbers the mistakes with the same
@@ -208,7 +219,11 @@ impl Problem {
             .collect();
         if !unknown.is_empty() {
             let plural = if unknown.len() == 1 { "" } else { "s" };
-            let message = format!("unknown metric{plural} {}", unknown.join(", "));
+            let message = format!(
+                "unknown metric{plural} {}; the metrics you can suppress are {}",
+                unknown.join(", "),
+                metrics.suppressible().join(", ")
+            );
             return Some(Self::mistake(comment, message));
         }
         let enabled: Vec<&str> = ids
@@ -237,7 +252,7 @@ impl Problem {
     }
 }
 
-/// A `PZ-SUPPRESS` for each problem suppression of `file`; `used` says which covered a finding.
+/// A `suppression_problem` for each problem suppression of `file`; `used` says which covered a finding.
 fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool]) -> Vec<Finding> {
     let mut per_unit: BTreeMap<&str, (&Unit, Vec<Problem>)> = BTreeMap::new();
     for (comment, &used) in file.suppression_comments().iter().zip(used) {
@@ -304,10 +319,10 @@ mod tests {
     #[test]
     fn only_pierzu_ignore_comments_are_suppressions() {
         let new = |text| SuppressionComment::new(1, text, true, Some(2..=2));
-        assert!(new(" pierzu-ignore CX-01: r").is_some());
+        assert!(new(" pierzu-ignore cyclomatic_complexity: r").is_some());
         assert!(new("pierzu-ignore: r").is_some());
         assert!(new(" pierzu-ignore").is_some());
-        assert!(new(" pierzu-ignored CX-01: r").is_none());
+        assert!(new(" pierzu-ignored cyclomatic_complexity: r").is_none());
         assert!(new(" see pierzu-ignore").is_none());
         assert!(new(" TODO").is_none());
     }
@@ -316,23 +331,26 @@ mod tests {
     fn names_one_or_more_metrics_and_a_reason() {
         let ids = |text| comment(1, text).metrics;
         let named = |list: &[&str]| Ok(list.iter().map(|id| id.to_string()).collect());
-        assert_eq!(ids(" pierzu-ignore CX-01: legacy"), named(&["CX-01"]));
         assert_eq!(
-            ids(" pierzu-ignore CX-01, ER-02:needed"),
-            named(&["CX-01", "ER-02"])
+            ids(" pierzu-ignore cyclomatic_complexity: legacy"),
+            named(&["cyclomatic_complexity"])
         );
         assert_eq!(
-            ids(" pierzu-ignore CX-01,ER-02 : a: b"),
-            named(&["CX-01", "ER-02"])
+            ids(" pierzu-ignore cyclomatic_complexity, panicking_shortcuts:needed"),
+            named(&["cyclomatic_complexity", "panicking_shortcuts"])
+        );
+        assert_eq!(
+            ids(" pierzu-ignore cyclomatic_complexity,panicking_shortcuts : a: b"),
+            named(&["cyclomatic_complexity", "panicking_shortcuts"])
         );
     }
 
     #[test]
     fn a_missing_reason_or_metric_is_a_problem() {
         for text in [
-            " pierzu-ignore CX-01",
-            " pierzu-ignore CX-01:",
-            " pierzu-ignore CX-01:   ",
+            " pierzu-ignore cyclomatic_complexity",
+            " pierzu-ignore cyclomatic_complexity:",
+            " pierzu-ignore cyclomatic_complexity:   ",
         ] {
             let problem = comment(1, text).metrics.unwrap_err();
             assert!(problem.contains("needs a reason"), "{text}: {problem}");
@@ -348,8 +366,13 @@ mod tests {
 
     #[test]
     fn a_comment_after_code_is_a_problem() {
-        let trailing =
-            SuppressionComment::new(3, " pierzu-ignore ER-02: ok", false, Some(4..=4)).unwrap();
+        let trailing = SuppressionComment::new(
+            3,
+            " pierzu-ignore panicking_shortcuts: ok",
+            false,
+            Some(4..=4),
+        )
+        .unwrap();
         assert!(trailing.metrics.unwrap_err().contains("on its own line"));
     }
 
@@ -405,10 +428,15 @@ mod tests {
         )
     }
 
-    /// `DU-01` is known but disabled.
+    /// `exact_clones` is known but disabled.
     fn metrics() -> MetricIds {
-        let enabled = ["CX-01", "CX-02", "ER-02", "IN-01"];
-        MetricIds::new(enabled.into_iter().chain(["DU-01"]), enabled)
+        let enabled = [
+            "cyclomatic_complexity",
+            "cognitive_complexity",
+            "panicking_shortcuts",
+            "stubs",
+        ];
+        MetricIds::new(enabled.into_iter().chain(["exact_clones"]), enabled)
     }
 
     fn apply(files: &[AnalyzedFile], findings: Vec<Finding>) -> Suppressed {
@@ -432,88 +460,115 @@ mod tests {
     #[test]
     fn suppresses_the_named_metrics_on_the_code_below() {
         let files = [file(vec![
-            comment(1, " pierzu-ignore CX-01: legacy parser"),
-            comment(19, " pierzu-ignore CX-01, ER-02: generated by hand"),
+            comment(1, " pierzu-ignore cyclomatic_complexity: legacy parser"),
+            comment(
+                19,
+                " pierzu-ignore cyclomatic_complexity, panicking_shortcuts: generated by hand",
+            ),
         ])];
         let findings = vec![
-            finding("CX-01", "a", 2),
-            finding("CX-02", "a", 2),
-            finding("CX-01", "d", 20),
-            finding("ER-02", "d", 20),
-            finding("CX-01", "c", 7),
+            finding("cyclomatic_complexity", "a", 2),
+            finding("cognitive_complexity", "a", 2),
+            finding("cyclomatic_complexity", "d", 20),
+            finding("panicking_shortcuts", "d", 20),
+            finding("cyclomatic_complexity", "c", 7),
         ];
         let result = apply(&files, findings);
         assert_eq!(result.suppressed, 3);
         assert_eq!(
             kept(&result),
-            [("CX-02", "a", 2, WARNING), ("CX-01", "c", 7, WARNING)]
+            [
+                ("cognitive_complexity", "a", 2, WARNING),
+                ("cyclomatic_complexity", "c", 7, WARNING)
+            ]
         );
     }
 
     #[test]
     fn covers_the_whole_function_below_but_not_the_functions_inside_it() {
-        let files = [file(vec![above(3, " pierzu-ignore ER-02: r", 4..=12)])];
+        let files = [file(vec![above(
+            3,
+            " pierzu-ignore panicking_shortcuts: r",
+            4..=12,
+        )])];
         let findings = vec![
-            finding("ER-02", "b", 6),
-            finding("ER-02", "b", 11),
-            finding("ER-02", "c", 8),
+            finding("panicking_shortcuts", "b", 6),
+            finding("panicking_shortcuts", "b", 11),
+            finding("panicking_shortcuts", "c", 8),
         ];
         let result = apply(&files, findings);
         assert_eq!(result.suppressed, 2);
-        assert_eq!(kept(&result), [("ER-02", "c", 8, WARNING)]);
+        assert_eq!(kept(&result), [("panicking_shortcuts", "c", 8, WARNING)]);
     }
 
     #[test]
     fn a_suppression_between_attribute_and_name_covers_the_whole_function() {
         let files = [file(vec![comment(
             5,
-            " pierzu-ignore ER-02: checked above",
+            " pierzu-ignore panicking_shortcuts: checked above",
         )])];
-        let result = apply(&files, vec![finding("ER-02", "b", 9)]);
+        let result = apply(&files, vec![finding("panicking_shortcuts", "b", 9)]);
         assert_eq!(result.suppressed, 1);
         assert!(result.findings.is_empty());
     }
 
     #[test]
     fn covers_every_line_of_a_statement_split_over_lines() {
-        let files = [file(vec![above(8, " pierzu-ignore ER-02: r", 9..=10)])];
-        let findings = vec![finding("ER-02", "c", 10), finding("ER-02", "c", 11)];
+        let files = [file(vec![above(
+            8,
+            " pierzu-ignore panicking_shortcuts: r",
+            9..=10,
+        )])];
+        let findings = vec![
+            finding("panicking_shortcuts", "c", 10),
+            finding("panicking_shortcuts", "c", 11),
+        ];
         let result = apply(&files, findings);
         assert_eq!(result.suppressed, 1);
-        assert_eq!(kept(&result), [("ER-02", "c", 11, WARNING)]);
+        assert_eq!(kept(&result), [("panicking_shortcuts", "c", 11, WARNING)]);
     }
 
     #[test]
     fn above_an_impl_or_class_covers_the_item_but_not_its_methods() {
         let files = [file(vec![above(
             6,
-            " pierzu-ignore ER-02, CX-01: r",
+            " pierzu-ignore panicking_shortcuts, cyclomatic_complexity: r",
             7..=16,
         )])];
-        let findings = vec![finding("ER-02", "crate", 7), finding("CX-01", "c", 7)];
+        let findings = vec![
+            finding("panicking_shortcuts", "crate", 7),
+            finding("cyclomatic_complexity", "c", 7),
+        ];
         let result = apply(&files, findings);
         assert_eq!(result.suppressed, 2);
-        let impl_below = [file(vec![above(16, " pierzu-ignore ER-02: r", 17..=21)])];
-        let result = apply(&impl_below, vec![finding("ER-02", "d", 20)]);
+        let impl_below = [file(vec![above(
+            16,
+            " pierzu-ignore panicking_shortcuts: r",
+            17..=21,
+        )])];
+        let result = apply(&impl_below, vec![finding("panicking_shortcuts", "d", 20)]);
         assert_eq!(result.suppressed, 0);
     }
 
     #[test]
     fn covers_findings_on_the_comments_between_it_and_the_code() {
-        let files = [file(vec![above(1, " pierzu-ignore IN-01: tracked", 3..=3)])];
-        let findings = vec![finding("IN-01", "crate", 2), finding("IN-01", "crate", 4)];
+        let files = [file(vec![above(1, " pierzu-ignore stubs: tracked", 3..=3)])];
+        let findings = vec![finding("stubs", "crate", 2), finding("stubs", "crate", 4)];
         let result = apply(&files, findings);
         assert_eq!(result.suppressed, 1);
-        assert_eq!(kept(&result), [("IN-01", "crate", 4, WARNING)]);
+        assert_eq!(kept(&result), [("stubs", "crate", 4, WARNING)]);
     }
 
     #[test]
     fn stacked_suppressions_cover_the_same_code() {
         let files = [file(vec![
-            above(18, " pierzu-ignore CX-01: one", 20..=20),
-            above(19, " pierzu-ignore ER-02: two", 20..=20),
+            above(18, " pierzu-ignore cyclomatic_complexity: one", 20..=20),
+            above(19, " pierzu-ignore panicking_shortcuts: two", 20..=20),
         ])];
-        let findings = vec![finding("CX-01", "d", 20), finding("ER-02", "d", 20)];
+        let findings = vec![
+            finding("cyclomatic_complexity", "d", 20),
+            finding("panicking_shortcuts", "d", 20),
+        ];
         let result = apply(&files, findings);
         assert_eq!(result.suppressed, 2);
         assert!(result.findings.is_empty());
@@ -521,59 +576,80 @@ mod tests {
 
     #[test]
     fn a_suppression_that_covers_nothing_is_an_info_unless_its_metrics_are_disabled() {
-        let above_blank_line =
-            SuppressionComment::new(3, " pierzu-ignore CX-01: too far", true, None).unwrap();
+        let above_blank_line = SuppressionComment::new(
+            3,
+            " pierzu-ignore cyclomatic_complexity: too far",
+            true,
+            None,
+        )
+        .unwrap();
         let files = [file(vec![
             above_blank_line,
-            comment(16, " pierzu-ignore DU-01, ER-02: r"),
-            comment(17, " pierzu-ignore DU-01: disabled"),
+            comment(16, " pierzu-ignore exact_clones, panicking_shortcuts: r"),
+            comment(17, " pierzu-ignore exact_clones: disabled"),
         ])];
-        let result = apply(&files, vec![finding("CX-01", "d", 20)]);
+        let result = apply(&files, vec![finding("cyclomatic_complexity", "d", 20)]);
         assert_eq!(result.suppressed, 0);
         assert_eq!(
             kept(&result),
             [
-                ("PZ-SUPPRESS", "crate", 3, INFO),
-                ("PZ-SUPPRESS", "crate", 16, INFO),
-                ("CX-01", "d", 20, WARNING)
+                ("suppression_problem", "crate", 3, INFO),
+                ("suppression_problem", "crate", 16, INFO),
+                ("cyclomatic_complexity", "d", 20, WARNING)
             ]
         );
         assert_eq!(
             result.findings[1].message(),
-            "suppresses nothing: no ER-02 finding on the code below"
+            "suppresses nothing: no panicking_shortcuts finding on the code below"
         );
     }
 
     #[test]
     fn an_unknown_metric_is_a_warning() {
         let files = [file(vec![
-            comment(1, " pierzu-ignore CX01, CX-02: typo"),
-            comment(19, " pierzu-ignore XX-01, YY-02: typos"),
+            comment(
+                1,
+                " pierzu-ignore cyclomatic-complexity, cognitive_complexity: typo",
+            ),
+            comment(19, " pierzu-ignore no_such_metric, other_metric: typos"),
         ])];
-        let result = apply(&files, vec![finding("CX-02", "a", 2)]);
+        let result = apply(&files, vec![finding("cognitive_complexity", "a", 2)]);
         assert_eq!(result.suppressed, 1);
         let messages: Vec<_> = result.findings.iter().map(Finding::message).collect();
+        let known = "the metrics you can suppress are cognitive_complexity, \
+                     cyclomatic_complexity, exact_clones, \
+                     panicking_shortcuts, stubs, unreadable_code";
         assert_eq!(
             messages,
-            ["unknown metric CX01", "unknown metrics XX-01, YY-02"]
+            [
+                format!("unknown metric cyclomatic-complexity; {known}"),
+                format!("unknown metrics no_such_metric, other_metric; {known}")
+            ]
         );
         assert!(result.findings.iter().all(|f| f.severity() == WARNING));
     }
 
     #[test]
     fn a_bad_suppression_is_a_warning_and_suppresses_nothing() {
-        let trailing =
-            SuppressionComment::new(7, " pierzu-ignore CX-01: same line", false, Some(8..=8))
-                .unwrap();
-        let files = [file(vec![comment(1, " pierzu-ignore CX-01"), trailing])];
-        let result = apply(&files, vec![finding("CX-01", "a", 2)]);
+        let trailing = SuppressionComment::new(
+            7,
+            " pierzu-ignore cyclomatic_complexity: same line",
+            false,
+            Some(8..=8),
+        )
+        .unwrap();
+        let files = [file(vec![
+            comment(1, " pierzu-ignore cyclomatic_complexity"),
+            trailing,
+        ])];
+        let result = apply(&files, vec![finding("cyclomatic_complexity", "a", 2)]);
         assert_eq!(result.suppressed, 0);
         assert_eq!(
             kept(&result),
             [
-                ("PZ-SUPPRESS", "crate", 1, WARNING),
-                ("CX-01", "a", 2, WARNING),
-                ("PZ-SUPPRESS", "c", 7, WARNING)
+                ("suppression_problem", "crate", 1, WARNING),
+                ("cyclomatic_complexity", "a", 2, WARNING),
+                ("suppression_problem", "c", 7, WARNING)
             ]
         );
     }
@@ -594,7 +670,7 @@ mod tests {
 
     #[test]
     fn an_unused_suppression_has_its_own_fingerprint() {
-        let text = " pierzu-ignore ER-02: r";
+        let text = " pierzu-ignore panicking_shortcuts: r";
         let trailing = SuppressionComment::new(17, text, false, None).unwrap();
         let result = apply(
             &[file(vec![comment(1, text), trailing.clone()])],

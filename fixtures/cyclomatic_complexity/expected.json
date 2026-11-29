@@ -1,0 +1,18 @@
+[
+  { "file": "positive/cyclomatic_complexity_at_warn.rs", "unit": "cyclomatic_complexity_at_warn::classify", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "positive/cyclomatic_complexity_above_warn.rs", "unit": "cyclomatic_complexity_above_warn::Parser::next_token", "line": 9, "value": 14, "severity": "Warning" },
+  { "file": "positive/cyclomatic_complexity_at_error.rs", "unit": "cyclomatic_complexity_at_error::<Token as Display>::fmt", "line": 8, "value": 20, "severity": "Error" },
+  { "file": "positive/cyclomatic_complexity_above_error.rs", "unit": "cyclomatic_complexity_above_error::opcode_name", "line": 3, "value": 24, "severity": "Error" },
+  { "file": "positive/cyclomatic_complexity_closure_counts.rs", "unit": "cyclomatic_complexity_closure_counts::keep_valid", "line": 4, "value": 10, "severity": "Warning" },
+  { "file": "edge/cyclomatic_complexity_edge_single_arm.rs", "unit": "cyclomatic_complexity_edge_single_arm::summarize", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "edge/cyclomatic_complexity_edge_or_pattern.rs", "unit": "cyclomatic_complexity_edge_or_pattern::kind", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "edge/cyclomatic_complexity_edge_let_chain.rs", "unit": "cyclomatic_complexity_edge_let_chain::pick", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "positive/cyclomatic_complexity_at_warn.cpp", "unit": "classify", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "positive/cyclomatic_complexity_above_warn.cpp", "unit": "shapes::Grid::count", "line": 8, "value": 13, "severity": "Warning" },
+  { "file": "positive/cyclomatic_complexity_at_error.cpp", "unit": "geo::Parser::parse", "line": 7, "value": 20, "severity": "Error" },
+  { "file": "positive/cyclomatic_complexity_above_error.cpp", "unit": "opcode_name", "line": 3, "value": 22, "severity": "Error" },
+  { "file": "positive/cyclomatic_complexity_lambda_counts.cpp", "unit": "keep_valid", "line": 6, "value": 10, "severity": "Warning" },
+  { "file": "edge/cyclomatic_complexity_edge_default_case.cpp", "unit": "route", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "edge/cyclomatic_complexity_edge_alt_operators.cpp", "unit": "allowed", "line": 3, "value": 10, "severity": "Warning" },
+  { "file": "edge/cyclomatic_complexity_edge_if_constexpr.cpp", "unit": "size_class", "line": 4, "value": 10, "severity": "Warning" }
+]

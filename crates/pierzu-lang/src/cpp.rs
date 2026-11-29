@@ -74,7 +74,7 @@ impl Language for Cpp {
         skipped_tests::skipped_tests(file)
     }
 
-    /// The MISSING `;` of a Catch2 / doctest test macro call before its block (spec C1).
+    /// The MISSING `;` of a Catch2 / doctest test macro call before its block.
     fn accepted_errors(&self, file: &ParsedFile) -> Vec<usize> {
         error_nodes(file.tree().root_node())
             .filter(|node| {

@@ -1,4 +1,4 @@
-//! Lines of code (spec §1.1): lines with at least one character that is neither whitespace nor part of a
+//! Lines of code: lines with at least one character that is neither whitespace nor part of a
 //! comment. Doc comments are comments; a `//` inside a string is code.
 
 use crate::{Language, language_named};
@@ -117,7 +117,7 @@ fn comments(language: &dyn Language, file: &ParsedFile, bytes: &Range<usize>) ->
     comments
 }
 
-/// The file's lines of code outside its test code: what SZ-02 measures and what weighs a file in the project's
+/// The file's lines of code outside its test code: what file_length measures and what weighs a file in the project's
 /// health score.
 pub fn production_lines_of_code(file: &AnalyzedFile) -> usize {
     let parsed = file.parsed();

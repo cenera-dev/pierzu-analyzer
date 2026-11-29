@@ -9,7 +9,7 @@ pub struct Stubs;
 
 impl Metric for Stubs {
     fn id(&self) -> &'static str {
-        "IN-01"
+        "stubs"
     }
 
     fn version(&self) -> u32 {

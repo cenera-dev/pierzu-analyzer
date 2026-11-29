@@ -1,5 +1,5 @@
 //! C++ tests that don't run: disabled Google Tests, `GTEST_SKIP()`, hidden Catch2 tests, `doctest::skip()` and
-//! commented-out test macros (spec C4).
+//! commented-out test macros.
 
 use super::test_code::{COMMENTED_OUT_MACROS, SECTION_MACROS, block_test_call, google_test_name};
 use crate::walk::{descendants, eq_ignoring_whitespace, starts_its_line};
@@ -82,7 +82,7 @@ fn skips_nothing(call: Node, source: &str) -> bool {
         .is_some_and(|arguments| eq_ignoring_whitespace(&source[arguments.byte_range()], "(false)"))
 }
 
-/// `^\s*//\s*(TEST|TEST_F|TEST_P|TEST_CASE|BOOST_AUTO_TEST_CASE)\s*\(` (spec C4).
+/// `^\s*//\s*(TEST|TEST_F|TEST_P|TEST_CASE|BOOST_AUTO_TEST_CASE)\s*\(`.
 fn is_commented_out_test(comment: &str) -> bool {
     let Some(rest) = comment.strip_prefix("//").map(str::trim_start) else {
         return false;

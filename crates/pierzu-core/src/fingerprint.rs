@@ -71,34 +71,48 @@ mod tests {
 
     #[test]
     fn known_answer() {
-        // printf 'CX-01\0src/a.rs\0crate::run\0' | sha1sum
+        // printf 'cyclomatic_complexity\0src/a.rs\0crate::run\0' | sha1sum
         assert_eq!(
-            fingerprint("CX-01", &p("src/a.rs"), "crate::run", ""),
-            "6a581bbed042a1c3439a92176a8df888be6f394f"
+            fingerprint("cyclomatic_complexity", &p("src/a.rs"), "crate::run", ""),
+            "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca"
         );
-        // printf 'ER-02\0src/a.rs\0crate::run\0x.unwrap()#1' | sha1sum
+        // printf 'panicking_shortcuts\0src/a.rs\0crate::run\0x.unwrap()#1' | sha1sum
         assert_eq!(
-            fingerprint("ER-02", &p("src/a.rs"), "crate::run", "x.unwrap()#1"),
-            "dbbede826f97566f9247a83bea419bcf4fb3c29c"
+            fingerprint(
+                "panicking_shortcuts",
+                &p("src/a.rs"),
+                "crate::run",
+                "x.unwrap()#1"
+            ),
+            "b15dccd6d8c036d0beb9789b9189c3ddeec397fd"
         );
     }
 
     #[test]
     fn same_input_same_hash() {
-        let a = fingerprint("CX-01", &p("src/a.rs"), "crate::run", "");
-        let b = fingerprint("CX-01", &p("src/a.rs"), "crate::run", "");
+        let a = fingerprint("cyclomatic_complexity", &p("src/a.rs"), "crate::run", "");
+        let b = fingerprint("cyclomatic_complexity", &p("src/a.rs"), "crate::run", "");
         assert_eq!(a, b);
     }
 
     #[test]
     fn each_part_changes_the_hash() {
-        let base = fingerprint("CX-01", &p("src/a.rs"), "crate::run", "");
-        assert_ne!(base, fingerprint("CX-02", &p("src/a.rs"), "crate::run", ""));
-        assert_ne!(base, fingerprint("CX-01", &p("src/b.rs"), "crate::run", ""));
-        assert_ne!(base, fingerprint("CX-01", &p("src/a.rs"), "crate::go", ""));
+        let base = fingerprint("cyclomatic_complexity", &p("src/a.rs"), "crate::run", "");
         assert_ne!(
             base,
-            fingerprint("CX-01", &p("src/a.rs"), "crate::run", "x")
+            fingerprint("cognitive_complexity", &p("src/a.rs"), "crate::run", "")
+        );
+        assert_ne!(
+            base,
+            fingerprint("cyclomatic_complexity", &p("src/b.rs"), "crate::run", "")
+        );
+        assert_ne!(
+            base,
+            fingerprint("cyclomatic_complexity", &p("src/a.rs"), "crate::go", "")
+        );
+        assert_ne!(
+            base,
+            fingerprint("cyclomatic_complexity", &p("src/a.rs"), "crate::run", "x")
         );
     }
 
@@ -121,7 +135,8 @@ mod tests {
     #[test]
     fn occurrence_index_changes_the_hash() {
         let numbered = Occurrence::number(["x.unwrap()", "x.unwrap()"]);
-        let hash = |o: &Occurrence| fingerprint("ER-02", &p("src/a.rs"), "f", o.key());
+        let hash =
+            |o: &Occurrence| fingerprint("panicking_shortcuts", &p("src/a.rs"), "f", o.key());
         assert_ne!(hash(&numbered[0]), hash(&numbered[1]));
     }
 

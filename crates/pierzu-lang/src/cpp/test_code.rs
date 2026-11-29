@@ -1,4 +1,4 @@
-//! Which parts of a C++ file are test code (spec C1).
+//! Which parts of a C++ file are test code.
 
 use crate::paths::normal_parts;
 use crate::walk::next_outside_subtree;
@@ -29,7 +29,7 @@ const TEST_MACROS: &[&str] = &[
 /// The Google Test macros among them, whose second argument is the test's name.
 const GOOGLE_TEST_MACROS: &[&str] = &["TEST", "TEST_F", "TEST_P", "TYPED_TEST", "TYPED_TEST_P"];
 
-/// The test macros a commented-out test is recognised by (spec C4).
+/// The test macros a commented-out test is recognised by.
 pub(super) const COMMENTED_OUT_MACROS: &[&str] = &[
     "TEST",
     "TEST_F",
@@ -42,7 +42,7 @@ pub(super) const COMMENTED_OUT_MACROS: &[&str] = &[
 pub(super) const SECTION_MACROS: &[&str] = &["SECTION", "SUBCASE"];
 
 /// Catch2 / doctest macros written without a return type: `TEST_CASE("name") { ... }` parses as a call with a
-/// MISSING `;` followed by a separate block (spec C1).
+/// MISSING `;` followed by a separate block.
 const BLOCK_TEST_MACROS: &[&str] = &[
     "TEST_CASE",
     "TEST_CASE_METHOD",

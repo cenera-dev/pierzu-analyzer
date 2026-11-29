@@ -1,0 +1,21 @@
+[
+  { "file": "positive/exact_clones_same_file_clone.rs", "unit": "exact_clones_same_file_clone::summarize", "line": 4, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_same_file_clone.rs", "unit": "exact_clones_same_file_clone::summarize_again", "line": 21, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_cross_file_a.rs", "unit": "exact_clones_cross_file_a::moving_average", "line": 4, "value": 3, "severity": "Warning" },
+  { "file": "positive/exact_clones_cross_file_b.rs", "unit": "exact_clones_cross_file_b::Series::smooth", "line": 7, "value": 3, "severity": "Warning" },
+  { "file": "positive/exact_clones_cross_file_c.rs", "unit": "exact_clones_cross_file_c::rolling_mean", "line": 5, "value": 3, "severity": "Warning" },
+  { "file": "positive/exact_clones_nested_clone_reports_outer_only.rs", "unit": "exact_clones_nested_clone_reports_outer_only::normalize_rows", "line": 5, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_nested_clone_reports_outer_only.rs", "unit": "exact_clones_nested_clone_reports_outer_only::normalize_columns", "line": 22, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_inner_block_clone_only.rs", "unit": "exact_clones_inner_block_clone_only::drain_queue", "line": 7, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_inner_block_clone_only.rs", "unit": "exact_clones_inner_block_clone_only::drain_backlog", "line": 26, "value": 2, "severity": "Warning" },
+
+  { "file": "positive/exact_clones_same_file_clone.cpp", "unit": "stats::summarize", "line": 6, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_same_file_clone.cpp", "unit": "stats::summarize_again", "line": 22, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_cross_file_a.cpp", "unit": "signal::moving_average", "line": 6, "value": 3, "severity": "Warning" },
+  { "file": "positive/exact_clones_cross_file_b.cpp", "unit": "Series::smooth", "line": 8, "value": 3, "severity": "Warning" },
+  { "file": "positive/exact_clones_cross_file_c.cpp", "unit": "dsp::Filter::rolling_mean", "line": 10, "value": 3, "severity": "Warning" },
+  { "file": "positive/exact_clones_nested_clone_reports_outer_only.cpp", "unit": "normalize_rows", "line": 7, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_nested_clone_reports_outer_only.cpp", "unit": "normalize_columns", "line": 24, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_inner_block_clone_only.cpp", "unit": "drain_queue", "line": 7, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_inner_block_clone_only.cpp", "unit": "drain_backlog", "line": 25, "value": 2, "severity": "Warning" }
+]

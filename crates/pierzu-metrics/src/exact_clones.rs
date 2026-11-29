@@ -13,7 +13,7 @@ const EXACT: Comparison = Comparison {
 
 impl Metric for ExactClones {
     fn id(&self) -> &'static str {
-        "DU-01"
+        "exact_clones"
     }
 
     fn version(&self) -> u32 {

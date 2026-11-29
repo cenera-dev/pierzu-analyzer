@@ -7,7 +7,7 @@ use crate::{
 use rayon::prelude::*;
 
 /// Reported once per file whose code the parser could not fully read; the units holding the errors are skipped.
-pub const PARSE_ERROR: &str = "PZ-PARSE";
+pub const PARSE_ERROR: &str = "unreadable_code";
 pub(crate) const PARSE_ERROR_VERSION: u32 = 1;
 
 #[derive(Default)]
@@ -68,7 +68,7 @@ impl Entry {
 /// fingerprint and message), so the output is the same on every run whatever the thread scheduling.
 ///
 /// Each metric gets the units its [`TestCode`] accepts that hold no parse error; a file with parse errors gets one
-/// `PZ-PARSE` Info.
+/// `unreadable_code` Info.
 pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> {
     let mut findings: Vec<Finding> = files
         .par_iter()

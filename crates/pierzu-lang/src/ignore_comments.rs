@@ -104,24 +104,39 @@ mod tests {
     #[test]
     fn finds_plain_rust_line_comments_only() {
         let source = "\
-// pierzu-ignore CX-01: a
-/// pierzu-ignore CX-01: doc
-//! pierzu-ignore CX-01: inner doc
-/* pierzu-ignore CX-01: block */
-//// pierzu-ignore CX-01: four slashes are not one
+// pierzu-ignore cyclomatic_complexity: a
+/// pierzu-ignore cyclomatic_complexity: doc
+//! pierzu-ignore cyclomatic_complexity: inner doc
+/* pierzu-ignore cyclomatic_complexity: block */
+//// pierzu-ignore cyclomatic_complexity: four slashes are not one
 fn f() {
-    let x = g(); // pierzu-ignore ER-02: trailing
+    let x = g(); // pierzu-ignore panicking_shortcuts: trailing
     // ordinary comment
-        //pierzu-ignore ER-02: indented
+        //pierzu-ignore panicking_shortcuts: indented
     h();
 }
 ";
         assert_eq!(
             found(&Rust, source),
             [
-                at(1, "pierzu-ignore CX-01: a", true, Some(6..=11)),
-                at(7, "pierzu-ignore ER-02: trailing", false, Some(10..=10)),
-                at(9, "pierzu-ignore ER-02: indented", true, Some(10..=10)),
+                at(
+                    1,
+                    "pierzu-ignore cyclomatic_complexity: a",
+                    true,
+                    Some(6..=11)
+                ),
+                at(
+                    7,
+                    "pierzu-ignore panicking_shortcuts: trailing",
+                    false,
+                    Some(10..=10)
+                ),
+                at(
+                    9,
+                    "pierzu-ignore panicking_shortcuts: indented",
+                    true,
+                    Some(10..=10)
+                ),
             ]
         );
     }
@@ -129,33 +144,63 @@ fn f() {
     #[test]
     fn applies_to_the_code_below_attributes_doc_comments_and_other_suppressions() {
         let source = "\
-// pierzu-ignore CX-01: a
-// pierzu-ignore ER-02: b
+// pierzu-ignore cyclomatic_complexity: a
+// pierzu-ignore panicking_shortcuts: b
 /// Docs.
 #[inline]
-// pierzu-ignore CX-02: c
+// pierzu-ignore cognitive_complexity: c
 fn f() {}
 
-// pierzu-ignore CX-01: blank line below
+// pierzu-ignore cyclomatic_complexity: blank line below
 
 fn g() {
-    // pierzu-ignore ER-02: split chain
+    // pierzu-ignore panicking_shortcuts: split chain
     let v = x
         .unwrap();
-    // pierzu-ignore ER-02: end of block
+    // pierzu-ignore panicking_shortcuts: end of block
 }
-// pierzu-ignore CX-01: end of file
+// pierzu-ignore cyclomatic_complexity: end of file
 ";
         assert_eq!(
             found(&Rust, source),
             [
-                at(1, "pierzu-ignore CX-01: a", true, Some(4..=4)),
-                at(2, "pierzu-ignore ER-02: b", true, Some(4..=4)),
-                at(5, "pierzu-ignore CX-02: c", true, Some(6..=6)),
-                at(8, "pierzu-ignore CX-01: blank line below", true, None),
-                at(11, "pierzu-ignore ER-02: split chain", true, Some(12..=13)),
-                at(14, "pierzu-ignore ER-02: end of block", true, None),
-                at(16, "pierzu-ignore CX-01: end of file", true, None),
+                at(
+                    1,
+                    "pierzu-ignore cyclomatic_complexity: a",
+                    true,
+                    Some(4..=4)
+                ),
+                at(2, "pierzu-ignore panicking_shortcuts: b", true, Some(4..=4)),
+                at(
+                    5,
+                    "pierzu-ignore cognitive_complexity: c",
+                    true,
+                    Some(6..=6)
+                ),
+                at(
+                    8,
+                    "pierzu-ignore cyclomatic_complexity: blank line below",
+                    true,
+                    None
+                ),
+                at(
+                    11,
+                    "pierzu-ignore panicking_shortcuts: split chain",
+                    true,
+                    Some(12..=13)
+                ),
+                at(
+                    14,
+                    "pierzu-ignore panicking_shortcuts: end of block",
+                    true,
+                    None
+                ),
+                at(
+                    16,
+                    "pierzu-ignore cyclomatic_complexity: end of file",
+                    true,
+                    None
+                ),
             ]
         );
     }
@@ -163,16 +208,26 @@ fn g() {
     #[test]
     fn finds_cpp_line_comments_but_not_block_comments() {
         let source = "\
-// pierzu-ignore CX-01: a
-/* pierzu-ignore CX-01: block */
+// pierzu-ignore cyclomatic_complexity: a
+/* pierzu-ignore cyclomatic_complexity: block */
 template <typename T>
-int f() { return 0; } // pierzu-ignore CX-01: trailing
+int f() { return 0; } // pierzu-ignore cyclomatic_complexity: trailing
 ";
         assert_eq!(
             found(&Cpp, source),
             [
-                at(1, "pierzu-ignore CX-01: a", true, Some(3..=4)),
-                at(4, "pierzu-ignore CX-01: trailing", false, None),
+                at(
+                    1,
+                    "pierzu-ignore cyclomatic_complexity: a",
+                    true,
+                    Some(3..=4)
+                ),
+                at(
+                    4,
+                    "pierzu-ignore cyclomatic_complexity: trailing",
+                    false,
+                    None
+                ),
             ]
         );
     }

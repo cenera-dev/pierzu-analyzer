@@ -1,4 +1,4 @@
-//! C++ lint suppressions: warning pragmas and clang-tidy `NOLINT` comments (spec C4).
+//! C++ lint suppressions: warning pragmas and clang-tidy `NOLINT` comments.
 
 use crate::walk::{descendants, eq_ignoring_whitespace};
 use crate::{Cpp, Language, LintSuppression, SuppressionKind};

@@ -14,7 +14,7 @@ const THRESHOLDS: Thresholds = Thresholds {
 
 impl Metric for FunctionLength {
     fn id(&self) -> &'static str {
-        "SZ-01"
+        "function_length"
     }
 
     fn version(&self) -> u32 {
@@ -47,23 +47,23 @@ mod tests {
     use crate::test_support::function_values;
 
     fn values(fixture: &str) -> Vec<(String, usize)> {
-        function_values("SZ-01", fixture, length)
+        function_values("function_length", fixture, length)
     }
 
     #[test]
     fn functions_below_the_threshold_have_their_exact_values() {
         assert_eq!(
-            values("negative/sz01_below_warn.rs"),
-            [("sz01_below_warn::forty_nine".to_string(), 49)]
+            values("negative/function_length_below_warn.rs"),
+            [("function_length_below_warn::forty_nine".to_string(), 49)]
         );
         assert_eq!(
-            values("negative/sz01_below_warn.cpp"),
+            values("negative/function_length_below_warn.cpp"),
             [("forty_nine".to_string(), 49)]
         );
-        let nested = values("edge/sz01_edge_nested_fn_excluded.rs");
+        let nested = values("edge/function_length_edge_nested_fn_excluded.rs");
         assert!(
             nested.contains(&(
-                "sz01_edge_nested_fn_excluded::outer::helper".to_string(),
+                "function_length_edge_nested_fn_excluded::outer::helper".to_string(),
                 30
             )),
             "{nested:?}"

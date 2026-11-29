@@ -1,0 +1,19 @@
+[
+  { "file": "positive/stubs_todo_macro.rs", "unit": "stubs_todo_macro::export_csv", "line": 5, "value": 1, "severity": "Error" },
+  { "file": "positive/stubs_unimplemented_macro.rs", "unit": "stubs_unimplemented_macro::<Png as Encoder>::encode", "line": 8, "value": 1, "severity": "Error" },
+  { "file": "positive/stubs_todo_inside_closure.rs", "unit": "stubs_todo_inside_closure::handlers::register", "line": 7, "value": 1, "severity": "Error" },
+  { "file": "positive/stubs_marker_comments.rs", "unit": "stubs_marker_comments::Cache::evict", "line": 9, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_marker_comments.rs", "unit": "stubs_marker_comments::Cache::evict", "line": 11, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_marker_comments.rs", "unit": "stubs_marker_comments::Cache::evict", "line": 12, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_marker_comments.rs", "unit": "stubs_marker_comments::Cache::evict", "line": 14, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_comment_outside_function.rs", "unit": "stubs_comment_outside_function", "line": 5, "value": 1, "severity": "Info" },
+
+  { "file": "positive/stubs_marker_comments.cpp", "unit": "cache::Cache::evict", "line": 12, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_marker_comments.cpp", "unit": "cache::Cache::evict", "line": 14, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_marker_comments.cpp", "unit": "cache::Cache::evict", "line": 15, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_marker_comments.cpp", "unit": "cache::Cache::evict", "line": 17, "value": 1, "severity": "Info" },
+  { "file": "positive/stubs_throw_not_implemented.cpp", "unit": "csv::export_rows", "line": 9, "value": 1, "severity": "Error" },
+  { "file": "positive/stubs_throw_unimplemented_any_case.cpp", "unit": "Codec::encode", "line": 10, "value": 1, "severity": "Error" },
+  { "file": "positive/stubs_throw_unimplemented_any_case.cpp", "unit": "Codec::decode", "line": 13, "value": 1, "severity": "Error" },
+  { "file": "positive/stubs_throw_nested_string_literal.cpp", "unit": "plugin::Loader::load", "line": 10, "value": 1, "severity": "Error" }
+]

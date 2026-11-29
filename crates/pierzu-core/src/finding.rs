@@ -124,7 +124,7 @@ impl Finding {
         Self::measured(basics, occurrence.key(), 1.0, None)
     }
 
-    /// Metric ID, e.g. `"CX-01"`.
+    /// The [`Metric::id`], e.g. `"cyclomatic_complexity"`.
     pub fn metric(&self) -> &'static str {
         self.metric
     }
@@ -186,7 +186,7 @@ mod tests {
     fn complexity_finding(location: Location) -> Finding {
         Finding::measured(
             FindingBasics {
-                metric: "CX-01",
+                metric: "cyclomatic_complexity",
                 metric_version: 1,
                 location,
                 severity: Severity::Warning,
@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn value_finding_keeps_its_fields_and_fingerprint() {
         let finding = complexity_finding(at("src/a.rs", 7));
-        assert_eq!(finding.metric(), "CX-01");
+        assert_eq!(finding.metric(), "cyclomatic_complexity");
         assert_eq!(finding.metric_version(), 1);
         assert_eq!(finding.unit(), "crate::run");
         assert_eq!(finding.file().as_str(), "src/a.rs");
@@ -229,10 +229,10 @@ mod tests {
         assert_eq!(finding.threshold(), Some(10.0));
         assert_eq!(finding.severity(), Severity::Warning);
         assert_eq!(finding.message(), "complex");
-        // printf 'CX-01\0src/a.rs\0crate::run\0' | sha1sum
+        // printf 'cyclomatic_complexity\0src/a.rs\0crate::run\0' | sha1sum
         assert_eq!(
             finding.fingerprint(),
-            "6a581bbed042a1c3439a92176a8df888be6f394f"
+            "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca"
         );
     }
 
@@ -249,7 +249,7 @@ mod tests {
         let group = |hash| {
             Finding::measured(
                 FindingBasics {
-                    metric: "DU-01",
+                    metric: "exact_clones",
                     metric_version: 1,
                     location: at("src/a.rs", 3),
                     severity: Severity::Warning,
@@ -269,7 +269,7 @@ mod tests {
         let presence = |o| {
             Finding::presence(
                 FindingBasics {
-                    metric: "ER-02",
+                    metric: "panicking_shortcuts",
                     metric_version: 1,
                     location: at("src/a.rs", 3),
                     severity: Severity::Error,
@@ -282,10 +282,10 @@ mod tests {
         assert_eq!(first.value(), 1.0);
         assert_eq!(first.threshold(), None);
         assert_ne!(first.fingerprint(), second.fingerprint());
-        // printf 'ER-02\0src/a.rs\0crate::run\0x.unwrap()#1' | sha1sum
+        // printf 'panicking_shortcuts\0src/a.rs\0crate::run\0x.unwrap()#1' | sha1sum
         assert_eq!(
             second.fingerprint(),
-            "dbbede826f97566f9247a83bea419bcf4fb3c29c"
+            "b15dccd6d8c036d0beb9789b9189c3ddeec397fd"
         );
     }
 }

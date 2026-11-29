@@ -28,7 +28,7 @@ struct MetricSection {
     allow_in: Vec<String>,
 }
 
-/// A loaded configuration; every metric ID in it is a known metric. Path patterns are relative to the folder
+/// A loaded configuration; it names only known metrics. Path patterns are relative to the folder
 /// holding the file.
 #[derive(Debug, Default)]
 pub struct Config {
@@ -62,7 +62,7 @@ impl Config {
             let metric = metrics
                 .iter()
                 .find(|metric| metric.id() == id)
-                .ok_or_else(|| format!("unknown metric {id:?} in [metrics.{id}]"))?;
+                .ok_or_else(|| unknown_metric(&id, metrics))?;
             let thresholds = thresholds(&id, metric.default_config().thresholds, &section)?;
             let allow_in = PathPatterns::new(dir, &section.allow_in)?;
             let enabled = section.enabled.unwrap_or(true);
@@ -109,6 +109,15 @@ impl Config {
             .get(metric)
             .is_none_or(|settings| !settings.allow_in.matches(file))
     }
+}
+
+fn unknown_metric(id: &str, metrics: &[Box<dyn Metric>]) -> String {
+    let mut known: Vec<&str> = metrics.iter().map(|metric| metric.id()).collect();
+    known.sort_unstable();
+    format!(
+        "unknown metric {id:?} in [metrics.{id}]; the metrics you can configure are {}",
+        known.join(", ")
+    )
 }
 
 fn thresholds(
@@ -177,14 +186,14 @@ mod tests {
     fn metrics() -> Vec<Box<dyn Metric>> {
         vec![
             Box::new(Fake {
-                id: "CX-01",
+                id: "cyclomatic_complexity",
                 thresholds: Some(Thresholds {
                     warn: 10.0,
                     error: 20.0,
                 }),
             }),
             Box::new(Fake {
-                id: "ER-02",
+                id: "panicking_shortcuts",
                 thresholds: None,
             }),
         ]
@@ -225,70 +234,93 @@ mod tests {
     #[test]
     fn an_empty_file_keeps_every_default() {
         let config = parse("").unwrap();
-        assert_eq!(thresholds_of(&config, "CX-01"), Some((10.0, 20.0)));
-        assert!(config.registry(metrics()).config("ER-02").is_some());
+        assert_eq!(
+            thresholds_of(&config, "cyclomatic_complexity"),
+            Some((10.0, 20.0))
+        );
+        assert!(
+            config
+                .registry(metrics())
+                .config("panicking_shortcuts")
+                .is_some()
+        );
         assert!(!config.ignore.matches("src/a.rs"));
     }
 
     #[test]
     fn thresholds_override_the_defaults_one_by_one() {
-        let config = parse("[metrics.CX-01]\nwarn = 12\n").unwrap();
-        assert_eq!(thresholds_of(&config, "CX-01"), Some((12.0, 20.0)));
-        let config = parse("[metrics.CX-01]\nwarn = 5\nerror = 8.5\n").unwrap();
-        assert_eq!(thresholds_of(&config, "CX-01"), Some((5.0, 8.5)));
+        let config = parse("[metrics.cyclomatic_complexity]\nwarn = 12\n").unwrap();
+        assert_eq!(
+            thresholds_of(&config, "cyclomatic_complexity"),
+            Some((12.0, 20.0))
+        );
+        let config = parse("[metrics.cyclomatic_complexity]\nwarn = 5\nerror = 8.5\n").unwrap();
+        assert_eq!(
+            thresholds_of(&config, "cyclomatic_complexity"),
+            Some((5.0, 8.5))
+        );
     }
 
     #[test]
     fn a_disabled_metric_is_not_registered() {
-        let config = parse("[metrics.ER-02]\nenabled = false\n").unwrap();
+        let config = parse("[metrics.panicking_shortcuts]\nenabled = false\n").unwrap();
         let registry = config.registry(metrics());
-        assert!(registry.config("ER-02").is_none());
-        assert!(registry.config("CX-01").is_some());
+        assert!(registry.config("panicking_shortcuts").is_none());
+        assert!(registry.config("cyclomatic_complexity").is_some());
     }
 
     #[test]
     fn allow_in_drops_the_metric_s_findings_in_those_files() {
         let config =
-            parse("[metrics.ER-02]\nallow_in = [\"src/main.rs\", \"build.rs\"]\n").unwrap();
-        assert!(!config.reports(&finding("ER-02", "src/main.rs")));
-        assert!(!config.reports(&finding("ER-02", "tools/build.rs")));
-        assert!(config.reports(&finding("ER-02", "src/lib.rs")));
-        assert!(config.reports(&finding("CX-01", "src/main.rs")));
+            parse("[metrics.panicking_shortcuts]\nallow_in = [\"src/main.rs\", \"build.rs\"]\n")
+                .unwrap();
+        assert!(!config.reports(&finding("panicking_shortcuts", "src/main.rs")));
+        assert!(!config.reports(&finding("panicking_shortcuts", "tools/build.rs")));
+        assert!(config.reports(&finding("panicking_shortcuts", "src/lib.rs")));
+        assert!(config.reports(&finding("cyclomatic_complexity", "src/main.rs")));
     }
 
     #[test]
     fn ignore_lists_paths_relative_to_the_file() {
         let config = parse("ignore = [\"fixtures/\", \"*.gen.rs\"]\n").unwrap();
-        assert!(config.ignore.matches("fixtures/CX-01/a.rs"));
+        assert!(config.ignore.matches("fixtures/cyclomatic_complexity/a.rs"));
         assert!(config.ignore.matches("src/x.gen.rs"));
         assert!(!config.ignore.matches("src/x.rs"));
     }
 
     #[test]
     fn unknown_metric_ids_are_errors() {
-        let error = parse("[metrics.CX-99]\nwarn = 1\n").unwrap_err();
-        assert!(error.contains("unknown metric \"CX-99\""), "{error}");
+        let error = parse("[metrics.no_such_metric]\nwarn = 1\n").unwrap_err();
+        assert_eq!(
+            error,
+            "unknown metric \"no_such_metric\" in [metrics.no_such_metric]; \
+             the metrics you can configure are cyclomatic_complexity, panicking_shortcuts"
+        );
     }
 
     #[test]
     fn unknown_keys_and_bad_toml_are_errors() {
         assert!(parse("ignore = [\"a\"\n").is_err());
         assert!(parse("ignored = []\n").is_err());
-        assert!(parse("[metrics.CX-01]\nwarning = 3\n").is_err());
-        assert!(parse("[metrics.CX-01]\nwarn = \"high\"\n").is_err());
+        assert!(parse("[metrics.cyclomatic_complexity]\nwarning = 3\n").is_err());
+        assert!(parse("[metrics.cyclomatic_complexity]\nwarn = \"high\"\n").is_err());
     }
 
     #[test]
     fn thresholds_must_make_sense_for_the_metric() {
-        let error = parse("[metrics.ER-02]\nwarn = 1\n").unwrap_err();
-        assert!(error.contains("ER-02 has no thresholds"), "{error}");
-        let error = parse("[metrics.CX-01]\nerror = 5\n").unwrap_err();
+        let error = parse("[metrics.panicking_shortcuts]\nwarn = 1\n").unwrap_err();
+        assert!(
+            error.contains("panicking_shortcuts has no thresholds"),
+            "{error}"
+        );
+        let error = parse("[metrics.cyclomatic_complexity]\nerror = 5\n").unwrap_err();
         assert!(
             error.contains("the default `warn` (10) is above the `error` (5)"),
             "{error}"
         );
         for bad in ["nan", "inf", "-1"] {
-            let error = parse(&format!("[metrics.CX-01]\nwarn = {bad}\n")).unwrap_err();
+            let error =
+                parse(&format!("[metrics.cyclomatic_complexity]\nwarn = {bad}\n")).unwrap_err();
             assert!(
                 error.contains("`warn` must be a number of 0 or more"),
                 "{error}"
@@ -300,6 +332,9 @@ mod tests {
     fn a_missing_file_means_defaults() {
         let dir = std::env::temp_dir().join("pierzu-config-missing-dir");
         let config = Config::load(&dir, &metrics()).unwrap();
-        assert_eq!(thresholds_of(&config, "CX-01"), Some((10.0, 20.0)));
+        assert_eq!(
+            thresholds_of(&config, "cyclomatic_complexity"),
+            Some((10.0, 20.0))
+        );
     }
 }

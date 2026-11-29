@@ -39,7 +39,7 @@ impl SwallowedErrors {
 
 impl Metric for SwallowedErrors {
     fn id(&self) -> &'static str {
-        "ER-01"
+        "swallowed_errors"
     }
 
     fn version(&self) -> u32 {

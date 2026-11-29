@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 
 fn fixtures() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/CX-01")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/cyclomatic_complexity")
 }
 
 fn pierzu(args: &[&str]) -> Output {
@@ -101,13 +101,13 @@ fn bad_configuration_is_a_tool_error() {
         ("bad-toml", "ignore = [\n", "pierzu.toml: TOML parse error"),
         (
             "unknown-metric",
-            "[metrics.XX-01]\nwarn = 1\n",
-            "pierzu.toml: unknown metric \"XX-01\"",
+            "[metrics.no_such_metric]\nwarn = 1\n",
+            "pierzu.toml: unknown metric \"no_such_metric\"",
         ),
         (
             "diff-size",
-            "[metrics.\"CH-01.lines\"]\nenabled = false\n",
-            "pierzu.toml: unknown metric \"CH-01.lines\"",
+            "[metrics.\"diff_size.lines\"]\nenabled = false\n",
+            "pierzu.toml: unknown metric \"diff_size.lines\"",
         ),
     ] {
         let files = [
@@ -130,7 +130,7 @@ fn configuration_sets_thresholds_and_ignored_paths() {
         &[
             (
                 "pierzu.toml",
-                "ignore = [\"gen/\"]\n\n[metrics.CX-01]\nwarn = 4\n",
+                "ignore = [\"gen/\"]\n\n[metrics.cyclomatic_complexity]\nwarn = 4\n",
             ),
             ("src/a.rs", COMPLEX),
             ("gen/b.rs", COMPLEX),
@@ -140,16 +140,19 @@ fn configuration_sets_thresholds_and_ignored_paths() {
     let output = pierzu(&["check", root.to_str().unwrap()]);
     assert_eq!(output.status.code(), Some(0));
     let report = stdout(&output);
-    assert!(report.contains("src/a.rs:1: Warning CX-01"), "{report}");
+    assert!(
+        report.contains("src/a.rs:1: Warning cyclomatic_complexity"),
+        "{report}"
+    );
     assert!(!report.contains("gen/b.rs"), "{report}");
     let gen_only = pierzu(&["check", root.join("gen").to_str().unwrap()]);
-    assert!(stdout(&gen_only).contains("gen/b.rs:1: Warning CX-01"));
+    assert!(stdout(&gen_only).contains("gen/b.rs:1: Warning cyclomatic_complexity"));
     std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn allow_in_paths_are_relative_to_the_repository_root_whatever_is_analyzed() {
-    let config = "[metrics.CX-01]\nwarn = 4\nallow_in = [\"/src/main.rs\"]\n";
+    let config = "[metrics.cyclomatic_complexity]\nwarn = 4\nallow_in = [\"/src/main.rs\"]\n";
     let root = project(
         "allow-in",
         &[
@@ -170,37 +173,40 @@ fn allow_in_paths_are_relative_to_the_repository_root_whatever_is_analyzed() {
     }
     let tools = stdout(&pierzu(&["check", root.join("tools").to_str().unwrap()])).to_owned();
     assert!(
-        tools.contains("tools/src/main.rs:1: Warning CX-01"),
+        tools.contains("tools/src/main.rs:1: Warning cyclomatic_complexity"),
         "{tools}"
     );
     let src = stdout(&pierzu(&["check", root.join("src").to_str().unwrap()])).to_owned();
-    assert!(src.contains("src/lib.rs:1: Warning CX-01"), "{src}");
+    assert!(
+        src.contains("src/lib.rs:1: Warning cyclomatic_complexity"),
+        "{src}"
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn inline_suppressions_silence_findings_and_are_counted() {
     let source = format!(
-        "// pierzu-ignore CX-01: kept simple on purpose\n{COMPLEX}\
-         // pierzu-ignore CX-01\nfn g(a: bool) {{\n    if a {{}}\n    if a {{}}\n    if a {{}}\n}}\n"
+        "// pierzu-ignore cyclomatic_complexity: kept simple on purpose\n{COMPLEX}\
+         // pierzu-ignore cyclomatic_complexity\nfn g(a: bool) {{\n    if a {{}}\n    if a {{}}\n    if a {{}}\n}}\n"
     );
     let root = project(
         "suppressions",
         &[
-            ("pierzu.toml", "[metrics.CX-01]\nwarn = 4\n"),
+            ("pierzu.toml", "[metrics.cyclomatic_complexity]\nwarn = 4\n"),
             ("src/a.rs", source.as_str()),
             (".git/HEAD", ""),
         ],
     );
     let output = pierzu(&["check", root.to_str().unwrap()]);
     let report = stdout(&output);
-    assert!(!report.contains("CX-01 a::f"), "{report}");
+    assert!(!report.contains("cyclomatic_complexity a::f"), "{report}");
     assert!(
-        report.contains("src/a.rs:7: Warning PZ-SUPPRESS a: a suppression needs a reason"),
+        report.contains("src/a.rs:7: Warning suppression_problem a: a suppression needs a reason"),
         "{report}"
     );
     assert!(
-        report.contains("src/a.rs:8: Warning CX-01 a::g"),
+        report.contains("src/a.rs:8: Warning cyclomatic_complexity a::g"),
         "{report}"
     );
     assert!(report.contains("\n1 finding suppressed\n"), "{report}");
@@ -212,11 +218,14 @@ fn inline_suppressions_silence_findings_and_are_counted() {
 
 #[test]
 fn suppressions_naming_unknown_or_disabled_metrics() {
-    let source = "// pierzu-ignore CX01: typo\nfn f() {}\n// pierzu-ignore CX-02: off\nfn g() {}\n";
+    let source = "// pierzu-ignore cyclomatic-complexity: typo\nfn f() {}\n// pierzu-ignore cognitive_complexity: off\nfn g() {}\n";
     let root = project(
         "suppression-ids",
         &[
-            ("pierzu.toml", "[metrics.CX-02]\nenabled = false\n"),
+            (
+                "pierzu.toml",
+                "[metrics.cognitive_complexity]\nenabled = false\n",
+            ),
             ("src/a.rs", source),
             (".git/HEAD", ""),
         ],
@@ -224,7 +233,9 @@ fn suppressions_naming_unknown_or_disabled_metrics() {
     let output = pierzu(&["check", root.to_str().unwrap()]);
     let report = stdout(&output);
     assert!(
-        report.contains("src/a.rs:1: Warning PZ-SUPPRESS a: unknown metric CX01"),
+        report.contains(
+            "src/a.rs:1: Warning suppression_problem a: unknown metric cyclomatic-complexity"
+        ),
         "{report}"
     );
     assert!(!report.contains("src/a.rs:3:"), "{report}");
@@ -233,13 +244,13 @@ fn suppressions_naming_unknown_or_disabled_metrics() {
 
 #[test]
 fn findings_allow_in_hides_are_not_counted_as_suppressed() {
-    let source = format!("// pierzu-ignore CX-01: allowed anyway\n{COMPLEX}");
+    let source = format!("// pierzu-ignore cyclomatic_complexity: allowed anyway\n{COMPLEX}");
     let root = project(
         "suppressed-allowed",
         &[
             (
                 "pierzu.toml",
-                "[metrics.CX-01]\nwarn = 4\nallow_in = [\"/src/a.rs\"]\n",
+                "[metrics.cyclomatic_complexity]\nwarn = 4\nallow_in = [\"/src/a.rs\"]\n",
             ),
             ("src/a.rs", source.as_str()),
             (".git/HEAD", ""),
@@ -249,7 +260,7 @@ fn findings_allow_in_hides_are_not_counted_as_suppressed() {
     let report = stdout(&output);
     assert!(!report.contains("suppressed"), "{report}");
     assert!(
-        report.contains("src/a.rs:1: Info PZ-SUPPRESS a: suppresses nothing"),
+        report.contains("src/a.rs:1: Info suppression_problem a: suppresses nothing"),
         "{report}"
     );
     std::fs::remove_dir_all(root).unwrap();

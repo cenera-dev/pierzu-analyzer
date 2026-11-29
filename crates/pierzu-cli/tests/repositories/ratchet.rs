@@ -2,7 +2,7 @@
 
 use crate::support::{TempRepo, branching, pierzu, remove, rows, stderr, stdout, unwrapping};
 
-const CONFIG: &str = "[metrics.CX-01]\nwarn = 4\n";
+const CONFIG: &str = "[metrics.cyclomatic_complexity]\nwarn = 4\n";
 
 fn repo(name: &str, files: &[(&str, &str)]) -> TempRepo {
     let repo = TempRepo::new(name);
@@ -41,7 +41,7 @@ fn a_new_finding_fails_against_the_committed_baseline() {
     let (code, report) = check(&repo, &[]);
     assert_eq!(code, Some(1), "{report}");
     assert!(
-        report.contains("  new: src/a.rs:1 CX-01 a::f: 6\n"),
+        report.contains("  new: src/a.rs:1 cyclomatic_complexity a::f: 6\n"),
         "{report}"
     );
     assert!(report.ends_with("ratchet failed\n"), "{report}");
@@ -59,7 +59,7 @@ fn accepted_and_improved_findings_pass() {
     let (code, report) = check(&repo, &[]);
     assert_eq!(code, Some(0), "{report}");
     assert!(
-        report.contains("  improved: src/a.rs:1 CX-01 a::f: 6 -> 5\n"),
+        report.contains("  improved: src/a.rs:1 cyclomatic_complexity a::f: 6 -> 5\n"),
         "{report}"
     );
     assert!(report.ends_with("ratchet passed\n"), "{report}");
@@ -79,7 +79,7 @@ fn deleting_a_file_fixes_its_findings() {
     let (code, report) = check(&repo, &[]);
     assert_eq!(code, Some(0), "{report}");
     assert!(
-        report.contains("  fixed: src/a.rs CX-01 a::f: 6\n"),
+        report.contains("  fixed: src/a.rs cyclomatic_complexity a::f: 6\n"),
         "{report}"
     );
 }
@@ -95,7 +95,7 @@ fn json_carries_the_ratchet() {
     let (code, report) = check(&repo, &["--format", "json"]);
     assert_eq!(code, Some(1));
     let json: serde_json::Value = serde_json::from_str(&report).unwrap();
-    assert_eq!(json["version"], 6);
+    assert_eq!(json["version"], 7);
     assert_eq!(json["ratchet"]["passed"], false);
     assert_eq!(json["ratchet"]["new"][0]["unit"], "a::f");
 }
@@ -118,7 +118,7 @@ fn suppressing_one_of_two_accepted_matches_does_not_renumber_the_other() {
     let source = unwrapping("f", 2);
     let suppressed_first = source.replacen(
         "    x.unwrap();\n",
-        "    // pierzu-ignore ER-02: checked above\n    x.unwrap();\n",
+        "    // pierzu-ignore panicking_shortcuts: checked above\n    x.unwrap();\n",
         1,
     );
     let repo = repo("ratchet-numbered", &[("src/a.rs", source.as_str())]);

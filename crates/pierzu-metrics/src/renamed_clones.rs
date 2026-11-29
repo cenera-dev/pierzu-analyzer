@@ -15,7 +15,7 @@ const RENAMED: Comparison = Comparison {
 
 impl Metric for RenamedClones {
     fn id(&self) -> &'static str {
-        "DU-02"
+        "renamed_clones"
     }
 
     fn version(&self) -> u32 {

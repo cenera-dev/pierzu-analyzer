@@ -1,13 +1,15 @@
 //! `pierzu baseline` and `pierzu baseline --prune` on real temporary repositories.
 
-use crate::support::{TempRepo, pierzu, read, stderr, stdout};
+use crate::support::{
+    TempRepo, folder_outside_a_repository, pierzu, pierzu_in, read, remove, stderr, stdout,
+};
 
 /// Cyclomatic complexity 4: a Warning with `warn = 4`.
 fn complex(name: &str) -> String {
     format!("pub fn {name}(a: bool) {{\n    if a {{}}\n    if a {{}}\n    if a {{}}\n}}\n")
 }
 
-const CONFIG: &str = "[metrics.CX-01]\nwarn = 4\n";
+const CONFIG: &str = "[metrics.cyclomatic_complexity]\nwarn = 4\n";
 
 fn entries(baseline: &serde_json::Value) -> Vec<(String, String)> {
     baseline["entries"]
@@ -19,6 +21,11 @@ fn entries(baseline: &serde_json::Value) -> Vec<(String, String)> {
             (text("file"), text("unit"))
         })
         .collect()
+}
+
+fn advised_folder(message: &str) -> &str {
+    let (_, command) = message.split_once("run `pierzu baseline \"").unwrap();
+    command.split_once("\"`").unwrap().0
 }
 
 /// What `pierzu baseline` prints when run at the repository root.
@@ -51,13 +58,13 @@ fn writes_every_warning_with_the_commit_and_metric_versions() {
             ("src/b.rs".to_owned(), "b::g".to_owned())
         ]
     );
-    assert_eq!(baseline["version"], 1);
+    assert_eq!(baseline["version"], 2);
     assert_eq!(
         baseline["commit"],
         repo.git(&["rev-parse", "HEAD"]).as_str()
     );
-    assert_eq!(baseline["metrics"]["CX-01"], 1);
-    assert_eq!(baseline["metrics"]["PZ-SUPPRESS"], 2);
+    assert_eq!(baseline["metrics"]["cyclomatic_complexity"], 1);
+    assert_eq!(baseline["metrics"]["suppression_problem"], 2);
     assert_eq!(baseline["entries"][0]["value"], 4.0);
 }
 
@@ -152,6 +159,70 @@ fn an_unreadable_baseline_is_a_tool_error() {
 }
 
 #[test]
+fn a_baseline_in_the_old_format_stops_every_command_until_it_is_deleted() {
+    let repo = TempRepo::new("baseline-old-format");
+    repo.write("pierzu.toml", CONFIG);
+    repo.write("src/a.rs", complex("f"));
+    let old =
+        r#"{"version": 1, "tool_version": "0.1.0", "commit": null, "metrics": {}, "entries": []}"#;
+    repo.write(".pierzu/baseline.json", old);
+    for args in [
+        &["check", "."][..],
+        &["check", "src"],
+        &["check", ".", "--format", "json"],
+        &["baseline", "."],
+        &["baseline", "src"],
+        &["baseline", ".", "--prune"],
+    ] {
+        let output = pierzu(&repo, args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+        let message = stderr(&output);
+        assert!(
+            message.contains("baseline format version 1 is outdated"),
+            "{args:?}: {message}"
+        );
+        assert!(
+            message.contains("; delete this file, then run `pierzu baseline \""),
+            "{args:?}: {message}"
+        );
+        assert_eq!(read(&repo, ".pierzu/baseline.json"), old, "{args:?}");
+    }
+    let message = stderr(&pierzu(&repo, &["check", "src"]));
+    let root = advised_folder(&message);
+    remove(&repo, ".pierzu/baseline.json");
+    let output = pierzu(&repo, &["baseline", root]);
+    assert_eq!(stdout(&output), said("wrote 1 entry"));
+    let output = pierzu(&repo, &["check", "."]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(stdout(&output).ends_with("ratchet passed\n"));
+}
+
+#[test]
+fn only_writing_a_baseline_advises_to_delete_one_that_is_newer_or_damaged() {
+    let repo = TempRepo::new("baseline-newer-or-damaged");
+    repo.write("src/a.rs", complex("f"));
+    for contents in ["{\"version\": 3}", "<<<<<<< HEAD"] {
+        repo.write(".pierzu/baseline.json", contents);
+        for args in [&["check", "."][..], &["baseline", ".", "--prune"]] {
+            let output = pierzu(&repo, args);
+            assert_eq!(output.status.code(), Some(2), "{args:?}");
+            let message = stderr(&output);
+            assert!(!message.contains("delete"), "{args:?}: {message}");
+        }
+        let output = pierzu(&repo, &["baseline", "."]);
+        assert_eq!(output.status.code(), Some(2));
+        let message = stderr(&output);
+        assert!(
+            message
+                .ends_with("; delete it to write a new baseline from the current findings only\n"),
+            "{message}"
+        );
+        assert_eq!(read(&repo, ".pierzu/baseline.json"), contents);
+    }
+}
+
+#[test]
 fn entries_the_run_could_not_observe_are_kept() {
     let repo = TempRepo::new("baseline-unobserved");
     repo.write("pierzu.toml", CONFIG);
@@ -168,11 +239,14 @@ fn entries_the_run_could_not_observe_are_kept() {
     repo.write("src/c.rs", &unparsed);
     repo.write(
         "pierzu.toml",
-        "[metrics.CX-01]\nwarn = 4\nallow_in = [\"/src/b.rs\"]\n",
+        "[metrics.cyclomatic_complexity]\nwarn = 4\nallow_in = [\"/src/b.rs\"]\n",
     );
     let output = pierzu(&repo, &["baseline", ".", "--prune"]);
     assert_eq!(stdout(&output), said("removed 0 fixed entries"));
-    repo.write("pierzu.toml", "[metrics.CX-01]\nenabled = false\n");
+    repo.write(
+        "pierzu.toml",
+        "[metrics.cyclomatic_complexity]\nenabled = false\n",
+    );
     let output = pierzu(&repo, &["baseline", ".", "--prune"]);
     assert_eq!(stdout(&output), said("removed 0 fixed entries"));
     let output = pierzu(&repo, &["baseline", "."]);
@@ -188,13 +262,16 @@ fn a_folder_baseline_is_refused_when_a_kept_metric_changed_version() {
     repo.write("lib/b.rs", complex("g"));
     repo.commit("start");
     pierzu(&repo, &["baseline", "."]);
-    let older = read(&repo, ".pierzu/baseline.json").replace("\"CX-01\": 1", "\"CX-01\": 0");
+    let older = read(&repo, ".pierzu/baseline.json").replace(
+        "\"cyclomatic_complexity\": 1",
+        "\"cyclomatic_complexity\": 0",
+    );
     repo.write(".pierzu/baseline.json", &older);
     let output = pierzu(&repo, &["baseline", "src"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
         stderr(&output).contains(
-            "metric CX-01 changed version; re-baseline at the project root (`pierzu baseline .`)"
+            "metric cyclomatic_complexity changed version; re-baseline at the project root (`pierzu baseline .`)"
         ),
         "{}",
         stderr(&output)
@@ -215,20 +292,28 @@ fn a_repository_without_commits_records_no_commit_and_no_warning() {
 
 #[test]
 fn outside_a_repository_the_commit_is_null() {
-    // The system temp folder: Cargo's is inside this repository.
-    let dir =
-        std::env::temp_dir().join(format!("pierzu-cli-baseline-no-git-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let dir = folder_outside_a_repository("baseline-no-git");
     std::fs::write(dir.join("pierzu.toml"), CONFIG).unwrap();
     std::fs::write(dir.join("src/a.rs"), complex("f")).unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_pierzu"))
-        .args(["baseline", dir.to_str().unwrap()])
-        .output()
-        .unwrap();
+    let output = pierzu_in(&dir, &["baseline", "."]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let text = std::fs::read_to_string(dir.join(".pierzu/baseline.json")).unwrap();
     let baseline: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert!(baseline["commit"].is_null());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn outside_a_repository_the_advice_names_the_folder_whose_baseline_is_old() {
+    let dir = folder_outside_a_repository("old baseline");
+    std::fs::create_dir_all(dir.join("src/.pierzu")).unwrap();
+    std::fs::write(dir.join("src/a.rs"), complex("f")).unwrap();
+    std::fs::write(dir.join("src/.pierzu/baseline.json"), "{\"version\": 1}").unwrap();
+    let message = stderr(&pierzu_in(&dir, &["check", "src"]));
+    std::fs::remove_file(dir.join("src/.pierzu/baseline.json")).unwrap();
+    let output = pierzu_in(&dir, &["baseline", advised_folder(&message)]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let report = stdout(&pierzu_in(&dir, &["check", "src"]));
+    assert!(report.ends_with("ratchet passed\n"), "{report}");
     std::fs::remove_dir_all(&dir).unwrap();
 }

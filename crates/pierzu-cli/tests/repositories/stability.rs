@@ -3,7 +3,7 @@
 use crate::support::{TempRepo, branching, pierzu, rows, stderr, stdout, unwrapping};
 use std::collections::BTreeSet;
 
-const CONFIG: &str = "[metrics.CX-01]\nwarn = 3\n";
+const CONFIG: &str = "[metrics.cyclomatic_complexity]\nwarn = 3\n";
 
 const CPP: &str = "int twice(int a) {\n    if (a) { return 1; }\n    if (a > 2) { return 2; }\n    return 0;\n}\n";
 

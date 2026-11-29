@@ -2,7 +2,7 @@
 
 use crate::analysis::{Analyzed, analyze};
 use crate::print;
-use pierzu_core::{BASELINE_PATH, Baseline};
+use pierzu_core::{BASELINE_PATH, Baseline, BaselineError};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -24,9 +24,9 @@ pub fn run(args: &Args) -> Result<(), String> {
             analyzed.loaded.errors.len()
         ));
     }
-    let path = analyzed.project_root.join(BASELINE_PATH);
+    let path = baseline_path(&analyzed.project_root);
     let (baseline, summary) = if args.prune {
-        let mut baseline = read(&path)?.ok_or_else(|| {
+        let mut baseline = read(&analyzed.project_root)?.ok_or_else(|| {
             format!(
                 "{}: no baseline to prune; run `pierzu baseline` first",
                 path.display()
@@ -41,8 +41,11 @@ pub fn run(args: &Args) -> Result<(), String> {
         )
     } else {
         let mut baseline = new_baseline(&analyzed);
-        let older = read(&path).map_err(|error| {
-            format!("{error}; delete it to write a new baseline from the current findings only")
+        let older = read(&analyzed.project_root).map_err(|error| match error {
+            ReadError::Outdated(message) => message,
+            ReadError::Unusable(message) => format!(
+                "{message}; delete it to write a new baseline from the current findings only"
+            ),
         })?;
         if let Some(older) = older {
             baseline
@@ -85,16 +88,44 @@ fn head_commit(project_root: &Path) -> Option<String> {
     }
 }
 
-/// `None` when there is no baseline file.
-pub fn read(path: &Path) -> Result<Option<Baseline>, String> {
-    let text = match std::fs::read_to_string(path) {
+/// Why a baseline file cannot be read; the message starts with its path.
+pub enum ReadError {
+    Outdated(String),
+    Unusable(String),
+}
+
+impl From<ReadError> for String {
+    fn from(error: ReadError) -> Self {
+        match error {
+            ReadError::Outdated(message) | ReadError::Unusable(message) => message,
+        }
+    }
+}
+
+fn baseline_path(project_root: &Path) -> PathBuf {
+    project_root.join(BASELINE_PATH)
+}
+
+/// The baseline of `project_root`; `None` when there is no baseline file.
+pub fn read(project_root: &Path) -> Result<Option<Baseline>, ReadError> {
+    let path = baseline_path(project_root);
+    let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
+        Err(error) => return Err(ReadError::Unusable(format!("{}: {error}", path.display()))),
     };
-    Baseline::from_json(&text)
-        .map(Some)
-        .map_err(|error| format!("{}: {error}", path.display()))
+    Baseline::from_json(&text).map(Some).map_err(|error| {
+        let message = format!("{}: {error}", path.display());
+        match error {
+            BaselineError::OutdatedVersion(_) => ReadError::Outdated(format!(
+                "{message}; delete this file, then run `pierzu baseline \"{}\"` to write a new one, which accepts all the current findings",
+                project_root.display()
+            )),
+            BaselineError::Malformed(_) | BaselineError::UnsupportedVersion(_) => {
+                ReadError::Unusable(message)
+            }
+        }
+    })
 }
 
 /// Through a temporary file renamed over the old one, so an interrupted run never leaves half a baseline.

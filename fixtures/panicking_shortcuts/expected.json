@@ -1,0 +1,20 @@
+[
+  { "file": "positive/panicking_shortcuts_unwrap.rs", "unit": "panicking_shortcuts_unwrap::first_word", "line": 5, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_expect.rs", "unit": "panicking_shortcuts_expect::Config::port", "line": 9, "value": 1, "severity": "Info" },
+  { "file": "positive/panicking_shortcuts_panic_macro.rs", "unit": "panicking_shortcuts_panic_macro::<Level as Default>::default", "line": 8, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_mixed_in_one_function.rs", "unit": "panicking_shortcuts_mixed_in_one_function::load", "line": 7, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_mixed_in_one_function.rs", "unit": "panicking_shortcuts_mixed_in_one_function::load", "line": 8, "value": 1, "severity": "Info" },
+  { "file": "positive/panicking_shortcuts_mixed_in_one_function.rs", "unit": "panicking_shortcuts_mixed_in_one_function::load", "line": 10, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_mixed_in_one_function.rs", "unit": "panicking_shortcuts_mixed_in_one_function::load", "line": 12, "value": 1, "severity": "Warning" },
+
+  { "file": "positive/panicking_shortcuts_abort.cpp", "unit": "cfg::Loader::require", "line": 9, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_std_qualified_calls.cpp", "unit": "fail", "line": 8, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_std_qualified_calls.cpp", "unit": "fail", "line": 10, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_std_qualified_calls.cpp", "unit": "fail", "line": 12, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_std_qualified_calls.cpp", "unit": "fail", "line": 14, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_unqualified_exit_family.cpp", "unit": "app::stop", "line": 10, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_unqualified_exit_family.cpp", "unit": "app::stop", "line": 11, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_unqualified_exit_family.cpp", "unit": "app::stop", "line": 12, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_unqualified_exit_family.cpp", "unit": "app::stop", "line": 13, "value": 1, "severity": "Warning" },
+  { "file": "positive/panicking_shortcuts_abort_in_lambda.cpp", "unit": "check_all", "line": 9, "value": 1, "severity": "Warning" }
+]

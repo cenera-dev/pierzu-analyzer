@@ -12,7 +12,7 @@ pub enum Scope {
     CrossFile,
 }
 
-/// Which code a metric reads (spec §1.4: test code is left out unless the metric says otherwise).
+/// Which code a metric reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TestCode {
     #[default]
@@ -32,7 +32,7 @@ impl TestCode {
 }
 
 pub trait Metric: Send + Sync {
-    /// The spec's metric ID, e.g. `"CX-01"`.
+    /// The name that configuration, suppressions, reports and the baseline use, e.g. `"cyclomatic_complexity"`.
     fn id(&self) -> &'static str;
     /// Bumped when the counting rules change, so the ratchet can tell old values from new ones.
     fn version(&self) -> u32;

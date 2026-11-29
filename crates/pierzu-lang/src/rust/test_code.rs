@@ -1,4 +1,4 @@
-//! Which parts of a Rust file are test code (spec §1.1).
+//! Which parts of a Rust file are test code.
 
 use super::attributes::{attribute_of, is_test_attribute, path_and_arguments};
 use crate::paths::normal_parts;

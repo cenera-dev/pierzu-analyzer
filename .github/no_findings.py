@@ -13,6 +13,6 @@ print(
     f"suppressed: {summary['suppressed']}, skipped: {report['skipped']}"
 )
 no_problems = summary["errors"] + summary["warnings"] == 0
-everything_parsed = all(finding["metric"] != "PZ-PARSE" for finding in report["findings"])
+everything_parsed = all(finding["metric"] != "unreadable_code" for finding in report["findings"])
 complete = summary["files"] > 0 and not report["skipped"] and everything_parsed
 sys.exit(0 if no_problems and complete else 1)

@@ -13,7 +13,7 @@ const THRESHOLDS: Thresholds = Thresholds {
 
 impl Metric for FileLength {
     fn id(&self) -> &'static str {
-        "SZ-02"
+        "file_length"
     }
 
     fn version(&self) -> u32 {
@@ -57,10 +57,10 @@ mod tests {
     #[test]
     fn files_below_the_threshold_have_their_exact_values() {
         for path in [
-            "negative/sz02_below_warn.rs",
-            "negative/sz02_below_warn.cpp",
+            "negative/file_length_below_warn.rs",
+            "negative/file_length_below_warn.cpp",
         ] {
-            let (_, file) = fixture("SZ-02", path);
+            let (_, file) = fixture("file_length", path);
             assert_eq!(production_lines_of_code(&file), 499, "{path}");
         }
     }

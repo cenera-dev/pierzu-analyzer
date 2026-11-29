@@ -16,7 +16,7 @@ const THRESHOLDS: Thresholds = Thresholds {
 
 impl Metric for Cyclomatic {
     fn id(&self) -> &'static str {
-        "CX-01"
+        "cyclomatic_complexity"
     }
 
     fn version(&self) -> u32 {
@@ -73,13 +73,14 @@ mod tests {
     #[test]
     fn functions_below_the_threshold_have_their_exact_values() {
         let cases = [
-            ("negative/cx01_below_warn.cpp", 9),
-            ("negative/cx01_not_counted.cpp", 9),
+            ("negative/cyclomatic_complexity_below_warn.cpp", 9),
+            ("negative/cyclomatic_complexity_not_counted.cpp", 9),
         ];
         for (fixture, expected) in cases {
-            let found = function_values("CX-01", fixture, |language, file, unit| {
-                complexity(language.syntax(), &FunctionTree::of(file, unit))
-            });
+            let found =
+                function_values("cyclomatic_complexity", fixture, |language, file, unit| {
+                    complexity(language.syntax(), &FunctionTree::of(file, unit))
+                });
             assert_eq!(found.len(), 1, "{fixture}: {found:?}");
             assert_eq!(found[0].1, expected, "{fixture}");
         }

@@ -1,4 +1,4 @@
-//! Runs a metric on its fixtures (`fixtures/<ID>/`) and compares the findings with `expected.json`.
+//! Runs a metric on its fixtures (`fixtures/<metric>/`) and compares the findings with `expected.json`.
 
 use pierzu_core::{Finding, Metric, Registry, run_metrics};
 use pierzu_lang::language_for_path;

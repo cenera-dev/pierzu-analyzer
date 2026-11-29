@@ -8,7 +8,7 @@ pub struct LintSuppressions;
 
 impl Metric for LintSuppressions {
     fn id(&self) -> &'static str {
-        "EH-02"
+        "lint_suppressions"
     }
 
     fn version(&self) -> u32 {

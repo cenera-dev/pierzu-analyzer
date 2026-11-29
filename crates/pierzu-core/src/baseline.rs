@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 
 /// Where the baseline lives, relative to the repository root.
 pub const BASELINE_PATH: &str = ".pierzu/baseline.json";
-const BASELINE_VERSION: u32 = 1;
+const BASELINE_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Baseline {
@@ -35,6 +35,10 @@ pub struct BaselineEntry {
 pub enum BaselineError {
     #[error("not a baseline file: {0}")]
     Malformed(serde_json::Error),
+    #[error(
+        "baseline format version {0} is outdated (this Pierzu reads version {BASELINE_VERSION})"
+    )]
+    OutdatedVersion(u32),
     #[error(
         "baseline format version {0} is not supported (this Pierzu reads version {BASELINE_VERSION})"
     )]
@@ -65,7 +69,7 @@ impl Baseline {
     /// Adds the entries of `older` that `keep` accepts: accepted findings this baseline's run could not see
     /// (outside the analyzed folder, say).
     ///
-    /// Errors, changing nothing, with the ID of a kept entry's metric whose version differs between the two:
+    /// Errors, changing nothing, with the name of a kept entry's metric whose version differs between the two:
     /// this baseline's version map would claim its kept values were measured by the new counting rules.
     pub fn keep_entries_of(
         &mut self,
@@ -152,7 +156,10 @@ impl Baseline {
             version: u32,
         }
         let Version { version } = serde_json::from_str(text).map_err(BaselineError::Malformed)?;
-        if version != BASELINE_VERSION {
+        if version < BASELINE_VERSION {
+            return Err(BaselineError::OutdatedVersion(version));
+        }
+        if version > BASELINE_VERSION {
             return Err(BaselineError::UnsupportedVersion(version));
         }
         serde_json::from_str(text).map_err(BaselineError::Malformed)
@@ -210,7 +217,10 @@ mod tests {
     }
 
     fn versions() -> BTreeMap<String, u32> {
-        BTreeMap::from([("CX-01".to_owned(), 1), ("ER-02".to_owned(), 2)])
+        BTreeMap::from([
+            ("cyclomatic_complexity".to_owned(), 1),
+            ("panicking_shortcuts".to_owned(), 2),
+        ])
     }
 
     fn baseline(findings: &[Finding]) -> Baseline {
@@ -228,9 +238,14 @@ mod tests {
     #[test]
     fn keeps_warnings_and_errors_sorted_by_file() {
         let findings = [
-            finding("CX-01", "src/b.rs", "b::f", Severity::Error),
-            finding("CX-01", "src/a.rs", "a::g", Severity::Info),
-            finding("CX-01", "src/a.rs", "a::f", Severity::Warning),
+            finding("cyclomatic_complexity", "src/b.rs", "b::f", Severity::Error),
+            finding("cyclomatic_complexity", "src/a.rs", "a::g", Severity::Info),
+            finding(
+                "cyclomatic_complexity",
+                "src/a.rs",
+                "a::f",
+                Severity::Warning,
+            ),
         ];
         let baseline = baseline(&findings);
         assert_eq!(
@@ -244,7 +259,7 @@ mod tests {
     #[test]
     fn json_round_trips_in_the_documented_shape() {
         let findings = [finding(
-            "CX-01",
+            "cyclomatic_complexity",
             "src/a.rs",
             "crate::run",
             Severity::Warning,
@@ -256,17 +271,17 @@ mod tests {
             json,
             format!(
                 r#"{{
-  "version": 1,
+  "version": 2,
   "tool_version": "0.1.0",
   "commit": "abc123",
   "metrics": {{
-    "CX-01": 1,
-    "ER-02": 2
+    "cyclomatic_complexity": 1,
+    "panicking_shortcuts": 2
   }},
   "entries": [
     {{
       "fingerprint": "{fingerprint}",
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "file": "src/a.rs",
       "unit": "crate::run",
       "value": 12.0
@@ -281,17 +296,20 @@ mod tests {
 
     #[test]
     fn rejects_other_versions_and_other_files() {
-        let future = r#"{"version": 2, "entries": "a new shape"}"#;
         assert!(matches!(
-            Baseline::from_json(future),
-            Err(BaselineError::UnsupportedVersion(2))
+            Baseline::from_json(r#"{"version": 1, "entries": "an old shape"}"#),
+            Err(BaselineError::OutdatedVersion(1))
+        ));
+        assert!(matches!(
+            Baseline::from_json(r#"{"version": 3, "entries": "a new shape"}"#),
+            Err(BaselineError::UnsupportedVersion(3))
         ));
         assert!(matches!(
             Baseline::from_json("[1, 2]"),
             Err(BaselineError::Malformed(_))
         ));
         assert!(matches!(
-            Baseline::from_json(r#"{"version": 1}"#),
+            Baseline::from_json(r#"{"version": 2}"#),
             Err(BaselineError::Malformed(_))
         ));
     }
@@ -299,10 +317,25 @@ mod tests {
     #[test]
     fn keeps_the_entries_of_files_outside_the_analyzed_folder() {
         let older = baseline(&[
-            finding("CX-01", "lib/b.rs", "b::f", Severity::Warning),
-            finding("CX-01", "src/a.rs", "a::old", Severity::Warning),
+            finding(
+                "cyclomatic_complexity",
+                "lib/b.rs",
+                "b::f",
+                Severity::Warning,
+            ),
+            finding(
+                "cyclomatic_complexity",
+                "src/a.rs",
+                "a::old",
+                Severity::Warning,
+            ),
         ]);
-        let mut newer = baseline(&[finding("CX-01", "src/a.rs", "a::new", Severity::Warning)]);
+        let mut newer = baseline(&[finding(
+            "cyclomatic_complexity",
+            "src/a.rs",
+            "a::new",
+            Severity::Warning,
+        )]);
         newer
             .keep_entries_of(&older, |entry| !entry.file.starts_with("src/"))
             .unwrap();
@@ -314,48 +347,93 @@ mod tests {
 
     #[test]
     fn keeping_entries_measured_by_another_metric_version_is_refused() {
-        let older = baseline(&[finding("CX-01", "lib/b.rs", "b::f", Severity::Warning)]);
+        let older = baseline(&[finding(
+            "cyclomatic_complexity",
+            "lib/b.rs",
+            "b::f",
+            Severity::Warning,
+        )]);
         let mut newer = baseline(&[]);
-        newer.metrics.insert("CX-01".to_owned(), 2);
+        newer.metrics.insert("cyclomatic_complexity".to_owned(), 2);
         assert_eq!(
             newer.keep_entries_of(&older, |_| true),
-            Err("CX-01".to_owned())
+            Err("cyclomatic_complexity".to_owned())
         );
         assert!(newer.entries.is_empty());
-        newer.metrics.insert("CX-01".to_owned(), 1);
-        newer.metrics.insert("ER-02".to_owned(), 9);
+        newer.metrics.insert("cyclomatic_complexity".to_owned(), 1);
+        newer.metrics.insert("panicking_shortcuts".to_owned(), 9);
         assert_eq!(newer.keep_entries_of(&older, |_| true), Ok(()));
     }
 
     #[test]
     fn a_value_json_cannot_hold_is_an_error() {
-        let mut baseline = baseline(&[finding("CX-01", "src/a.rs", "a::f", Severity::Warning)]);
+        let mut baseline = baseline(&[finding(
+            "cyclomatic_complexity",
+            "src/a.rs",
+            "a::f",
+            Severity::Warning,
+        )]);
         baseline.entries[0].value = f64::INFINITY;
         let error = baseline.to_json().unwrap_err().to_string();
         assert!(
-            error.contains("CX-01 a::f in src/a.rs has no finite value"),
+            error.contains("cyclomatic_complexity a::f in src/a.rs has no finite value"),
             "{error}"
         );
     }
 
     #[test]
     fn prune_removes_an_entry_whose_finding_fell_to_info() {
-        let mut baseline = baseline(&[finding("CX-01", "src/a.rs", "a::f", Severity::Warning)]);
-        let now = [finding("CX-01", "src/a.rs", "a::f", Severity::Info)];
+        let mut baseline = baseline(&[finding(
+            "cyclomatic_complexity",
+            "src/a.rs",
+            "a::f",
+            Severity::Warning,
+        )]);
+        let now = [finding(
+            "cyclomatic_complexity",
+            "src/a.rs",
+            "a::f",
+            Severity::Info,
+        )];
         assert_eq!(baseline.prune(&now, |_| true), 1);
     }
 
     #[test]
     fn prune_removes_only_fixed_entries_in_scope() {
         let old = [
-            finding("CX-01", "src/a.rs", "a::fixed", Severity::Warning),
-            finding("CX-01", "src/a.rs", "a::kept", Severity::Warning),
-            finding("CX-01", "lib/b.rs", "b::elsewhere", Severity::Warning),
+            finding(
+                "cyclomatic_complexity",
+                "src/a.rs",
+                "a::fixed",
+                Severity::Warning,
+            ),
+            finding(
+                "cyclomatic_complexity",
+                "src/a.rs",
+                "a::kept",
+                Severity::Warning,
+            ),
+            finding(
+                "cyclomatic_complexity",
+                "lib/b.rs",
+                "b::elsewhere",
+                Severity::Warning,
+            ),
         ];
         let mut baseline = baseline(&old);
         let now = [
-            finding("CX-01", "src/a.rs", "a::kept", Severity::Error),
-            finding("CX-01", "src/a.rs", "a::new", Severity::Warning),
+            finding(
+                "cyclomatic_complexity",
+                "src/a.rs",
+                "a::kept",
+                Severity::Error,
+            ),
+            finding(
+                "cyclomatic_complexity",
+                "src/a.rs",
+                "a::new",
+                Severity::Warning,
+            ),
         ];
         let removed = baseline.prune(&now, |entry| entry.file.starts_with("src/"));
         assert_eq!(removed, 1);

@@ -3,7 +3,7 @@ source: crates/pierzu-report/src/json.rs
 expression: json(&analysis).unwrap()
 ---
 {
-  "version": 6,
+  "version": 7,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
@@ -16,7 +16,7 @@ expression: json(&analysis).unwrap()
   },
   "findings": [
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
       "file": "src/a.rs",
       "line": 3,
@@ -25,10 +25,10 @@ expression: json(&analysis).unwrap()
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 12 (threshold 10)",
-      "fingerprint": "6a581bbed042a1c3439a92176a8df888be6f394f"
+      "fingerprint": "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
       "file": "src/b.rs",
       "line": 7,
@@ -37,7 +37,7 @@ expression: json(&analysis).unwrap()
       "threshold": 10.0,
       "severity": "Error",
       "message": "cyclomatic complexity 25 (threshold 10)",
-      "fingerprint": "12c319e993572b03c07169815b0bba313cbb8148"
+      "fingerprint": "8115104982da8476411e30d7c0afaa5eb8a85957"
     }
   ],
   "files": [
@@ -68,7 +68,7 @@ expression: json(&analysis).unwrap()
     "new": [
       {
         "fingerprint": "crate::added-fingerprint",
-        "metric": "CX-01",
+        "metric": "cyclomatic_complexity",
         "file": "src/a.rs",
         "line": 3,
         "unit": "crate::added",
@@ -78,7 +78,7 @@ expression: json(&analysis).unwrap()
       },
       {
         "fingerprint": "crate::recounted-fingerprint",
-        "metric": "CX-01",
+        "metric": "cyclomatic_complexity",
         "file": "src/a.rs",
         "line": 3,
         "unit": "crate::recounted",
@@ -90,7 +90,7 @@ expression: json(&analysis).unwrap()
     "worse": [
       {
         "fingerprint": "crate::grown-fingerprint",
-        "metric": "CX-01",
+        "metric": "cyclomatic_complexity",
         "file": "src/a.rs",
         "line": 3,
         "unit": "crate::grown",
@@ -102,7 +102,7 @@ expression: json(&analysis).unwrap()
     "improved": [
       {
         "fingerprint": "crate::shrunk-fingerprint",
-        "metric": "CX-01",
+        "metric": "cyclomatic_complexity",
         "file": "src/a.rs",
         "line": 3,
         "unit": "crate::shrunk",
@@ -114,7 +114,7 @@ expression: json(&analysis).unwrap()
     "fixed": [
       {
         "fingerprint": "gone-fingerprint",
-        "metric": "ER-02",
+        "metric": "panicking_shortcuts",
         "file": "src/b.rs",
         "unit": "crate::gone",
         "value": 1.0
@@ -122,7 +122,7 @@ expression: json(&analysis).unwrap()
     ],
     "version_changes": [
       {
-        "metric": "CX-01",
+        "metric": "cyclomatic_complexity",
         "baseline_version": 1,
         "version": 2
       }

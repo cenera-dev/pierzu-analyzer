@@ -49,7 +49,7 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
-    /// Byte ranges of the file's test code (spec §1.1), in source order; the whole file for a test file.
+    /// Byte ranges of the file's test code, in source order; the whole file for a test file.
     fn test_ranges(&self, _file: &ParsedFile) -> Vec<Range<usize>> {
         Vec::new()
     }
@@ -66,12 +66,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         false
     }
 
-    /// Every lint the file switches off (spec EH-02), in source order. Default: none.
+    /// Every lint the file switches off, in source order. Default: none.
     fn lint_suppressions(&self, _file: &ParsedFile) -> Vec<LintSuppression> {
         Vec::new()
     }
 
-    /// Every skipped test in the file (spec EH-03), in source order, in test code or not; the metric keeps
+    /// Every skipped test in the file, in source order, in test code or not; the metric keeps
     /// those in test code. Default: none.
     fn skipped_tests(&self, _file: &ParsedFile) -> Vec<SkippedTest> {
         Vec::new()

@@ -5,7 +5,7 @@ use crate::support::{TempRepo, branching, pierzu, read, stderr, stdout};
 /// `src/a.rs` and `src/b.rs`, each with one accepted finding.
 fn repo_with_a_baseline(name: &str) -> TempRepo {
     let repo = TempRepo::new(&format!("unmeasured-{name}"));
-    repo.write("pierzu.toml", "[metrics.CX-01]\nwarn = 4\n");
+    repo.write("pierzu.toml", "[metrics.cyclomatic_complexity]\nwarn = 4\n");
     repo.write("src/a.rs", branching("f", 5));
     repo.write("src/b.rs", branching("g", 5));
     let output = pierzu(&repo, &["baseline", "."]);
@@ -19,7 +19,7 @@ fn suppressing_the_parse_error_does_not_make_the_findings_look_fixed() {
     let accepted = read(&repo, ".pierzu/baseline.json");
     let broken = branching("f", 5).replace(
         "if a {}\n}",
-        "if a {}\n    // pierzu-ignore PZ-PARSE: wip\n    let = ;\n}",
+        "if a {}\n    // pierzu-ignore unreadable_code: wip\n    let = ;\n}",
     );
     assert!(broken.contains("pierzu-ignore"));
     repo.write("src/a.rs", broken);

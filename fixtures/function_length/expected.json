@@ -1,0 +1,20 @@
+[
+  { "file": "positive/function_length_warn_exact.rs", "unit": "function_length_warn_exact::exactly_fifty", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "positive/function_length_warn_between.rs", "unit": "function_length_warn_between::seventy_five", "line": 3, "value": 75, "severity": "Warning" },
+  { "file": "positive/function_length_error_exact.rs", "unit": "function_length_error_exact::exactly_hundred", "line": 3, "value": 100, "severity": "Error" },
+  { "file": "positive/function_length_method_in_impl.rs", "unit": "function_length_method_in_impl::Parser::parse", "line": 6, "value": 60, "severity": "Warning" },
+  { "file": "positive/function_length_warn_exact.cpp", "unit": "exactly_fifty", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "positive/function_length_error_exact.cpp", "unit": "exactly_hundred", "line": 3, "value": 100, "severity": "Error" },
+  { "file": "positive/function_length_method_in_class.h", "unit": "Parser::parse", "line": 5, "value": 75, "severity": "Warning" },
+  { "file": "positive/function_length_out_of_class_method.cpp", "unit": "geo::Rect::twice", "line": 5, "value": 60, "severity": "Warning" },
+  { "file": "edge/function_length_edge_attributes_count.rs", "unit": "function_length_edge_attributes_count::with_attributes", "line": 5, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_doc_comments_excluded.rs", "unit": "function_length_edge_doc_comments_excluded::documented", "line": 7, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_comments_and_blanks_excluded.rs", "unit": "function_length_edge_comments_and_blanks_excluded::commented", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_nested_fn_excluded.rs", "unit": "function_length_edge_nested_fn_excluded::outer", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_closure_counts.rs", "unit": "function_length_edge_closure_counts::with_closure", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_macro_lines_count.rs", "unit": "function_length_edge_macro_lines_count::with_macro", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_template_line_counts.cpp", "unit": "sum_fifty", "line": 4, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_attribute_counts.cpp", "unit": "checked", "line": 4, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_lambda_counts.cpp", "unit": "with_lambda", "line": 3, "value": 50, "severity": "Warning" },
+  { "file": "edge/function_length_edge_comments_and_blanks_excluded.cpp", "unit": "commented", "line": 3, "value": 50, "severity": "Warning" }
+]

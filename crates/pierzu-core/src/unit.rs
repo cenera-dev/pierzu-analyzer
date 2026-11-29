@@ -21,12 +21,12 @@ pub struct Unit {
     pub end_line: usize,
     /// The line a finding points at: the function's name (the first line for a file).
     pub name_line: usize,
-    /// The unit's span: for a function from its first attribute or `template` line (spec SZ-01).
+    /// The unit's span: for a function from its first attribute or `template` line.
     pub bytes: Range<usize>,
     /// The function node's own range, which finds the node again (`descendant_for_byte_range`); the root node's
     /// range for a file.
     pub node_bytes: Range<usize>,
-    /// Inside test code (spec §1.1); metrics skip it unless they say otherwise.
+    /// Inside test code; metrics skip it unless they say otherwise.
     pub is_test: bool,
 }
 
@@ -44,7 +44,7 @@ impl Unit {
         }
     }
 
-    /// Spans from `first` (the first attribute or `template` line, spec SZ-01) to the end of `function`.
+    /// Spans from `first` (the first attribute or `template` line) to the end of `function`.
     pub fn function(name: String, first: Node, function: Node, name_node: Node) -> Self {
         Self {
             kind: UnitKind::Function,

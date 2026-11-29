@@ -1,4 +1,4 @@
-//! `pierzu-harness fixtures [dir]`: runs every metric on `dir/<ID>/` (default `fixtures`) and reports mismatches,
+//! `pierzu-harness fixtures [dir]`: runs every metric on `dir/<metric>/` (default `fixtures`) and reports mismatches,
 //! for the languages in `CHECKED_LANGUAGES`.
 
 use pierzu_harness::{CHECKED_LANGUAGES, check_fixture};

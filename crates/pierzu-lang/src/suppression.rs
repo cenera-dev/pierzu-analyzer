@@ -1,4 +1,4 @@
-//! Lint suppressions, as each language finds them (spec EH-02).
+//! Lint suppressions, as each language finds them.
 
 /// One lint, warning or check that the code switches off.
 #[derive(Debug, Clone, PartialEq, Eq)]

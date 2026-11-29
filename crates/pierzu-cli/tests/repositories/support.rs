@@ -3,16 +3,29 @@
 #[path = "../../../pierzu-git/tests/support/temp_repo.rs"]
 mod temp_repo;
 
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 pub use temp_repo::TempRepo;
 
 /// Runs `pierzu <args>` with `repo` as the current folder.
 pub fn pierzu(repo: &TempRepo, args: &[&str]) -> Output {
+    pierzu_in(repo.path(), args)
+}
+
+pub fn pierzu_in(folder: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_pierzu"))
-        .current_dir(repo.path())
+        .current_dir(folder)
         .args(args)
         .output()
         .unwrap()
+}
+
+/// A fresh folder in the system temp folder: Cargo's is inside this repository.
+pub fn folder_outside_a_repository(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("pierzu-cli-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("src")).unwrap();
+    folder
 }
 
 pub fn read(repo: &TempRepo, path: &str) -> String {

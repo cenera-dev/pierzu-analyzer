@@ -17,7 +17,7 @@ const THRESHOLDS: Thresholds = Thresholds {
 
 impl Metric for Cognitive {
     fn id(&self) -> &'static str {
-        "CX-02"
+        "cognitive_complexity"
     }
 
     fn version(&self) -> u32 {
@@ -161,25 +161,31 @@ mod tests {
     fn functions_below_the_threshold_have_their_exact_values() {
         let cases: [(&str, &[(&str, usize)]); 5] = [
             (
-                "negative/cx02_below_warn.rs",
-                &[("cx02_below_warn::settle", 14)],
+                "negative/cognitive_complexity_below_warn.rs",
+                &[("cognitive_complexity_below_warn::settle", 14)],
             ),
-            ("negative/cx02_below_warn.cpp", &[("settle", 14)]),
             (
-                "negative/cx02_not_counted.rs",
-                &[("cx02_not_counted::load", 14)],
+                "negative/cognitive_complexity_below_warn.cpp",
+                &[("settle", 14)],
             ),
-            ("negative/cx02_not_counted.cpp", &[("load", 14)]),
             (
-                "negative/cx02_nested_fn_separate.rs",
+                "negative/cognitive_complexity_not_counted.rs",
+                &[("cognitive_complexity_not_counted::load", 14)],
+            ),
+            (
+                "negative/cognitive_complexity_not_counted.cpp",
+                &[("load", 14)],
+            ),
+            (
+                "negative/cognitive_complexity_nested_fn_separate.rs",
                 &[
-                    ("cx02_nested_fn_separate::outer", 8),
-                    ("cx02_nested_fn_separate::outer::inner", 9),
+                    ("cognitive_complexity_nested_fn_separate::outer", 8),
+                    ("cognitive_complexity_nested_fn_separate::outer::inner", 9),
                 ],
             ),
         ];
         for (fixture, expected) in cases {
-            let found = function_values("CX-02", fixture, complexity);
+            let found = function_values("cognitive_complexity", fixture, complexity);
             let expected: Vec<_> = expected
                 .iter()
                 .map(|(unit, value)| (unit.to_string(), *value))

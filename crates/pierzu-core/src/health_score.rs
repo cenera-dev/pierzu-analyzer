@@ -92,7 +92,7 @@ mod tests {
         };
         Finding::measured(
             FindingBasics {
-                metric: "CX-01",
+                metric: "cyclomatic_complexity",
                 metric_version: 1,
                 location,
                 severity,

@@ -2,8 +2,8 @@ use crate::Analysis;
 use pierzu_core::{BaselineEntry, Change, Comparison, FileHealth, Finding};
 use serde::Serialize;
 
-/// The version of the JSON shape. Any change to the shape bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 6;
+/// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
+const JSON_VERSION: u32 = 7;
 
 #[derive(Serialize)]
 struct Output<'a> {

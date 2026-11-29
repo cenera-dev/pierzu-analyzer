@@ -3,7 +3,7 @@ source: crates/pierzu-cli/tests/check.rs
 expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"\", 1)"
 ---
 {
-  "version": 6,
+  "version": 7,
   "tool_version": "<version>",
   "summary": {
     "files": 21,
@@ -16,349 +16,349 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
   },
   "findings": [
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/edge/cx01_edge_alt_operators.cpp",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_alt_operators.cpp",
       "line": 3,
       "unit": "allowed",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "6237de2ee08b21c415871c4ebff1cdaf7618c792"
+      "fingerprint": "33fcc8127d75f4419121c560276ad5cc1b4a4a87"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/edge/cx01_edge_default_case.cpp",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_default_case.cpp",
       "line": 3,
       "unit": "route",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "faebce412328bea2420f2735c2bbc027e3fc55d0"
+      "fingerprint": "b5290274189f14bbb30a06c5c1f1f7c5b1d8e831"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/edge/cx01_edge_if_constexpr.cpp",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_if_constexpr.cpp",
       "line": 4,
       "unit": "size_class",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "f1453696d258b9e99377374e5fdd7e50a3ae1172"
+      "fingerprint": "9ea0ad49235714f88cb724d8e643b4204782e306"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/edge/cx01_edge_let_chain.rs",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_let_chain.rs",
       "line": 3,
-      "unit": "cx01_edge_let_chain::pick",
+      "unit": "cyclomatic_complexity_edge_let_chain::pick",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "01ef04495938c6d5b3485fd26cbb5707b0448eb3"
+      "fingerprint": "18cd74ebf340a8a75ef2ebadac3665b5bfbd58ef"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/edge/cx01_edge_or_pattern.rs",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_or_pattern.rs",
       "line": 3,
-      "unit": "cx01_edge_or_pattern::kind",
+      "unit": "cyclomatic_complexity_edge_or_pattern::kind",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "7697f06c9bf8f12ba7805070bcb430a1fb879342"
+      "fingerprint": "ca18f7f09a5df7cb8949a40a4b50a366e3ba4e7b"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/edge/cx01_edge_single_arm.rs",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_single_arm.rs",
       "line": 3,
-      "unit": "cx01_edge_single_arm::summarize",
+      "unit": "cyclomatic_complexity_edge_single_arm::summarize",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "9ac6593573e7a01d39acd6fb2ccb335c288dc9f3"
+      "fingerprint": "d83cfbfc7d87bf0305f3e9f544a96fd0efb8d804"
     },
     {
-      "metric": "CX-02",
+      "metric": "cognitive_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/negative/cx01_not_counted.rs",
+      "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.rs",
       "line": 4,
-      "unit": "cx01_not_counted::drain",
+      "unit": "cyclomatic_complexity_not_counted::drain",
       "value": 15.0,
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 15 (threshold 15)",
-      "fingerprint": "c93ca2f5104e00cafdfbfccd00c8f40e80f4e780"
+      "fingerprint": "e4734971fca304dfa67170c0508f580b0db8c836"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_above_error.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
       "line": 3,
       "unit": "opcode_name",
       "value": 22.0,
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 22 (threshold 20)",
-      "fingerprint": "219388a2fb87334e477f08400c0205dcd8fce515"
+      "fingerprint": "d25718b912aebc17dfa0ddc31ea871e89dbb4a01"
     },
     {
-      "metric": "CX-01",
+      "metric": "cognitive_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_above_error.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
       "line": 3,
-      "unit": "cx01_above_error::opcode_name",
-      "value": 24.0,
-      "threshold": 20.0,
-      "severity": "Error",
-      "message": "cyclomatic complexity 24 (threshold 20)",
-      "fingerprint": "6cf67993aed3a64bb87970479aee49e52c6e55c7"
-    },
-    {
-      "metric": "CX-02",
-      "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_above_error.rs",
-      "line": 3,
-      "unit": "cx01_above_error::opcode_name",
+      "unit": "cyclomatic_complexity_above_error::opcode_name",
       "value": 16.0,
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 16 (threshold 15)",
-      "fingerprint": "61bcff06d0985ff05ee845c97c70184c45a75f89"
+      "fingerprint": "21973cb33071b2a0af83bc1be42f65506573b709"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_above_warn.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
+      "line": 3,
+      "unit": "cyclomatic_complexity_above_error::opcode_name",
+      "value": 24.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 24 (threshold 20)",
+      "fingerprint": "9d795c6e196e916425f144f97c772fe6e905e113"
+    },
+    {
+      "metric": "cyclomatic_complexity",
+      "metric_version": 1,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.cpp",
       "line": 8,
       "unit": "shapes::Grid::count",
       "value": 13.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 13 (threshold 10)",
-      "fingerprint": "c03cfa9d29e23aa623e6e463f51c1e115c4e4800"
+      "fingerprint": "be7173169c17944afe4ee2129a54fa4ef06917ce"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_above_warn.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.rs",
       "line": 9,
-      "unit": "cx01_above_warn::Parser::next_token",
+      "unit": "cyclomatic_complexity_above_warn::Parser::next_token",
       "value": 14.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 14 (threshold 10)",
-      "fingerprint": "a6c31590f1a0d327b59ae3234cc32b355a24f257"
+      "fingerprint": "808f978a2c5777a16313c16923125a5e34aa8f84"
     },
     {
-      "metric": "CX-01",
+      "metric": "cognitive_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_at_error.cpp",
-      "line": 7,
-      "unit": "geo::Parser::parse",
-      "value": 20.0,
-      "threshold": 20.0,
-      "severity": "Error",
-      "message": "cyclomatic complexity 20 (threshold 20)",
-      "fingerprint": "a90da6b840f9e50f21c0e8c03b774a6df63c00a2"
-    },
-    {
-      "metric": "CX-02",
-      "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_at_error.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
       "line": 7,
       "unit": "geo::Parser::parse",
       "value": 20.0,
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 20 (threshold 15)",
-      "fingerprint": "613d21a14e14b31b8686e5fa3d495b1b67910e7c"
+      "fingerprint": "cf38fd11508b16710fea28c26935e0617171fbf3"
     },
     {
-      "metric": "CX-03",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_at_error.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
+      "line": 7,
+      "unit": "geo::Parser::parse",
+      "value": 20.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 20 (threshold 20)",
+      "fingerprint": "0527a714bb7b5fc61775d66ebc9c71272251ab7b"
+    },
+    {
+      "metric": "nesting_depth",
+      "metric_version": 1,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
       "line": 19,
       "unit": "geo::Parser::parse",
       "value": 4.0,
       "threshold": 4.0,
       "severity": "Warning",
       "message": "nesting depth 4 (threshold 4)",
-      "fingerprint": "e37dc1edd393b52d071070bc9899723015ce29b6"
+      "fingerprint": "d3f3d95d2d6c6f3b5598d4ff6c938ff132a8e94f"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_at_error.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.rs",
       "line": 8,
-      "unit": "cx01_at_error::<Token as Display>::fmt",
+      "unit": "cyclomatic_complexity_at_error::<Token as Display>::fmt",
       "value": 20.0,
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 20 (threshold 20)",
-      "fingerprint": "09803a09f2c63ec3138b8df5220f94c888115cb8"
+      "fingerprint": "b542303f6a5309c32e5133c8ceb29cd292bec5c7"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_at_warn.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.cpp",
       "line": 3,
       "unit": "classify",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "14be04bf7111b80c493b872bc01aa6d010be9441"
+      "fingerprint": "da652809a480e583e14914169f0a95667dd54d98"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_at_warn.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.rs",
       "line": 3,
-      "unit": "cx01_at_warn::classify",
+      "unit": "cyclomatic_complexity_at_warn::classify",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "56cd32ba1a464e07d0d945fcf4836c52cefe68f9"
+      "fingerprint": "01d09290a9c28c85aee58ba0f6c90bf23b437c78"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_closure_counts.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs",
       "line": 4,
-      "unit": "cx01_closure_counts::keep_valid",
+      "unit": "cyclomatic_complexity_closure_counts::keep_valid",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "bf2b28a987e44186b63e170e46bf18247456fca1"
+      "fingerprint": "750cf43ad0c04d1b1f4161ac2b4342e148c65470"
     },
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
-      "file": "fixtures/CX-01/positive/cx01_lambda_counts.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_lambda_counts.cpp",
       "line": 6,
       "unit": "keep_valid",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "86ee69d5ace0ff4e7c168f7de28ec60351187d89"
+      "fingerprint": "625089b832c7c2586996c5a6c8c09300b3281b05"
     }
   ],
   "files": [
     {
-      "file": "fixtures/CX-01/edge/cx01_edge_alt_operators.cpp",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_alt_operators.cpp",
       "lines_of_code": 6,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/edge/cx01_edge_default_case.cpp",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_default_case.cpp",
       "lines_of_code": 14,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/edge/cx01_edge_if_constexpr.cpp",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_if_constexpr.cpp",
       "lines_of_code": 17,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/edge/cx01_edge_let_chain.rs",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_let_chain.rs",
       "lines_of_code": 16,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/edge/cx01_edge_or_pattern.rs",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_or_pattern.rs",
       "lines_of_code": 18,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/edge/cx01_edge_single_arm.rs",
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_single_arm.rs",
       "lines_of_code": 16,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/negative/cx01_below_warn.cpp",
+      "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_below_warn.cpp",
       "lines_of_code": 13,
       "score": 100
     },
     {
-      "file": "fixtures/CX-01/negative/cx01_below_warn.rs",
+      "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_below_warn.rs",
       "lines_of_code": 20,
       "score": 100
     },
     {
-      "file": "fixtures/CX-01/negative/cx01_nested_fn_separate.rs",
+      "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_nested_fn_separate.rs",
       "lines_of_code": 20,
       "score": 100
     },
     {
-      "file": "fixtures/CX-01/negative/cx01_not_counted.cpp",
+      "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.cpp",
       "lines_of_code": 29,
       "score": 100
     },
     {
-      "file": "fixtures/CX-01/negative/cx01_not_counted.rs",
+      "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.rs",
       "lines_of_code": 24,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_above_error.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
       "lines_of_code": 27,
       "score": 90
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_above_error.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
       "lines_of_code": 35,
       "score": 87
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_above_warn.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.cpp",
       "lines_of_code": 31,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_above_warn.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.rs",
       "lines_of_code": 28,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_at_error.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
       "lines_of_code": 36,
       "score": 84
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_at_error.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.rs",
       "lines_of_code": 32,
       "score": 90
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_at_warn.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.cpp",
       "lines_of_code": 18,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_at_warn.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.rs",
       "lines_of_code": 20,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_closure_counts.rs",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs",
       "lines_of_code": 19,
       "score": 97
     },
     {
-      "file": "fixtures/CX-01/positive/cx01_lambda_counts.cpp",
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_lambda_counts.cpp",
       "lines_of_code": 18,
       "score": 97
     }
