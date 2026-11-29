@@ -22,9 +22,47 @@ Pierzu did not measure part of the file. Thus the health score can be too high.
 
 The parser cannot read some correct C++ code. It gives `unreadable_code` for code such as:
 
-- a macro before a name: `MYLIB_API int run();`, `class MYLIB_API Sink : public Base {};`
+- a macro before a name: `MYLIB_API int run();`, `class MYLIB_API Sink : public Base {};`. List the macro in
+  [`ignored_macros`](configuration.md#ignore-c-export-macros-ignored_macros).
+- a macro with arguments: `MYLIB_EXPORT(1) int run();`. `ignored_macros` does not change it.
+- a listed macro that is not directly before a name, a keyword, `~` or `[[`: `void close() MYLIB_API { stop(); }`,
+  `if MYLIB_API (ready) {}`, `enum { A MYLIB_API, B };`
+- a listed macro that a backslash divides between two lines
 - a pointer to a member function: `void (R::*event)()`, `(reporter->*event)()`
 - some deleted operators: `void operator<<(A, B) = delete;`
+
+Pierzu can also read some code incorrectly and not give `unreadable_code`. Without `ignored_macros`, it reads a class
+such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this line:
+
+```text
+a.hpp:1: Warning function_length Settings: function length 82 (threshold 50)
+```
+
+With `MYLIB_API` in `ignored_macros`, this finding is gone.
+
+With `ignored_macros`, Pierzu does not change the macro in `template class MYLIB_API Sink<int>;`, because the parser can
+read it only with the macro. It also does not change a macro after `return`, `requires`, `&&`, `||` and similar code,
+where the name can be a value.
+
+If two macros stand next to each other and you list only one, Pierzu can miss findings and not give `unreadable_code`.
+Example: with only `MYLIB_API` in the list, Pierzu does not report `abort()` in
+`void f() { MYLIB_LOG MYLIB_API abort(); }`, and does not report the empty `catch` after `MYLIB_LOG MYLIB_API try {` or
+`MYLIB_API MYLIB_LOG try {`. List both macros.
+
+A parse error in one part of a file leaves the code outside the functions without measure: class bodies, global variables,
+and the metrics of the complete file. A macro in `ignored_macros` can show this limit. Example: without the list, Pierzu
+reads `class MYLIB_API Sink { void (*stop)() = [] { abort(); }; };` as a function and reports `abort()`. With the list, it
+reads a class. If other code in the file has a parse error, Pierzu does not report `abort()`. The result is the same for a
+class without a macro.
+
+In the same way, Pierzu can miss findings in a statement after a macro that is not in the list:
+`MYLIB_LOG(x) MYLIB_API switch (a) { case 1: abort(); }`.
+
+Pierzu does not look for what comes after the macro past an `#else`, `#elif` or `#endif` line. It also does not change the
+macro after `extern template`.
+
+`/*` or `//` in the header name of a module import (`import <a/*b.h>;`) starts a comment for `ignored_macros`. Pierzu
+does not change the listed names that come after it, until the comment ends.
 
 A file with code that the parser cannot read can have a health of 100. Look for `unreadable_code` before you trust the score.
 

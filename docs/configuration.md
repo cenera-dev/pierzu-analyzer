@@ -102,7 +102,7 @@ Example: a command-line program can use `.unwrap()` in `src/main.rs`. A library 
 
 ## Do not read some files: `ignore`
 
-`ignore` is a top-level key. Write it before the first `[metrics...]` section.
+`ignore` is a top-level key. Write it before the first section (`[cpp]` or `[metrics...]`).
 
 ```toml
 ignore = ["fixtures/", "vendor/", "*.gen.rs"]
@@ -123,6 +123,96 @@ If you analyze a path inside an ignored folder (for example `pierzu check vendor
 
 Pierzu also does not read files that your `.gitignore` files ignore, hidden files, build folders and generated files.
 See [Getting started](getting-started.md#which-files-pierzu-reads).
+
+## Ignore C++ export macros: `ignored_macros`
+
+Many C++ libraries write a macro before the names that they export. The parser does not know what the macro means.
+Example: this is `include/api.hpp`.
+
+```cpp
+#pragma once
+
+class MYLIB_API Sink : public Base {
+public:
+    MYLIB_API void close() {
+        abort();
+    }
+};
+```
+
+Run the check without a configuration:
+
+```sh
+pierzu check .
+```
+
+```text
+include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); units containing it were not measured
+1 finding (0 errors, 0 warnings, 1 info) in 1 file
+health 100/100
+```
+
+Pierzu did not measure the class. List the macro in `pierzu.toml`:
+
+```toml
+[cpp]
+ignored_macros = ["MYLIB_API"]
+```
+
+Run the check again:
+
+```text
+include/api.hpp:6: Warning panicking_shortcuts Sink::close: the call ends the program
+include/api.hpp: health 97/100
+1 finding (0 errors, 1 warning, 0 info) in 1 file
+health 97/100
+```
+
+Pierzu now reads each `MYLIB_API` as blank space of the same length. The line numbers do not change.
+
+Rules:
+
+- Write the full name of the macro. Uppercase and lowercase letters are different.
+- Use only the letters `A` to `Z` and `a` to `z`, digits and `_`. Do not start with a digit. Do not list a C++ keyword.
+- Pierzu ignores the macro only directly before a name, a keyword, `~` or `[[`: `class MYLIB_API Sink`,
+  `MYLIB_API void close();`.
+- Pierzu does not change the macro in other places: `DECLARE(MYLIB_API, Foo)`, `int x = MYLIB_API;`, `[[MYLIB_API]]`,
+  `void close() MYLIB_API;`.
+- List only macros that expand to nothing or to an attribute. Do not list a type, a value or the name of a variable. If
+  you do, Pierzu can read correct code as `unreadable_code` and not measure it.
+- Pierzu does not change a macro with arguments: `MYLIB_API(x)`.
+- Pierzu does not change comments, strings, character literals and preprocessor lines.
+- The setting has no effect on Rust files.
+- Pierzu does not tell you when a name in the list is not used.
+- Write a space between a string and the macro. Pierzu cannot read `extern "C"MYLIB_API void f();`.
+
+The macro is blank space for all metrics:
+
+- A line that contains only the macro is not a line of code.
+- A suppression above a line that contains only the macro does not apply to the code below that line.
+- If only the macro is before a comment on a line, the comment can be a suppression.
+
+If the parser cannot read a part of a file without the macro, but could read that part with it, Pierzu keeps the macro
+there. If the result is still worse, Pierzu keeps the macros in the complete file. Look for `unreadable_code` in that file.
+
+If you have a baseline, a new name in the list can make the check fail. Pierzu now reads code that it did not read
+before, and the findings in that code are new:
+
+```text
+ratchet (experimental): 1 new, 0 worse, 0 improved, 0 fixed
+  new: include/api.hpp:6 panicking_shortcuts Sink::close: 1
+ratchet failed
+```
+
+Correct the findings, or accept them with a new baseline:
+
+```sh
+pierzu baseline .
+```
+
+```text
+wrote 1 entry in .pierzu/baseline.json
+```
 
 ## Mistakes in `pierzu.toml`
 
@@ -175,4 +265,26 @@ warn = 1
 
 ```text
 pierzu: .../pierzu.toml: panicking_shortcuts has no thresholds: remove `warn` and `error`
+```
+
+A name in `ignored_macros` that cannot be a macro:
+
+```toml
+[cpp]
+ignored_macros = ["MYLIB-API"]
+```
+
+```text
+pierzu: .../pierzu.toml: `ignored_macros` in [cpp]: "MYLIB-API" is not a macro name: use only the letters A-Z and a-z, digits and `_`, and do not start with a digit
+```
+
+A C++ keyword in `ignored_macros`:
+
+```toml
+[cpp]
+ignored_macros = ["class"]
+```
+
+```text
+pierzu: .../pierzu.toml: `ignored_macros` in [cpp]: "class" is a C++ keyword, not a macro name
 ```

@@ -1,7 +1,7 @@
-//! `pierzu.toml`: per-metric thresholds, `enabled`, `allow_in`, and `ignore` paths.
+//! `pierzu.toml`: per-metric thresholds, `enabled`, `allow_in`, `ignore` paths, and C++ macros to ignore.
 
 use pierzu_core::{Finding, Metric, Registry, Thresholds};
-use pierzu_lang::PathPatterns;
+use pierzu_lang::{IgnoredMacros, ParseSettings, PathPatterns};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -15,7 +15,16 @@ struct ConfigFile {
     #[serde(default)]
     ignore: Vec<String>,
     #[serde(default)]
+    cpp: CppSection,
+    #[serde(default)]
     metrics: BTreeMap<String, MetricSection>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct CppSection {
+    #[serde(default)]
+    ignored_macros: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -33,6 +42,7 @@ struct MetricSection {
 #[derive(Debug, Default)]
 pub struct Config {
     pub ignore: PathPatterns,
+    pub parsing: ParseSettings,
     metrics: BTreeMap<String, MetricSettings>,
 }
 
@@ -75,8 +85,11 @@ impl Config {
                 },
             );
         }
+        let ignored_macros = IgnoredMacros::new(file.cpp.ignored_macros)
+            .map_err(|error| format!("`ignored_macros` in [cpp]: {error}"))?;
         Ok(Self {
             ignore: PathPatterns::new(dir, &file.ignore)?,
+            parsing: ParseSettings { ignored_macros },
             metrics: settings,
         })
     }
@@ -304,6 +317,28 @@ mod tests {
         assert!(parse("ignored = []\n").is_err());
         assert!(parse("[metrics.cyclomatic_complexity]\nwarning = 3\n").is_err());
         assert!(parse("[metrics.cyclomatic_complexity]\nwarn = \"high\"\n").is_err());
+    }
+
+    #[test]
+    fn ignored_macros_must_be_names_in_the_cpp_section() {
+        assert!(parse("[cpp]\n").is_ok());
+        assert!(parse("[cpp]\nignored_macros = []\n").is_ok());
+        assert!(parse("[cpp]\nignored_macros = [\"API\", \"API\", \"_x9\"]\n").is_ok());
+        let error = parse("[cpp]\nignored_macros = [\"API\", \"MY-API\"]\n").unwrap_err();
+        assert_eq!(
+            error,
+            "`ignored_macros` in [cpp]: \"MY-API\" is not a macro name: use only the letters A-Z and a-z, digits \
+             and `_`, and do not start with a digit"
+        );
+        let error = parse("[cpp]\nignored_macros = [\"class\"]\n").unwrap_err();
+        assert_eq!(
+            error,
+            "`ignored_macros` in [cpp]: \"class\" is a C++ keyword, not a macro name"
+        );
+        assert!(parse("[cpp]\nignored_macro = [\"API\"]\n").is_err());
+        assert!(parse("[cpp]\nignored_macros = \"API\"\n").is_err());
+        assert!(parse("ignored_macros = [\"API\"]\n").is_err());
+        assert!(parse("[rust]\nignored_macros = [\"API\"]\n").is_err());
     }
 
     #[test]

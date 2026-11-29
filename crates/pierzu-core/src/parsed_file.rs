@@ -32,7 +32,7 @@ impl ParsedFile {
         }
     }
 
-    /// Set by `pierzu_lang::parse_source` from the language; a file built with `new` alone accepts no error.
+    /// Set by `pierzu_lang::parse_source_with` from the language; a file built with `new` alone accepts no error.
     pub fn with_accepted_errors(mut self, accepted_errors: Vec<usize>) -> Self {
         self.accepted_errors = accepted_errors;
         self
@@ -55,6 +55,7 @@ impl ParsedFile {
         self.language
     }
 
+    /// Not always the text of the file: it has spaces where the configuration says to ignore something.
     pub fn source(&self) -> &str {
         &self.source
     }
@@ -71,7 +72,11 @@ impl ParsedFile {
 
     /// The first `ERROR` or `MISSING` node inside `node`, in source order, that the language does not accept.
     pub fn first_unaccepted_error<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
-        error_nodes(node).find(|error| !self.accepted_errors.contains(&error.id()))
+        self.unaccepted_errors(node).next()
+    }
+
+    pub fn unaccepted_errors<'tree>(&self, node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+        error_nodes(node).filter(|error| !self.accepted_errors.contains(&error.id()))
     }
 }
 

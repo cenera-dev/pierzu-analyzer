@@ -4,6 +4,7 @@
 #![cfg(test)]
 
 mod baseline;
+mod ignored_macros;
 mod metric_names;
 mod ratchet;
 mod scenarios;

@@ -25,6 +25,7 @@ Rust (`.rs`) and C++ (`.cpp`) fixtures. `positive/` must produce the findings in
 | `if let Err(_) = .. {}` | `swallowed_errors_if_let_err_empty` | `swallowed_errors_negative_if_let_err_handled` |
 | C++ empty `catch` | `swallowed_errors_catch_all_empty`, `swallowed_errors_catch_typed_empty`, `swallowed_errors_catch_in_lambda` | `swallowed_errors_negative_catch_handled` |
 | C++ `(void)call(...)` (Info) | `swallowed_errors_void_cast_call` | `swallowed_errors_negative_void_cast_not_a_call` |
+| C++ ignored macros (`ignored_macros.json`) | `swallowed_errors_void_cast_next_to_an_ignored_macro` |  |
 | Test code excluded | | `swallowed_errors_negative_in_test_code.rs`, `swallowed_errors_negative_in_gtest_body.cpp` |
 
 ## Readings of the counting rules and open decisions (conservative where open)

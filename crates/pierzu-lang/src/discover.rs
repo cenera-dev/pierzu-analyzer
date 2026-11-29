@@ -1,5 +1,8 @@
 use crate::paths::{Location, locate};
-use crate::{Language, ParseError, PathPatterns, language_for_path, parse_source, read_source};
+use crate::{
+    Language, ParseError, ParseSettings, PathPatterns, language_for_path, parse_source_with,
+    read_source,
+};
 use ignore::{DirEntry, Walk, WalkBuilder};
 use pierzu_core::{ParsedFile, RepoPath};
 use std::fs::File;
@@ -26,14 +29,15 @@ impl SourceFile {
     }
 
     /// `None` when the file is generated.
-    pub fn parse(&self) -> Result<Option<ParsedFile>, ParseError> {
+    pub fn parse(&self, settings: &ParseSettings) -> Result<Option<ParsedFile>, ParseError> {
         let Some(source) = self.read()? else {
             return Ok(None);
         };
-        let file = parse_source(
+        let file = parse_source_with(
             self.language,
             PathBuf::from(self.repo_path.as_str()),
             source,
+            settings,
         )?;
         let name_path = self.language.name_path(&self.path, &self.project_root);
         Ok(Some(file.with_name_path(name_path)))

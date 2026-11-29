@@ -1,3 +1,5 @@
+mod ignored_macro_uses;
+mod lexer;
 mod names;
 mod skipped_tests;
 mod suppressions;
@@ -8,7 +10,7 @@ mod units;
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
-use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
+use crate::{Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit, error_nodes};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -36,6 +38,10 @@ impl Language for Cpp {
 
     fn syntax(&self) -> &'static dyn Syntax {
         &syntax::CppSyntax
+    }
+
+    fn ignored_text(&self, source: &str, settings: &ParseSettings) -> Vec<Range<usize>> {
+        ignored_macro_uses::ignored_macro_uses(source, &settings.ignored_macros)
     }
 
     fn is_comment(&self, node: tree_sitter::Node) -> bool {

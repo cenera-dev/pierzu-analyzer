@@ -1,0 +1,178 @@
+//! Macros the project asks Pierzu to read as blank space.
+
+use std::collections::BTreeSet;
+
+#[derive(Debug, Clone, Default)]
+pub struct IgnoredMacros {
+    names: BTreeSet<String>,
+}
+
+impl IgnoredMacros {
+    /// Fails on a name that is not a plain ASCII identifier, or is a C++ keyword.
+    pub fn new(names: impl IntoIterator<Item = String>) -> Result<Self, String> {
+        let names: BTreeSet<String> = names.into_iter().collect();
+        for name in &names {
+            if !is_plain_identifier(name) {
+                return Err(format!(
+                    "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
+                     and do not start with a digit"
+                ));
+            }
+            if KEYWORDS.contains(&name.as_str()) {
+                return Err(format!("{name:?} is a C++ keyword, not a macro name"));
+            }
+        }
+        Ok(Self { names })
+    }
+
+    pub(crate) fn may_occur_in(&self, source: &str) -> bool {
+        self.names.iter().any(|name| source.contains(name.as_str()))
+    }
+
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.names.contains(name)
+    }
+}
+
+fn is_plain_identifier(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+const KEYWORDS: &[&str] = &[
+    "alignas",
+    "alignof",
+    "and",
+    "and_eq",
+    "asm",
+    "auto",
+    "bitand",
+    "bitor",
+    "bool",
+    "break",
+    "case",
+    "catch",
+    "char",
+    "char16_t",
+    "char32_t",
+    "char8_t",
+    "class",
+    "co_await",
+    "co_return",
+    "co_yield",
+    "compl",
+    "concept",
+    "const",
+    "const_cast",
+    "consteval",
+    "constexpr",
+    "constinit",
+    "continue",
+    "contract_assert",
+    "decltype",
+    "default",
+    "delete",
+    "do",
+    "double",
+    "dynamic_cast",
+    "else",
+    "enum",
+    "explicit",
+    "export",
+    "extern",
+    "false",
+    "float",
+    "for",
+    "friend",
+    "goto",
+    "if",
+    "inline",
+    "int",
+    "long",
+    "mutable",
+    "namespace",
+    "new",
+    "noexcept",
+    "not",
+    "not_eq",
+    "nullptr",
+    "operator",
+    "or",
+    "or_eq",
+    "private",
+    "protected",
+    "public",
+    "register",
+    "reinterpret_cast",
+    "requires",
+    "return",
+    "short",
+    "signed",
+    "sizeof",
+    "static",
+    "static_assert",
+    "static_cast",
+    "struct",
+    "switch",
+    "template",
+    "this",
+    "thread_local",
+    "throw",
+    "true",
+    "try",
+    "typedef",
+    "typeid",
+    "typename",
+    "union",
+    "unsigned",
+    "using",
+    "virtual",
+    "void",
+    "volatile",
+    "wchar_t",
+    "while",
+    "xor",
+    "xor_eq",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_plain_identifiers_are_names() {
+        for name in ["API", "_x9", "R", "override"] {
+            assert!(IgnoredMacros::new([name.to_owned()]).is_ok(), "{name:?}");
+        }
+        for name in [
+            "",
+            " ",
+            "1A",
+            "A B",
+            " A",
+            "A\n",
+            "A-B",
+            "A()",
+            "A::B",
+            "A$",
+            "$",
+            "\u{e9}",
+            "API\u{301}",
+            "\u{b2}",
+            "A\u{b2}",
+            "\\u00e9",
+            "A\\\nB",
+            "\\\nA",
+            "\u{feff}A",
+            "\"A\"",
+            "//A",
+            "A/**/",
+            "class",
+            "and",
+            "co_await",
+            "char8_t",
+        ] {
+            assert!(IgnoredMacros::new([name.to_owned()]).is_err(), "{name:?}");
+        }
+    }
+}

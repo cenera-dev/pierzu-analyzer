@@ -1,6 +1,6 @@
 use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
-use crate::{Cpp, LintSuppression, Pattern, Rust, SkippedTest, Syntax};
+use crate::{Cpp, LintSuppression, ParseSettings, Pattern, Rust, SkippedTest, Syntax};
 use pierzu_core::{
     AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
 };
@@ -15,6 +15,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     fn extensions(&self) -> &'static [&'static str];
     fn grammar(&self) -> tree_sitter::Language;
     fn syntax(&self) -> &'static dyn Syntax;
+
+    /// The parts of `source` that the settings say to read as blank space, in source order and on character
+    /// boundaries. Everything, the parser included, sees spaces there. Default: none.
+    fn ignored_text(&self, _source: &str, _settings: &ParseSettings) -> Vec<Range<usize>> {
+        Vec::new()
+    }
 
     /// Doc comments are comments too; lines of code are counted around them.
     fn is_comment(&self, node: tree_sitter::Node) -> bool;

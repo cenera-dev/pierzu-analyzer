@@ -3,7 +3,7 @@
 // Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
 #![cfg(test)]
 
-use pierzu_lang::{PathPatterns, discover, discover_ignoring};
+use pierzu_lang::{ParseSettings, PathPatterns, discover, discover_ignoring};
 use std::fs;
 use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -110,13 +110,16 @@ fn generated_files_read_as_nothing() {
     let files = discover(&root).unwrap().files;
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].read().unwrap(), None);
-    assert!(files[0].parse().unwrap().is_none());
+    assert!(files[0].parse(&ParseSettings::default()).unwrap().is_none());
 }
 
 #[test]
 fn parsed_files_carry_the_relative_path() {
     let root = project("discover-parse", &[("src/main.rs", "fn main() {}")]);
-    let parsed = discover(&root).unwrap().files[0].parse().unwrap().unwrap();
+    let parsed = discover(&root).unwrap().files[0]
+        .parse(&ParseSettings::default())
+        .unwrap()
+        .unwrap();
     assert_eq!(parsed.path(), Path::new("src/main.rs"));
     assert!(!parsed.has_parse_errors());
 }
@@ -235,7 +238,7 @@ fn unit_names(root: &Path) -> Vec<String> {
         .files
         .iter()
         .map(|file| {
-            let parsed = file.parse().unwrap().unwrap();
+            let parsed = file.parse(&ParseSettings::default()).unwrap().unwrap();
             let names: Vec<String> = file
                 .language
                 .extract_units(&parsed)
@@ -355,7 +358,7 @@ fn test_flags(root: &Path) -> Vec<String> {
         .files
         .iter()
         .map(|file| {
-            let parsed = file.parse().unwrap().unwrap();
+            let parsed = file.parse(&ParseSettings::default()).unwrap().unwrap();
             let units = file.language.extract_units(&parsed);
             let flags: Vec<_> = units.iter().map(|unit| unit.is_test.to_string()).collect();
             format!("{}: {}", file.repo_path, flags.join(" "))

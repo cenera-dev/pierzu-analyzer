@@ -1,4 +1,6 @@
-use crate::{DiscoverError, ParseError, PathPatterns, SourceFile, discover_ignoring};
+use crate::{
+    DiscoverError, ParseError, ParseSettings, PathPatterns, SourceFile, discover_ignoring,
+};
 use pierzu_core::{AnalyzedFile, RepoPath};
 use rayon::iter::Either;
 use rayon::prelude::*;
@@ -17,20 +19,20 @@ pub struct Loaded {
     pub root_in_project: PathBuf,
 }
 
-/// Discovers, reads and parses every supported file under `root` (in parallel). Generated files are left out.
-pub fn load(root: &Path) -> Result<Loaded, DiscoverError> {
-    load_ignoring(root, &PathPatterns::default())
-}
-
-/// [`load`] without the paths `ignored` matches (see [`discover_ignoring`]).
-pub fn load_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Loaded, DiscoverError> {
+/// Discovers, reads and parses every supported file under `root` (in parallel), without the paths `ignored` matches
+/// (see [`discover_ignoring`]). Generated files are left out.
+pub fn load(
+    root: &Path,
+    ignored: &PathPatterns,
+    settings: &ParseSettings,
+) -> Result<Loaded, DiscoverError> {
     let discovery = discover_ignoring(root, ignored)?;
     let (files, failed): (Vec<_>, Vec<_>) = discovery
         .files
         .par_iter()
         .filter_map(|source| {
             let failed = |error: ParseError| (source.repo_path.clone(), error.to_string());
-            analyze(source).map_err(failed).transpose()
+            analyze(source, settings).map_err(failed).transpose()
         })
         .partition_map(|result| match result {
             Ok(file) => Either::Left(file),
@@ -46,8 +48,11 @@ pub fn load_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Loaded, Disc
     })
 }
 
-fn analyze(source: &SourceFile) -> Result<Option<AnalyzedFile>, ParseError> {
-    let Some(parsed) = source.parse()? else {
+fn analyze(
+    source: &SourceFile,
+    settings: &ParseSettings,
+) -> Result<Option<AnalyzedFile>, ParseError> {
+    let Some(parsed) = source.parse(settings)? else {
         return Ok(None);
     };
     Ok(Some(

@@ -3,6 +3,8 @@
 mod cpp;
 mod discover;
 mod ignore_comments;
+mod ignored_macros;
+mod ignored_text;
 mod language;
 mod lines_of_code;
 mod load;
@@ -19,10 +21,13 @@ mod walk;
 
 pub use cpp::Cpp;
 pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
+pub use ignored_macros::IgnoredMacros;
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
 pub use lines_of_code::{CodeLines, production_lines_of_code};
-pub use load::{Loaded, load, load_ignoring};
-pub use parse::{ParseError, parse_file, parse_source, read_source};
+pub use load::{Loaded, load};
+pub use parse::{
+    ParseError, ParseSettings, parse_file, parse_source, parse_source_with, read_source,
+};
 pub use path_patterns::PathPatterns;
 pub use paths::project_root;
 pub use pattern::{Pattern, PatternMatch, PatternQuery, pattern_query};

@@ -1,4 +1,5 @@
-use crate::{Language, language_for_path, project_root};
+use crate::ignored_text::parse_ignoring;
+use crate::{IgnoredMacros, Language, language_for_path, project_root};
 use pierzu_core::ParsedFile;
 use std::path::{Path, PathBuf};
 use tree_sitter::Parser;
@@ -23,8 +24,14 @@ pub enum ParseError {
     NoTree { path: PathBuf },
 }
 
+/// What the project's configuration changes in how its files are read.
+#[derive(Debug, Clone, Default)]
+pub struct ParseSettings {
+    pub ignored_macros: IgnoredMacros,
+}
+
 /// Reads and parses `path` with the language its extension selects; unit names come from the language's
-/// [`Language::name_path`], so they don't depend on how `path` was written.
+/// [`Language::name_path`], so they don't depend on how `path` was written. Uses the default settings.
 pub fn parse_file(path: &Path) -> Result<ParsedFile, ParseError> {
     let language = language_for_path(path).ok_or_else(|| ParseError::Unsupported {
         path: path.to_path_buf(),
@@ -43,14 +50,25 @@ pub fn read_source(path: &Path) -> Result<String, ParseError> {
     Ok(decode(bytes))
 }
 
-/// Parses `source` as `language`. Code the parser cannot read still gives a tree: see
-/// [`ParsedFile::has_parse_errors`]. Nothing is read from disk, so unit names are built from the file name only
-/// unless the caller sets [`ParsedFile::with_name_path`].
+/// [`parse_source_with`] the default settings, not the project's.
 pub fn parse_source(
     language: &dyn Language,
     path: PathBuf,
     source: String,
 ) -> Result<ParsedFile, ParseError> {
+    parse_source_with(language, path, source, &ParseSettings::default())
+}
+
+/// Parses `source` as `language`. Code the parser cannot read still gives a tree: see
+/// [`ParsedFile::has_parse_errors`]. Nothing is read from disk, so unit names are built from the file name only
+/// unless the caller sets [`ParsedFile::with_name_path`].
+pub fn parse_source_with(
+    language: &dyn Language,
+    path: PathBuf,
+    source: String,
+    settings: &ParseSettings,
+) -> Result<ParsedFile, ParseError> {
+    let ignored = language.ignored_text(&source, settings);
     let mut parser = Parser::new();
     parser
         .set_language(&language.grammar())
@@ -58,12 +76,19 @@ pub fn parse_source(
             language: language.name(),
             cause,
         })?;
-    let Some(tree) = parser.parse(&source, None) else {
-        return Err(ParseError::NoTree { path });
+    let mut parse = |source: String| {
+        let Some(tree) = parser.parse(&source, None) else {
+            return Err(ParseError::NoTree { path: path.clone() });
+        };
+        let file = ParsedFile::new(path.clone(), language.name(), source, tree);
+        let accepted = language.accepted_errors(&file);
+        Ok(file.with_accepted_errors(accepted))
     };
-    let file = ParsedFile::new(path, language.name(), source, tree);
-    let accepted = language.accepted_errors(&file);
-    Ok(file.with_accepted_errors(accepted))
+    if ignored.is_empty() {
+        parse(source)
+    } else {
+        parse_ignoring(language, &source, ignored, parse)
+    }
 }
 
 /// Turns a file's bytes into text, so every file is analyzed instead of skipped:

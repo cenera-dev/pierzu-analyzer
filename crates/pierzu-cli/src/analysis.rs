@@ -28,8 +28,8 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let project_root = pierzu_lang::project_root(path);
     let metrics = pierzu_metrics::all();
     let config = Config::load(&project_root, &metrics)?;
-    let loaded =
-        pierzu_lang::load_ignoring(path, &config.ignore).map_err(|error| error.to_string())?;
+    let loaded = pierzu_lang::load(path, &config.ignore, &config.parsing)
+        .map_err(|error| error.to_string())?;
     for error in &loaded.errors {
         eprintln!("pierzu: warning: {error}");
     }
