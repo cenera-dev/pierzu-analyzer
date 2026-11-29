@@ -13,7 +13,7 @@ impl<'a> Names<'a> {
     }
 
     /// The written name of a function declarator, as path parts (`Rect::twice` → `["Rect", "twice"]`), and the node
-    /// of its last part. Pointer, reference and parenthesized declarators around the name are looked through.
+    /// of its last part. Array, pointer, reference and parenthesized declarators around the name are looked through.
     pub(super) fn declarator_name<'tree>(
         &self,
         mut node: Node<'tree>,
@@ -22,6 +22,7 @@ impl<'a> Names<'a> {
         loop {
             match node.kind() {
                 "function_declarator"
+                | "array_declarator"
                 | "pointer_declarator"
                 | "reference_declarator"
                 | "parenthesized_declarator"
