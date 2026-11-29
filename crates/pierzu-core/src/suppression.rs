@@ -11,7 +11,7 @@ use std::ops::RangeInclusive;
 
 /// Reported for a `pierzu-ignore` comment that suppresses nothing or names an unknown metric.
 pub const BAD_SUPPRESSION: &str = "PZ-SUPPRESS";
-pub const BAD_SUPPRESSION_VERSION: u32 = 1;
+pub const BAD_SUPPRESSION_VERSION: u32 = 2;
 
 /// The findings Pierzu reports itself rather than through a metric, with their versions.
 pub const BUILT_IN_METRICS: [(&str, u32); 2] = [
@@ -185,46 +185,63 @@ fn suppress(files: &[AnalyzedFile], finding: &Finding, used: &mut [Vec<bool>]) -
     covered
 }
 
-/// Why a suppression deserves a `PZ-SUPPRESS`, if it does.
-fn problem(
-    comment: &SuppressionComment,
-    metrics: &MetricIds,
-    was_used: bool,
-) -> Option<(Severity, String)> {
-    let ids = match &comment.metrics {
-        Err(problem) => return Some((Severity::Warning, (*problem).to_owned())),
-        Ok(ids) => ids,
-    };
-    let unknown: Vec<&str> = ids
-        .iter()
-        .map(String::as_str)
-        .filter(|id| !metrics.known.contains(id))
-        .collect();
-    if !unknown.is_empty() {
-        let plural = if unknown.len() == 1 { "" } else { "s" };
-        let message = format!("unknown metric{plural} {}", unknown.join(", "));
-        return Some((Severity::Warning, message));
+/// A suppression that deserves a `PZ-SUPPRESS`.
+struct Problem {
+    line: usize,
+    /// Unused suppressions are numbered apart, so adding or removing one never renumbers the mistakes with the same
+    /// text.
+    key: String,
+    severity: Severity,
+    message: String,
+}
+
+impl Problem {
+    fn of(comment: &SuppressionComment, metrics: &MetricIds, was_used: bool) -> Option<Self> {
+        let ids = match &comment.metrics {
+            Err(problem) => return Some(Self::mistake(comment, (*problem).to_owned())),
+            Ok(ids) => ids,
+        };
+        let unknown: Vec<&str> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| !metrics.known.contains(id))
+            .collect();
+        if !unknown.is_empty() {
+            let plural = if unknown.len() == 1 { "" } else { "s" };
+            let message = format!("unknown metric{plural} {}", unknown.join(", "));
+            return Some(Self::mistake(comment, message));
+        }
+        let enabled: Vec<&str> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| metrics.enabled.contains(id))
+            .collect();
+        (!was_used && !enabled.is_empty()).then(|| Self {
+            line: comment.line,
+            key: format!("unused {}", comment.text),
+            severity: Severity::Info,
+            message: format!(
+                "suppresses nothing: no {} finding on the code below",
+                enabled.join(", ")
+            ),
+        })
     }
-    let enabled: Vec<&str> = ids
-        .iter()
-        .map(String::as_str)
-        .filter(|id| metrics.enabled.contains(id))
-        .collect();
-    (!was_used && !enabled.is_empty()).then(|| {
-        let message = format!(
-            "suppresses nothing: no {} finding on the code below",
-            enabled.join(", ")
-        );
-        (Severity::Info, message)
-    })
+
+    fn mistake(comment: &SuppressionComment, message: String) -> Self {
+        Self {
+            line: comment.line,
+            key: comment.text.clone(),
+            severity: Severity::Warning,
+            message,
+        }
+    }
 }
 
 /// A `PZ-SUPPRESS` for each problem suppression of `file`; `used` says which covered a finding.
 fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool]) -> Vec<Finding> {
-    type Problems<'a> = (&'a Unit, Vec<(&'a SuppressionComment, Severity, String)>);
-    let mut per_unit: BTreeMap<&str, Problems> = BTreeMap::new();
+    let mut per_unit: BTreeMap<&str, (&Unit, Vec<Problem>)> = BTreeMap::new();
     for (comment, &used) in file.suppression_comments().iter().zip(used) {
-        let Some((severity, message)) = problem(comment, metrics, used) else {
+        let Some(problem) = Problem::of(comment, metrics, used) else {
             continue;
         };
         if let Some(unit) = innermost_unit(file, comment.line) {
@@ -232,15 +249,15 @@ fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool])
                 .entry(unit.name.as_str())
                 .or_insert_with(|| (unit, Vec::new()))
                 .1
-                .push((comment, severity, message));
+                .push(problem);
         }
     }
     let mut findings = Vec::new();
     for (unit, problems) in per_unit.into_values() {
-        let occurrences = Occurrence::number(problems.iter().map(|(comment, ..)| &comment.text));
-        for ((comment, severity, message), occurrence) in problems.into_iter().zip(&occurrences) {
+        let occurrences = Occurrence::number(problems.iter().map(|problem| &problem.key));
+        for (problem, occurrence) in problems.into_iter().zip(&occurrences) {
             let location = Location {
-                line: comment.line,
+                line: problem.line,
                 ..file.location(unit)
             };
             findings.push(Finding::presence(
@@ -248,8 +265,8 @@ fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool])
                     metric: BAD_SUPPRESSION,
                     metric_version: BAD_SUPPRESSION_VERSION,
                     location,
-                    severity,
-                    message,
+                    severity: problem.severity,
+                    message: problem.message,
                 },
                 occurrence,
             ));
@@ -573,5 +590,22 @@ mod tests {
             result.findings[0].fingerprint(),
             result.findings[1].fingerprint()
         );
+    }
+
+    #[test]
+    fn an_unused_suppression_has_its_own_fingerprint() {
+        let text = " pierzu-ignore ER-02: r";
+        let trailing = SuppressionComment::new(17, text, false, None).unwrap();
+        let result = apply(
+            &[file(vec![comment(1, text), trailing.clone()])],
+            Vec::new(),
+        );
+        let alone = apply(&[file(vec![trailing])], Vec::new());
+        let [unused, misplaced] = &result.findings[..] else {
+            panic!("{:?}", result.findings);
+        };
+        assert_eq!((unused.severity(), misplaced.severity()), (INFO, WARNING));
+        assert_ne!(unused.fingerprint(), misplaced.fingerprint());
+        assert_eq!(misplaced.fingerprint(), alone.findings[0].fingerprint());
     }
 }

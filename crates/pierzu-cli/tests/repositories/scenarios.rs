@@ -252,3 +252,33 @@ fn an_accepted_finding_in_a_file_now_generated_is_fixed() {
     );
     assert_eq!(outcome.counts, [0, 0, 0, 1], "{:?}", outcome.reported);
 }
+
+#[test]
+fn adding_or_removing_an_unused_suppression_does_not_renumber_an_accepted_problem() {
+    let misplaced = "    x.unwrap(); // pierzu-ignore ER-02: r\n";
+    let unused = "    // pierzu-ignore ER-02: r\n    let a = 1;\n";
+    let function = |body: &str| format!("pub fn f(x: Option<u8>) {{\n{body}}}\n");
+    let with_unused = function(&format!("{unused}{misplaced}"));
+    let without = function(misplaced);
+    for (name, before, after) in [
+        ("unused-removed", &with_unused, &without),
+        ("unused-added", &without, &with_unused),
+    ] {
+        let outcome = scenario(name, &[("src/a.rs", before)], |repo| {
+            repo.write("src/a.rs", after);
+        });
+        assert_eq!(outcome.counts, [0, 0, 0, 0], "{name}");
+        assert_eq!(outcome.exit, Some(0), "{name}");
+    }
+}
+
+#[test]
+fn a_second_identical_suppression_problem_is_new() {
+    let once = "// pierzu-ignore XX-01: r\nfn a() {}\n";
+    let outcome = scenario("second-problem", &[("src/a.rs", once)], |repo| {
+        let twice = format!("{once}// pierzu-ignore XX-01: r\nfn b() {{}}\n");
+        repo.write("src/a.rs", twice);
+    });
+    assert_eq!(outcome.counts, [1, 0, 0, 0]);
+    assert_eq!(outcome.exit, Some(1));
+}

@@ -57,7 +57,7 @@ fn writes_every_warning_with_the_commit_and_metric_versions() {
         repo.git(&["rev-parse", "HEAD"]).as_str()
     );
     assert_eq!(baseline["metrics"]["CX-01"], 1);
-    assert_eq!(baseline["metrics"]["PZ-SUPPRESS"], 1);
+    assert_eq!(baseline["metrics"]["PZ-SUPPRESS"], 2);
     assert_eq!(baseline["entries"][0]["value"], 4.0);
 }
 
