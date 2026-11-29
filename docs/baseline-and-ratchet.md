@@ -224,15 +224,17 @@ pierzu check .
 ```
 
 ```text
-pierzu: .../.pierzu/baseline.json: baseline format version 1 is outdated (this Pierzu reads version 2); delete this file, then run `pierzu baseline "..."` to write a new one, which accepts all the current findings
+pierzu: .../.pierzu/baseline.json: baseline format version 1 is outdated (this Pierzu reads version 2); delete this file, run `pierzu check "..."` and correct the metric names it does not know, then run `pierzu baseline "..."` to write a new one, which accepts all the current findings
 ```
 
 Write a new baseline:
 
 1. Delete `.pierzu/baseline.json`.
 2. Run `pierzu check .`. If `pierzu.toml` or a `// pierzu-ignore` comment has a metric name that Pierzu does not know,
-   the output shows the correct names.
-3. Correct these names. If you do not, the new baseline accepts the findings that your comments suppressed before.
+   the output lists all the valid names.
+3. Correct these names. To find the name for a comment, read the metric of the finding on the
+   code below it. If you do not correct the names, the new baseline accepts the findings that your comments suppressed
+   before.
 4. Run `pierzu baseline .`. This accepts all the current findings.
 5. Commit the file.
 

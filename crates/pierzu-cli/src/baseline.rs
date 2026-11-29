@@ -118,8 +118,8 @@ pub fn read(project_root: &Path) -> Result<Option<Baseline>, ReadError> {
         let message = format!("{}: {error}", path.display());
         match error {
             BaselineError::OutdatedVersion(_) => ReadError::Outdated(format!(
-                "{message}; delete this file, then run `pierzu baseline \"{}\"` to write a new one, which accepts all the current findings",
-                project_root.display()
+                "{message}; delete this file, run `pierzu check \"{root}\"` and correct the metric names it does not know, then run `pierzu baseline \"{root}\"` to write a new one, which accepts all the current findings",
+                root = project_root.display()
             )),
             BaselineError::Malformed(_) | BaselineError::UnsupportedVersion(_) => {
                 ReadError::Unusable(message)

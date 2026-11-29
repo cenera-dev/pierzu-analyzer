@@ -23,8 +23,10 @@ fn entries(baseline: &serde_json::Value) -> Vec<(String, String)> {
         .collect()
 }
 
-fn advised_folder(message: &str) -> &str {
-    let (_, command) = message.split_once("run `pierzu baseline \"").unwrap();
+fn advised_folder<'a>(message: &'a str, command: &str) -> &'a str {
+    let (_, command) = message
+        .split_once(&format!("run `pierzu {command} \""))
+        .unwrap();
     command.split_once("\"`").unwrap().0
 }
 
@@ -162,7 +164,8 @@ fn an_unreadable_baseline_is_a_tool_error() {
 fn a_baseline_in_the_old_format_stops_every_command_until_it_is_deleted() {
     let repo = TempRepo::new("baseline-old-format");
     repo.write("pierzu.toml", CONFIG);
-    repo.write("src/a.rs", complex("f"));
+    let source = format!("// pierzu-ignore typo: reason\n{}", complex("f"));
+    repo.write("src/a.rs", &source);
     let old =
         r#"{"version": 1, "tool_version": "0.1.0", "commit": null, "metrics": {}, "entries": []}"#;
     repo.write(".pierzu/baseline.json", old);
@@ -183,14 +186,19 @@ fn a_baseline_in_the_old_format_stops_every_command_until_it_is_deleted() {
             "{args:?}: {message}"
         );
         assert!(
-            message.contains("; delete this file, then run `pierzu baseline \""),
+            message.contains("; delete this file, run `pierzu check \""),
             "{args:?}: {message}"
         );
         assert_eq!(read(&repo, ".pierzu/baseline.json"), old, "{args:?}");
     }
     let message = stderr(&pierzu(&repo, &["check", "src"]));
-    let root = advised_folder(&message);
+    let root = advised_folder(&message, "baseline");
+    assert_eq!(advised_folder(&message, "check"), root);
     remove(&repo, ".pierzu/baseline.json");
+    let output = pierzu(&repo, &["check", root]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(stdout(&output).contains("unknown metric typo; the metric names are "));
+    repo.write("src/a.rs", complex("f"));
     let output = pierzu(&repo, &["baseline", root]);
     assert_eq!(stdout(&output), said("wrote 1 entry"));
     let output = pierzu(&repo, &["check", "."]);
@@ -311,7 +319,7 @@ fn outside_a_repository_the_advice_names_the_folder_whose_baseline_is_old() {
     std::fs::write(dir.join("src/.pierzu/baseline.json"), "{\"version\": 1}").unwrap();
     let message = stderr(&pierzu_in(&dir, &["check", "src"]));
     std::fs::remove_file(dir.join("src/.pierzu/baseline.json")).unwrap();
-    let output = pierzu_in(&dir, &["baseline", advised_folder(&message)]);
+    let output = pierzu_in(&dir, &["baseline", advised_folder(&message, "baseline")]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let report = stdout(&pierzu_in(&dir, &["check", "src"]));
     assert!(report.ends_with("ratchet passed\n"), "{report}");
