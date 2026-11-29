@@ -2,8 +2,7 @@
 
 use crate::config::Config;
 use pierzu_core::{
-    AnalyzedFile, BUILT_IN_METRICS, Diff, Finding, MetricIds, PARSE_ERROR, Registry, RepoPath,
-    apply_suppressions, run_diff_metrics, run_metrics,
+    BUILT_IN_METRICS, Finding, MetricIds, PARSE_ERROR, apply_suppressions, run_metrics,
 };
 use pierzu_lang::Loaded;
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,12 +14,11 @@ pub struct Analyzed {
     pub loaded: Loaded,
     /// In the engine's order, after suppressions and `allow_in`.
     pub findings: Vec<Finding>,
-    /// The findings inline suppressions removed.
-    pub suppressed: Vec<Finding>,
+    /// How many findings inline suppressions removed.
+    pub suppressed: usize,
     /// Every metric Pierzu has (enabled or not) and the built-in findings, with their versions.
     pub metric_versions: BTreeMap<String, u32>,
     config: Config,
-    registry: Registry,
     metric_ids: MetricIds,
     /// Files with code the parser could not read, whose units holding it were not measured.
     unparsed: BTreeSet<String>,
@@ -29,27 +27,20 @@ pub struct Analyzed {
 /// Unreadable files are printed as warnings on stderr. Finding no file to analyze is an error, so a wrong path
 /// can't pass a CI gate.
 pub fn analyze(path: &Path) -> Result<Analyzed, String> {
-    let analyzed = analyze_any(path)?;
-    for error in &analyzed.loaded.errors {
-        eprintln!("pierzu: warning: {error}");
-    }
-    if analyzed.loaded.files.is_empty() {
-        return Err(format!(
-            "{}: no Rust or C++ files to analyze",
-            path.display()
-        ));
-    }
-    Ok(analyzed)
-}
-
-/// [`analyze`], where finding no file is a valid answer (a folder a pull request adds had none at its base),
-/// leaving the unreadable files (`loaded.errors`) for the caller to report.
-pub fn analyze_any(path: &Path) -> Result<Analyzed, String> {
     let project_root = pierzu_lang::project_root(path);
     let metrics = pierzu_metrics::all();
     let config = Config::load(&project_root, &metrics)?;
     let loaded =
         pierzu_lang::load_ignoring(path, &config.ignore).map_err(|error| error.to_string())?;
+    for error in &loaded.errors {
+        eprintln!("pierzu: warning: {error}");
+    }
+    if loaded.files.is_empty() {
+        return Err(format!(
+            "{}: no Rust or C++ files to analyze",
+            path.display()
+        ));
+    }
     let mut metric_versions: BTreeMap<String, u32> = metrics
         .iter()
         .map(|metric| (metric.id().to_owned(), metric.version()))
@@ -77,28 +68,12 @@ pub fn analyze_any(path: &Path) -> Result<Analyzed, String> {
         suppressed: suppressions.suppressed,
         metric_versions,
         config,
-        registry,
         metric_ids,
         unparsed,
     })
 }
 
 impl Analyzed {
-    /// The findings of the enabled diff metrics on `diff`.
-    pub fn diff_findings(&self, diff: &Diff) -> Vec<Finding> {
-        run_diff_metrics(&self.registry, diff)
-    }
-
-    /// Whether `pierzu.toml` leaves `path` (relative to the project root) out of the analysis.
-    pub fn ignores(&self, path: &str) -> bool {
-        self.config.ignore.matches(path)
-    }
-
-    /// Files with code the parser could not read.
-    pub fn unparsed(&self) -> &BTreeSet<String> {
-        &self.unparsed
-    }
-
     /// Whether this run would have found the findings of `metric` in `file`: the file is under the analyzed
     /// path, could be read and fully parsed (or is gone, or skipped on purpose), the metric ran, and `allow_in`
     /// doesn't hide it there.
@@ -114,13 +89,8 @@ impl Analyzed {
             && self.config.reports_in(metric, file)
     }
 
-    pub fn loaded_file(&self, file: &str) -> bool {
-        RepoPath::new(file)
-            .is_ok_and(|path| AnalyzedFile::position(&self.loaded.files, &path).is_some())
-    }
-
     /// Whether `file` (relative to the project root) is under the analyzed path.
-    pub fn contains_file(&self, file: &str) -> bool {
+    fn contains_file(&self, file: &str) -> bool {
         Path::new(file).starts_with(&self.loaded.root_in_project)
     }
 }

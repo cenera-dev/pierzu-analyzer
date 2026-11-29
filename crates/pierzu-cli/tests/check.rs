@@ -26,6 +26,10 @@ fn stdout(output: &Output) -> &str {
     std::str::from_utf8(&output.stdout).unwrap()
 }
 
+fn stderr(output: &Output) -> &str {
+    std::str::from_utf8(&output.stderr).unwrap()
+}
+
 #[test]
 fn text_report_lists_the_findings() {
     let output = check(&[]);
@@ -65,6 +69,13 @@ fn a_path_without_source_files_is_a_tool_error() {
 #[test]
 fn bad_arguments_are_a_tool_error() {
     assert_eq!(check(&["--format", "xml"]).status.code(), Some(2));
+    let base = check(&["--base", "main"]);
+    assert_eq!(base.status.code(), Some(2));
+    assert!(
+        stderr(&base).contains("unexpected argument '--base'"),
+        "{}",
+        stderr(&base)
+    );
     assert_eq!(pierzu(&[]).status.code(), Some(2));
 }
 
@@ -86,9 +97,18 @@ const COMPLEX: &str = "fn f(a: bool) {\n    if a {}\n    if a {}\n    if a {}\n}
 
 #[test]
 fn bad_configuration_is_a_tool_error() {
-    for (name, config) in [
-        ("bad-toml", "ignore = [\n"),
-        ("unknown-metric", "[metrics.XX-01]\nwarn = 1\n"),
+    for (name, config, error) in [
+        ("bad-toml", "ignore = [\n", "pierzu.toml: TOML parse error"),
+        (
+            "unknown-metric",
+            "[metrics.XX-01]\nwarn = 1\n",
+            "pierzu.toml: unknown metric \"XX-01\"",
+        ),
+        (
+            "diff-size",
+            "[metrics.\"CH-01.lines\"]\nenabled = false\n",
+            "pierzu.toml: unknown metric \"CH-01.lines\"",
+        ),
     ] {
         let files = [
             ("pierzu.toml", config),
@@ -98,8 +118,7 @@ fn bad_configuration_is_a_tool_error() {
         let root = project(name, &files);
         let output = pierzu(&["check", root.to_str().unwrap()]);
         assert_eq!(output.status.code(), Some(2), "{name}");
-        let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains("pierzu.toml"), "{stderr}");
+        assert!(stderr(&output).contains(error), "{}", stderr(&output));
         std::fs::remove_dir_all(root).unwrap();
     }
 }

@@ -4,7 +4,6 @@
 mod analyzed_file;
 mod baseline;
 mod code_region;
-mod diff;
 mod engine;
 mod finding;
 mod fingerprint;
@@ -17,10 +16,9 @@ mod suppression;
 mod unit;
 
 pub use analyzed_file::AnalyzedFile;
-pub use baseline::{BASELINE_PATH, Baseline, BaselineEdit, BaselineEntry, BaselineError};
+pub use baseline::{BASELINE_PATH, Baseline, BaselineEntry, BaselineError};
 pub use code_region::CodeRegion;
-pub use diff::{Diff, DiffFile};
-pub use engine::{PARSE_ERROR, Registry, run_diff_metrics, run_metrics, sort_findings};
+pub use engine::{PARSE_ERROR, Registry, run_metrics};
 pub use finding::{Finding, FindingBasics, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};
 pub use health_score::{BEST_SCORE, FileHealth, Health};

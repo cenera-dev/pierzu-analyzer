@@ -131,7 +131,7 @@ File paths in the report are always relative to the root of the git repository. 
 |---|---|
 | `0` | The check passed. Without a baseline, the findings do not change the exit code. |
 | `1` | The ratchet failed: there are new or worse findings. See [Baseline and ratchet](baseline-and-ratchet.md). |
-| `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, a git error, or no files to analyze. |
+| `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, or no files to analyze. |
 
 Examples of exit code `2`:
 
@@ -167,7 +167,6 @@ Arguments:
 
 Options:
       --format <FORMAT>  [default: text] [possible values: text, json]
-      --base <BASE>      The branch, tag or commit the change is for (e.g. `origin/main`): only the files changed since its merge-base with HEAD are reported, and without a committed baseline the findings are compared with that merge-base's
   -h, --help             Print help
 ```
 

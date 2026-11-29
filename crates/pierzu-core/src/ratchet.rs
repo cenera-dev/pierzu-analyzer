@@ -2,8 +2,8 @@
 //! ones or make old ones worse.
 
 use crate::baseline::accepted;
-use crate::{Baseline, BaselineEdit, BaselineEntry, Finding};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use crate::{Baseline, BaselineEntry, Finding};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// A current finding compared with the baseline.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,11 +42,6 @@ pub struct Comparison {
     pub fixed: Vec<BaselineEntry>,
     /// Changed metrics with entries or findings in this comparison; re-baselining clears them.
     pub version_changes: Vec<MetricVersionChange>,
-    /// Files the baseline could not fully measure (parse errors, unreadable), whose new or worse findings were
-    /// excused: the baseline may simply have missed them.
-    pub unmeasured_in_baseline: Vec<String>,
-    /// How the change itself edits the committed baseline (accepting its own findings shows here).
-    pub baseline_edit: Option<BaselineEdit>,
 }
 
 impl Comparison {
@@ -66,8 +61,6 @@ pub struct Ratchet<'a> {
     pub versions: &'a BTreeMap<String, u32>,
     /// Which entries the run could have found again: only those can be fixed.
     pub observed: &'a dyn Fn(&BaselineEntry) -> bool,
-    /// Files the baseline could not fully measure: their new and worse findings never fail.
-    pub unmeasured_in_baseline: &'a BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +89,6 @@ impl Ratchet<'_> {
         comparison
     }
 
-    /// The new, worse and improved findings, and the unmeasured files that excused some.
     fn changes(&self, findings: &[Finding], changed_metrics: &HashSet<&str>) -> Comparison {
         let entries: HashMap<&str, &BaselineEntry> = self
             .baseline
@@ -105,20 +97,12 @@ impl Ratchet<'_> {
             .map(|entry| (entry.fingerprint.as_str(), entry))
             .collect();
         let mut comparison = Comparison::default();
-        let mut excused = BTreeSet::new();
         for finding in accepted(findings) {
             let entry = entries.get(finding.fingerprint()).copied();
             let Some(kind) = change_kind(finding, entry) else {
                 continue;
             };
-            let unmeasured = self
-                .unmeasured_in_baseline
-                .contains(finding.file().as_str());
-            let counts = kind != ChangeKind::Improved;
-            if counts && unmeasured {
-                excused.insert(finding.file().as_str().to_owned());
-            }
-            let fails = counts && !unmeasured && !changed_metrics.contains(finding.metric());
+            let fails = kind != ChangeKind::Improved && !changed_metrics.contains(finding.metric());
             let change = Change::of(finding, entry, fails);
             match kind {
                 ChangeKind::New => comparison.new.push(change),
@@ -126,7 +110,6 @@ impl Ratchet<'_> {
                 ChangeKind::Improved => comparison.improved.push(change),
             }
         }
-        comparison.unmeasured_in_baseline = excused.into_iter().collect();
         comparison
     }
 
@@ -246,19 +229,17 @@ mod tests {
         baseline: &Baseline,
         findings: &[Finding],
         observed: impl Fn(&BaselineEntry) -> bool,
-        unmeasured_in_baseline: &BTreeSet<String>,
     ) -> Comparison {
         let ratchet = Ratchet {
             baseline,
             versions: &versions(),
             observed: &observed,
-            unmeasured_in_baseline,
         };
         ratchet.compare(findings)
     }
 
     fn compared(base: &[Finding], head: &[Finding]) -> Comparison {
-        compare(&baseline(base), head, |_| true, &BTreeSet::new())
+        compare(&baseline(base), head, |_| true)
     }
 
     fn units(changes: &[Change]) -> Vec<(&str, Option<f64>, f64)> {
@@ -363,7 +344,7 @@ mod tests {
     #[test]
     fn only_observed_entries_can_be_fixed() {
         let base = baseline(&[cyclomatic("f", 12.0)]);
-        let result = compare(&base, &[], |_| false, &BTreeSet::new());
+        let result = compare(&base, &[], |_| false);
         assert!(result.fixed.is_empty());
     }
 
@@ -372,7 +353,7 @@ mod tests {
         let mut base = baseline(&[cyclomatic("f", 12.0)]);
         base.metrics.insert("CX-01".to_owned(), 0);
         let head = [cyclomatic("f", 14.0), cyclomatic("g", 11.0)];
-        let result = compare(&base, &head, |_| true, &BTreeSet::new());
+        let result = compare(&base, &head, |_| true);
         assert_eq!(result.worse.len(), 1);
         assert_eq!(result.new.len(), 1);
         assert!(result.passed());
@@ -390,28 +371,17 @@ mod tests {
     fn a_metric_the_baseline_does_not_know_never_fails() {
         let mut base = baseline(&[]);
         base.metrics.remove("ER-02");
-        let result = compare(&base, &unwraps("f", 1), |_| true, &BTreeSet::new());
+        let result = compare(&base, &unwraps("f", 1), |_| true);
         assert_eq!(result.new.len(), 1);
         assert!(result.passed());
         assert_eq!(result.version_changes[0].baseline_version, None);
     }
 
     #[test]
-    fn findings_in_files_the_baseline_could_not_measure_never_fail() {
-        let base = baseline(&[cyclomatic("f", 12.0)]);
-        let head = [cyclomatic("f", 14.0), cyclomatic("g", 11.0)];
-        let unmeasured = BTreeSet::from(["src/a.rs".to_owned(), "src/z.rs".to_owned()]);
-        let result = compare(&base, &head, |_| true, &unmeasured);
-        assert!(result.passed());
-        assert_eq!(result.unmeasured_in_baseline, ["src/a.rs"]);
-        assert_eq!((result.new.len(), result.worse.len()), (1, 1));
-    }
-
-    #[test]
     fn unrelated_changed_metrics_are_not_mentioned() {
         let mut base = baseline(&[cyclomatic("f", 12.0)]);
         base.metrics.insert("ER-02".to_owned(), 0);
-        let result = compare(&base, &[cyclomatic("f", 12.0)], |_| true, &BTreeSet::new());
+        let result = compare(&base, &[cyclomatic("f", 12.0)], |_| true);
         assert!(result.version_changes.is_empty());
     }
 }

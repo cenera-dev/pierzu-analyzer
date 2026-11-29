@@ -40,8 +40,6 @@ complexity.
 | [`ER-01`](#er-01-swallowed-errors) | Swallowed errors | rule | | |
 | [`ER-02`](#er-02-panicking-shortcuts) | Panicking shortcuts | rule | | |
 | [`IN-01`](#in-01-stubs-and-placeholders) | Stubs and placeholders | rule | | |
-| [`CH-01.lines`](#ch-01-diff-size) | Diff size: changed lines | value, per change | 400 | 1000 |
-| [`CH-01.files`](#ch-01-diff-size) | Diff size: changed files | value, per change | 15 | 40 |
 | [`PZ-PARSE`](#pz-parse-parse-errors) | Parse errors | built in | | |
 | [`PZ-SUPPRESS`](#pz-suppress-suppression-problems) | Suppression problems | built in | | |
 
@@ -644,48 +642,6 @@ rules.cpp:26: Error IN-01 report: unfinished code (throws "not implemented")
 - C++: a `throw` with a text that contains `not implemented` or `unimplemented`, in any case (Error).
 - Both: a comment with the word `TODO`, `FIXME`, `XXX` or `HACK`, in capital letters (Info). Comments in test code
   are not reported.
-
----
-
-## Change scope
-
-### CH-01 Diff size
-
-**What it measures:** the size of a change. It runs only with `pierzu check --base <ref>`. Pierzu compares the
-current commit with the merge-base of `<ref>`. There are two IDs:
-
-- `CH-01.lines`: lines added plus lines deleted.
-- `CH-01.files`: the number of changed files.
-
-**Example:** a branch adds 8 lines to `src/lib.rs`. `pierzu.toml` sets low thresholds for the example:
-
-```toml
-[metrics."CH-01.lines"]
-warn = 3
-error = 10
-
-[metrics."CH-01.files"]
-warn = 1
-```
-
-```sh
-pierzu check . --base main
-```
-
-```text
-<diff>:1: Warning CH-01.files <diff>: files changed 1 (threshold 1)
-<diff>:1: Warning CH-01.lines <diff>: lines changed 8 (threshold 3)
-```
-
-**Notes:**
-
-- The file and the unit of the findings are `<diff>`, and the line is 1.
-- Not counted: `Cargo.lock`, submodules, binary files, files under `fixtures/` and `target/`, generated files, files
-  outside the analyzed path, and paths that `ignore` in `pierzu.toml` lists.
-- These findings are never in the baseline and never fail the ratchet. They do not change the health score.
-- `allow_in` is not possible for these IDs.
-
-**Defaults:** `CH-01.lines`: `warn = 400`, `error = 1000`. `CH-01.files`: `warn = 15`, `error = 40`.
 
 ---
 

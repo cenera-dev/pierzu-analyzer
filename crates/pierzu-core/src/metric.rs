@@ -1,17 +1,15 @@
 //! The interface every metric implements, and what the engine hands it.
 
-use crate::{AnalyzedFile, Diff, Finding, Severity, Unit};
+use crate::{AnalyzedFile, Finding, Severity, Unit};
 
 /// What a metric runs on. The engine calls `PerUnit` metrics once per unit, the file unit included (a metric
 /// for functions only checks `unit.kind`), and `PerFile` metrics once per file, in parallel; `CrossFile` metrics
-/// run once per analysis, after them. `PerDiff` metrics run on a change, through
-/// [`run_diff_metrics`](crate::run_diff_metrics).
+/// run once per analysis, after them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     PerUnit,
     PerFile,
     CrossFile,
-    PerDiff,
 }
 
 /// Which code a metric reads (spec §1.4: test code is left out unless the metric says otherwise).
@@ -53,14 +51,12 @@ pub trait Metric: Send + Sync {
     fn run(&self, ctx: &Ctx) -> Vec<Finding>;
 }
 
-/// The input of one metric run. `file` is set for `PerUnit` and `PerFile`, `unit` for `PerUnit` only, `diff` for
-/// `PerDiff` only.
+/// The input of one metric run. `file` is set for `PerUnit` and `PerFile`, `unit` for `PerUnit` only.
 #[derive(Debug, Clone, Copy)]
 pub struct Ctx<'a> {
     pub file: Option<&'a AnalyzedFile>,
     pub unit: Option<&'a Unit>,
     pub all_files: &'a [AnalyzedFile],
-    pub diff: Option<&'a Diff>,
     pub config: &'a MetricConfig,
 }
 

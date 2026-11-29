@@ -1,18 +1,15 @@
-//! `pierzu check` against a committed baseline and against the merge-base (`--base`), with its exit codes.
+//! `pierzu check` against a committed baseline, with its exit codes.
 
-use crate::support::{TempRepo, branching, pierzu, stderr, stdout};
+use crate::support::{TempRepo, branching, pierzu, remove, stderr, stdout};
 
 const CONFIG: &str = "[metrics.CX-01]\nwarn = 4\n";
 
-/// `main` with `files` committed, then branch `feature` checked out.
 fn repo(name: &str, files: &[(&str, &str)]) -> TempRepo {
     let repo = TempRepo::new(name);
     repo.write("pierzu.toml", CONFIG);
     for (path, contents) in files {
         repo.write(path, contents);
     }
-    repo.commit("base");
-    repo.git(&["checkout", "--quiet", "-b", "feature"]);
     repo
 }
 
@@ -69,33 +66,6 @@ fn accepted_and_improved_findings_pass() {
 }
 
 #[test]
-fn on_the_fly_compares_with_the_merge_base_and_reports_changed_files_only() {
-    let repo = repo(
-        "ratchet-on-the-fly",
-        &[
-            ("src/a.rs", &branching("f", 4)),
-            ("src/old.rs", &branching("g", 4)),
-        ],
-    );
-    repo.write("src/a.rs", branching("f", 6));
-    repo.commit("worse");
-    let (code, report) = check(&repo, &["--base", "main"]);
-    assert_eq!(code, Some(1), "{report}");
-    assert!(
-        report.contains("  worse: src/a.rs:1 CX-01 a::f: 5 -> 7\n"),
-        "{report}"
-    );
-    assert!(
-        !report.contains("old.rs"),
-        "an untouched file is not reported: {report}"
-    );
-    assert!(
-        !repo.path().join(".pierzu").exists(),
-        "on the fly, nothing is written"
-    );
-}
-
-#[test]
 fn deleting_a_file_fixes_its_findings() {
     let repo = repo(
         "ratchet-deleted",
@@ -104,9 +74,9 @@ fn deleting_a_file_fixes_its_findings() {
             ("src/b.rs", &branching("g", 1)),
         ],
     );
-    repo.remove("src/a.rs");
-    repo.commit("delete a");
-    let (code, report) = check(&repo, &["--base", "main"]);
+    pierzu(&repo, &["baseline", "."]);
+    remove(&repo, "src/a.rs");
+    let (code, report) = check(&repo, &[]);
     assert_eq!(code, Some(0), "{report}");
     assert!(
         report.contains("  fixed: src/a.rs CX-01 a::f: 6\n"),
@@ -115,86 +85,24 @@ fn deleting_a_file_fixes_its_findings() {
 }
 
 #[test]
-fn a_shallow_clone_without_the_merge_base_is_a_tool_error() {
-    let origin = repo(
-        "ratchet-shallow-origin",
-        &[("src/a.rs", &branching("f", 1))],
-    );
-    origin.write("src/a.rs", branching("f", 2));
-    origin.commit("one");
-    origin.write("src/a.rs", branching("f", 3));
-    origin.commit("two");
-    let clone = TempRepo::clone_from(
-        &origin,
-        "ratchet-shallow",
-        &["--depth=1", "--branch=feature"],
-    );
-    clone.git(&["fetch", "--quiet", "--depth=1", "origin", "main:main"]);
-    let output = pierzu(&clone, &["check", ".", "--base", "main"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert!(
-        stderr(&output).contains("fetch-depth: 0"),
-        "{}",
-        stderr(&output)
-    );
-}
-
-#[test]
 fn json_carries_the_ratchet() {
     let repo = repo("ratchet-json", &[("src/a.rs", &branching("f", 1))]);
-    repo.write("src/a.rs", branching("f", 5));
-    repo.commit("new finding");
-    let (code, report) = check(&repo, &["--base", "main", "--format", "json"]);
-    assert_eq!(code, Some(1));
-    let json: serde_json::Value = serde_json::from_str(&report).unwrap();
-    assert_eq!(json["ratchet"]["passed"], false);
-    assert_eq!(json["ratchet"]["new"][0]["unit"], "a::f");
     let (_, without) = check(&repo, &["--format", "json"]);
     let json: serde_json::Value = serde_json::from_str(&without).unwrap();
     assert!(json["ratchet"].is_null());
-}
-
-#[test]
-fn findings_the_merge_base_could_not_measure_never_fail() {
-    let broken = branching("f", 5).replace("if a {}\n}", "if a {}\n    let = ;\n}");
-    let repo = repo("ratchet-unmeasured-base", &[("src/a.rs", &broken)]);
+    pierzu(&repo, &["baseline", "."]);
     repo.write("src/a.rs", branching("f", 5));
-    repo.commit("fix the syntax error");
-    let (code, report) = check(&repo, &["--base", "main"]);
-    assert_eq!(code, Some(0), "{report}");
-    assert!(
-        report.contains("  new: src/a.rs:1 CX-01 a::f: 6 (does not fail: "),
-        "{report}"
-    );
-    assert!(
-        report.contains(
-            "  notice: src/a.rs could not be fully analyzed at the base: its new and worse findings never fail\n"
-        ),
-        "{report}"
-    );
-    assert!(report.contains("\nproject health "), "{report}");
+    let (code, report) = check(&repo, &["--format", "json"]);
+    assert_eq!(code, Some(1));
+    let json: serde_json::Value = serde_json::from_str(&report).unwrap();
+    assert_eq!(json["version"], 6);
+    assert_eq!(json["ratchet"]["passed"], false);
+    assert_eq!(json["ratchet"]["new"][0]["unit"], "a::f");
 }
 
 #[test]
-fn uncommitted_changes_are_out_of_scope_with_a_warning() {
-    let repo = repo("ratchet-uncommitted", &[("src/a.rs", &branching("f", 1))]);
-    repo.write("src/a.rs", branching("f", 5));
-    let output = pierzu(&repo, &["check", ".", "--base", "main"]);
-    assert_eq!(output.status.code(), Some(0));
-    assert!(
-        stderr(&output)
-            .contains("uncommitted changes are analyzed, but only files changed in commits"),
-        "{}",
-        stderr(&output)
-    );
-}
-
-#[test]
-fn git_and_baseline_problems_are_tool_errors() {
+fn a_corrupt_baseline_is_a_tool_error() {
     let repo = repo("ratchet-errors", &[("src/a.rs", &branching("f", 1))]);
-    let output = pierzu(&repo, &["check", ".", "--base", "no-such-branch"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert!(stderr(&output).contains("base ref `no-such-branch` does not exist"));
     repo.write(".pierzu/baseline.json", "not json");
     let output = pierzu(&repo, &["check", "."]);
     assert_eq!(output.status.code(), Some(2));

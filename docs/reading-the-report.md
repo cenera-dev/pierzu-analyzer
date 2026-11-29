@@ -94,16 +94,9 @@ See [Suppressing findings](suppressing-findings.md).
 health 89/100
 ```
 
-With `--base`, the report shows only the changed files, but the score is for the whole project. Pierzu then writes
-`project health`:
-
-```text
-project health 89/100
-```
-
 ### 5. Ratchet
 
-When there is a baseline, or when you use `--base`, the report ends with the ratchet result:
+When there is a baseline, the report ends with the ratchet result:
 
 ```text
 ratchet: 1 new, 1 worse, 0 improved, 0 fixed
@@ -158,7 +151,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 4,
+  "version": 6,
   "tool_version": "0.1.0",
   "summary": {
     "files": 3,
@@ -223,19 +216,19 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON shape. It is `4` now. It changes when the shape changes. |
+| `version` | number | The version of the JSON shape. It is `6` now. It changes when the shape changes. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
 | `files` | array | Every analyzed file (also files with health 100). |
 | `skipped` | array of strings | Files or folders that Pierzu could not read. When it is not empty, the result is not complete. |
-| `ratchet` | object or `null` | The ratchet result. `null` when there is no baseline and no `--base`. |
+| `ratchet` | object or `null` | The ratchet result. `null` when there is no baseline. |
 
 ### `summary`
 
 | Field | Meaning |
 |---|---|
-| `files` | The number of analyzed files. With `--base`, only the changed files. |
+| `files` | The number of analyzed files. |
 | `findings` | The number of findings. |
 | `errors`, `warnings`, `info` | The number of findings for each severity. |
 | `suppressed` | The number of findings that `// pierzu-ignore` comments suppressed. |
@@ -286,8 +279,7 @@ Example from a branch that adds one `.unwrap()`:
     "worse": [],
     "improved": [],
     "fixed": [],
-    "version_changes": [],
-    "unmeasured_in_baseline": []
+    "version_changes": []
   }
 ```
 
@@ -299,7 +291,6 @@ Example from a branch that adds one `.unwrap()`:
 | `improved` | Findings with a lower value than in the baseline. They never fail. |
 | `fixed` | Baseline entries without a finding now. They never fail. These have no `line` and no `baseline_value`. |
 | `version_changes` | Metrics whose version is not the same as in the baseline. Their findings never fail. |
-| `unmeasured_in_baseline` | Files that Pierzu could not analyze fully at the base. Their new and worse findings never fail. |
 
 Each item in `new`, `worse` and `improved` has:
 

@@ -3,8 +3,7 @@
 
 use crate::{Finding, Severity};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fmt;
+use std::collections::{BTreeMap, HashSet};
 
 /// Where the baseline lives, relative to the repository root.
 pub const BASELINE_PATH: &str = ".pierzu/baseline.json";
@@ -30,33 +29,6 @@ pub struct BaselineEntry {
     pub file: String,
     pub unit: String,
     pub value: f64,
-}
-
-/// How a baseline differs from an older one: entries added and removed (by fingerprint), and entries whose value
-/// went up (a change accepting its own regression).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BaselineEdit {
-    pub added: usize,
-    pub removed: usize,
-    pub raised: usize,
-}
-
-impl fmt::Display for BaselineEdit {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let plural = |count: usize, one: &'static str, many: &'static str| {
-            if count == 1 { one } else { many }
-        };
-        write!(
-            f,
-            "+{} {}, -{} {}, {} {} raised",
-            self.added,
-            plural(self.added, "entry", "entries"),
-            self.removed,
-            plural(self.removed, "entry", "entries"),
-            self.raised,
-            plural(self.raised, "value", "values"),
-        )
-    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -141,36 +113,6 @@ impl Baseline {
         self.entries
             .iter()
             .filter(|entry| observed(entry) && !current.contains(entry.fingerprint.as_str()))
-            .collect()
-    }
-
-    /// What changed since `older` (`None`: there was no baseline): entries added or removed, and values that went
-    /// up. `None` when there is nothing of those. A metric whose rules changed counts differently, so its raised
-    /// values don't show the code getting worse and are left out.
-    pub fn edit_since(&self, older: Option<&Baseline>) -> Option<BaselineEdit> {
-        let before = older.map(Baseline::by_fingerprint).unwrap_or_default();
-        let now = self.by_fingerprint();
-        let recounted = older
-            .map(|older| older.changed_metrics(&self.metrics))
-            .unwrap_or_default();
-        let raised = |(fingerprint, entry): (&&str, &&BaselineEntry)| {
-            before
-                .get(fingerprint)
-                .is_some_and(|was| entry.value > was.value)
-                && !recounted.contains(&entry.metric.as_str())
-        };
-        let edit = BaselineEdit {
-            added: now.keys().filter(|key| !before.contains_key(*key)).count(),
-            removed: before.keys().filter(|key| !now.contains_key(*key)).count(),
-            raised: now.iter().filter(|entry| raised(*entry)).count(),
-        };
-        (edit.added + edit.removed + edit.raised > 0).then_some(edit)
-    }
-
-    fn by_fingerprint(&self) -> HashMap<&str, &BaselineEntry> {
-        self.entries
-            .iter()
-            .map(|entry| (entry.fingerprint.as_str(), entry))
             .collect()
     }
 
@@ -393,54 +335,6 @@ mod tests {
         assert!(
             error.contains("CX-01 a::f in src/a.rs has no finite value"),
             "{error}"
-        );
-    }
-
-    #[test]
-    fn counts_the_entries_added_and_removed_since_an_older_baseline() {
-        let older = baseline(&[
-            finding("CX-01", "src/a.rs", "a::kept", Severity::Warning),
-            finding("CX-01", "src/a.rs", "a::gone", Severity::Warning),
-        ]);
-        let newer = baseline(&[
-            finding("CX-01", "src/a.rs", "a::kept", Severity::Warning),
-            finding("CX-01", "src/a.rs", "a::new", Severity::Warning),
-            finding("CX-01", "src/b.rs", "b::new", Severity::Warning),
-        ]);
-        assert_eq!(
-            newer.edit_since(Some(&older)),
-            Some(BaselineEdit {
-                added: 2,
-                removed: 1,
-                raised: 0
-            })
-        );
-        assert_eq!(older.edit_since(Some(&older)), None);
-        assert_eq!(
-            older.edit_since(None),
-            Some(BaselineEdit {
-                added: 2,
-                removed: 0,
-                raised: 0
-            })
-        );
-    }
-
-    #[test]
-    fn a_raised_value_is_an_edit() {
-        let older = baseline(&[finding("CX-01", "src/a.rs", "a::f", Severity::Warning)]);
-        let mut newer = older.clone();
-        newer.entries[0].value = 15.0;
-        let edit = newer.edit_since(Some(&older)).unwrap();
-        assert_eq!(edit.to_string(), "+0 entries, -0 entries, 1 value raised");
-        newer.entries[0].value = 3.0;
-        assert_eq!(newer.edit_since(Some(&older)), None);
-        newer.entries[0].value = 15.0;
-        newer.metrics.insert("CX-01".to_owned(), 2);
-        assert_eq!(
-            newer.edit_since(Some(&older)),
-            None,
-            "the new rules count more; nothing got worse"
         );
     }
 

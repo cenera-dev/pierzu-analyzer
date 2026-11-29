@@ -3,7 +3,7 @@ use pierzu_core::{BaselineEntry, Change, Comparison, FileHealth, Finding};
 use serde::Serialize;
 
 /// The version of the JSON shape. Any change to the shape bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 5;
+const JSON_VERSION: u32 = 6;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -25,15 +25,6 @@ struct JsonRatchet<'a> {
     improved: Vec<JsonChange<'a>>,
     fixed: Vec<JsonFixed<'a>>,
     version_changes: Vec<JsonVersionChange<'a>>,
-    unmeasured_in_baseline: &'a [String],
-    baseline_edit: Option<JsonBaselineEdit>,
-}
-
-#[derive(Serialize)]
-struct JsonBaselineEdit {
-    added: usize,
-    removed: usize,
-    raised: usize,
 }
 
 #[derive(Serialize)]
@@ -108,12 +99,6 @@ impl<'a> From<&'a Comparison> for JsonRatchet<'a> {
                     version: change.version,
                 })
                 .collect(),
-            unmeasured_in_baseline: &comparison.unmeasured_in_baseline,
-            baseline_edit: comparison.baseline_edit.map(|edit| JsonBaselineEdit {
-                added: edit.added,
-                removed: edit.removed,
-                raised: edit.raised,
-            }),
         }
     }
 }

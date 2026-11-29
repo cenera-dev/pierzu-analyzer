@@ -77,14 +77,6 @@ Rules:
 - `warn` must not be more than `error`, also after Pierzu adds the defaults.
 - Only value metrics have thresholds. A rule that only finds something (for example `ER-02`) has no thresholds.
 
-The metric IDs `CH-01.lines` and `CH-01.files` contain a dot. Put them in quotes:
-
-```toml
-[metrics."CH-01.lines"]
-warn = 600
-error = 1500
-```
-
 [Metrics](metrics.md) lists the default thresholds of every metric.
 
 ## Switch off a metric: `enabled`
@@ -107,8 +99,6 @@ allow_in = ["src/main.rs", "build.rs", "tools/"]
 Pierzu removes the findings of this metric in these paths. The other metrics still report in these paths.
 
 Example: a command-line program can use `.unwrap()` in `src/main.rs`. A library must not.
-
-`allow_in` does not work for `CH-01.lines` and `CH-01.files`, because they measure a change, not files.
 
 ## Do not read some files: `ignore`
 
@@ -186,8 +176,3 @@ warn = 1
 ```text
 pierzu: .../pierzu.toml: ER-02 has no thresholds: remove `warn` and `error`
 ```
-
-## `pierzu.toml` and `--base`
-
-With `pierzu check --base <ref>`, Pierzu analyzes the base commit with the `pierzu.toml` of your current code. Thus a
-change of a threshold does not show as new findings or fixed findings. See [Baseline and ratchet](baseline-and-ratchet.md).

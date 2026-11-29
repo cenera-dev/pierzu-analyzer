@@ -18,9 +18,7 @@ mod tokens;
 mod walk;
 
 pub use cpp::Cpp;
-pub use discover::{
-    DiscoverError, Discovery, SourceFile, discover, discover_ignoring, is_generated,
-};
+pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
 pub use lines_of_code::{CodeLines, production_lines_of_code};
 pub use load::{Loaded, load, load_ignoring};

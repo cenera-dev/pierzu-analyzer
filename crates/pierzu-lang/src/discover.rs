@@ -178,7 +178,7 @@ fn has_cache_tag(dir: &Path) -> bool {
 
 /// True when the file says it is generated: `@generated` in its first 5 lines (the convention of Cargo,
 /// protobuf, Bazel and most code generators). Generated files are never analyzed.
-pub fn is_generated(source: &str) -> bool {
+fn is_generated(source: &str) -> bool {
     source
         .lines()
         .take(5)

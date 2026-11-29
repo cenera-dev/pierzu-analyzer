@@ -22,8 +22,7 @@ The score is never less than 1.
 These findings cost nothing:
 
 - findings on lines of test code,
-- findings that a `// pierzu-ignore` comment suppresses,
-- findings of `CH-01.lines` and `CH-01.files` (they are about the change, not about a file).
+- findings that a `// pierzu-ignore` comment suppresses.
 
 Findings in the baseline cost points. The baseline accepts findings for the ratchet. It does not hide them.
 
@@ -108,16 +107,6 @@ health 78/100
 ```
 
 The project has only this file, so the project score is also 78.
-
-## The score with `--base`
-
-With `pierzu check --base <ref>`, the report shows only the changed files. The project score is still for the whole
-project. Thus the report writes `project health`:
-
-```text
-5 findings (0 errors, 5 warnings, 0 info) in 1 file
-project health 89/100
-```
 
 ## Improve the score
 

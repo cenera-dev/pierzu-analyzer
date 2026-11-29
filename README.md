@@ -89,10 +89,10 @@ ratchet passed
 
 ### 4. Fail a pull request on new findings
 
-A developer adds a function with a second `.unwrap()` on the branch `last-item`. Check the branch against `main`:
+A developer adds a function with a second `.unwrap()` on the branch `last-item`. Check the branch:
 
 ```sh
-pierzu check . --base main
+pierzu check .
 ```
 
 ```text
@@ -101,16 +101,20 @@ src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (t
 src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
 src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
 src/orders.rs:40: Warning ER-02 orders::last_item: `.unwrap()` panics on `None` / `Err`
+src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
+src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 src/orders.rs: health 85/100
-5 findings (0 errors, 5 warnings, 0 info) in 1 file
-project health 89/100
+src/prices.rs: health 91/100
+8 findings (0 errors, 8 warnings, 0 info) in 3 files
+health 88/100
 ratchet: 1 new, 0 worse, 0 improved, 0 fixed
   new: src/orders.rs:40 ER-02 orders::last_item: 1
 ratchet failed
 ```
 
-The exit code is `1`. Your CI job fails. With `--base`, Pierzu shows only the files that the branch changes.
-The old findings in `src/orders.rs` are in the baseline, so they do not fail. Only the new `.unwrap()` fails.
+The exit code is `1`. Your CI job fails. The old findings are in the baseline, so they do not fail. Only the new
+`.unwrap()` fails.
 
 To run this check in GitHub Actions, read [Continuous integration](docs/continuous-integration.md).
 

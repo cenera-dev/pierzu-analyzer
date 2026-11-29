@@ -4,7 +4,6 @@ mod clones;
 mod cognitive_complexity;
 mod construct_walk;
 mod cyclomatic_complexity;
-mod diff_size;
 mod exact_clones;
 mod file_length;
 mod function_length;
@@ -23,7 +22,6 @@ mod unsafe_code;
 
 pub use cognitive_complexity::Cognitive;
 pub use cyclomatic_complexity::Cyclomatic;
-pub use diff_size::{DiffFiles, DiffLines};
 pub use exact_clones::ExactClones;
 pub use file_length::FileLength;
 pub use function_length::FunctionLength;
@@ -54,7 +52,20 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(PanickingShortcuts),
         Box::new(RenamedClones),
         Box::new(Stubs),
-        Box::new(DiffLines),
-        Box::new(DiffFiles),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metric_ids_are_distinct() {
+        let metrics = all();
+        assert_eq!(metrics.len(), 14);
+        let mut ids: Vec<&str> = metrics.iter().map(|metric| metric.id()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), metrics.len());
+    }
 }

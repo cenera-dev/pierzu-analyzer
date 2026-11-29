@@ -20,24 +20,6 @@ impl TempRepo {
         repo
     }
 
-    /// `git clone <args> <source> <new dir>`, for example a shallow or a bare clone.
-    pub fn clone_from(source: &TempRepo, name: &str, args: &[&str]) -> Self {
-        let path = fresh_dir(name);
-        // `--depth` is ignored for plain local paths; a file:// URL makes git use the real transport.
-        let source = source.path.display().to_string().replace('\\', "/");
-        let url = if source.starts_with('/') {
-            format!("file://{source}")
-        } else {
-            format!("file:///{source}")
-        };
-        let target = path.display().to_string();
-        let mut clone_args = vec!["clone", "--quiet"];
-        clone_args.extend_from_slice(args);
-        clone_args.extend_from_slice(&[url.as_str(), target.as_str()]);
-        git_in(Path::new(env!("CARGO_TARGET_TMPDIR")), &clone_args);
-        TempRepo { path }
-    }
-
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -48,10 +30,6 @@ impl TempRepo {
             std::fs::create_dir_all(parent).unwrap();
         }
         std::fs::write(full, contents).unwrap();
-    }
-
-    pub fn remove(&self, path: &str) {
-        std::fs::remove_file(self.path.join(path)).unwrap();
     }
 
     /// Stages the whole working tree and commits it.

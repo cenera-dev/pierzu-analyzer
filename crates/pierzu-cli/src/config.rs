@@ -1,13 +1,13 @@
 //! `pierzu.toml`: per-metric thresholds, `enabled`, `allow_in`, and `ignore` paths.
 
-use pierzu_core::{Finding, Metric, Registry, Scope, Thresholds};
+use pierzu_core::{Finding, Metric, Registry, Thresholds};
 use pierzu_lang::PathPatterns;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::Path;
 
-pub const FILE_NAME: &str = "pierzu.toml";
+const FILE_NAME: &str = "pierzu.toml";
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -64,11 +64,6 @@ impl Config {
                 .find(|metric| metric.id() == id)
                 .ok_or_else(|| format!("unknown metric {id:?} in [metrics.{id}]"))?;
             let thresholds = thresholds(&id, metric.default_config().thresholds, &section)?;
-            if metric.scope() == Scope::PerDiff && !section.allow_in.is_empty() {
-                return Err(format!(
-                    "{id} measures a change, not files: remove `allow_in`"
-                ));
-            }
             let allow_in = PathPatterns::new(dir, &section.allow_in)?;
             let enabled = section.enabled.unwrap_or(true);
             settings.insert(

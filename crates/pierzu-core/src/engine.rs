@@ -1,8 +1,8 @@
 //! Runs the registered metrics over analyzed files and returns their findings in a stable order.
 
 use crate::{
-    AnalyzedFile, Ctx, Diff, Finding, FindingBasics, Location, Metric, MetricConfig, RepoPath,
-    Scope, Severity, TestCode, Unit,
+    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, RepoPath, Scope,
+    Severity, TestCode, Unit,
 };
 use rayon::prelude::*;
 
@@ -68,7 +68,7 @@ impl Entry {
 /// fingerprint and message), so the output is the same on every run whatever the thread scheduling.
 ///
 /// Each metric gets the units its [`TestCode`] accepts that hold no parse error; a file with parse errors gets one
-/// `PZ-PARSE` Info. `PerDiff` metrics run apart, on a change: see [`run_diff_metrics`].
+/// `PZ-PARSE` Info.
 pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> {
     let mut findings: Vec<Finding> = files
         .par_iter()
@@ -81,23 +81,8 @@ pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> 
     findings
 }
 
-/// Runs the `PerDiff` metrics of `registry` on `diff`, in the engine's order.
-pub fn run_diff_metrics(registry: &Registry, diff: &Diff) -> Vec<Finding> {
-    let mut findings: Vec<Finding> = registry
-        .of_scope(Scope::PerDiff)
-        .flat_map(|entry| {
-            entry.run(Ctx {
-                diff: Some(diff),
-                ..unconfigured(None, None, &[])
-            })
-        })
-        .collect();
-    sort_findings(&mut findings);
-    findings
-}
-
 /// The engine's order: by file, line, metric, then unit, fingerprint and message.
-pub fn sort_findings(findings: &mut [Finding]) {
+pub(crate) fn sort_findings(findings: &mut [Finding]) {
     findings.par_sort_unstable_by(|a, b| sort_key(a).cmp(&sort_key(b)));
 }
 
@@ -112,7 +97,6 @@ fn unconfigured<'a>(
         file,
         unit,
         all_files,
-        diff: None,
         config: &NONE,
     }
 }

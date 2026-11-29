@@ -37,8 +37,7 @@ pub fn text(analysis: &Analysis) -> String {
             counted(analysis.suppressed, "finding")
         );
     }
-    let whose = if analysis.scoped { "project " } else { "" };
-    let _ = writeln!(out, "{whose}health {}/{BEST_SCORE}", analysis.health.score);
+    let _ = writeln!(out, "health {}/{BEST_SCORE}", analysis.health.score);
     if let Some(comparison) = analysis.ratchet {
         ratchet(&mut out, comparison);
     }
@@ -92,7 +91,7 @@ fn changes(out: &mut String, kind: &str, changes: &[Change], can_fail: bool) {
     }
 }
 
-/// Why some findings are compared but never fail, and whether the change edits the baseline.
+/// Why some findings are compared but never fail.
 fn notices(out: &mut String, comparison: &Comparison) {
     for change in &comparison.version_changes {
         let since = change
@@ -104,18 +103,6 @@ fn notices(out: &mut String, comparison: &Comparison) {
             out,
             "  notice: {} {since}: its findings are compared but never fail; re-baseline with `pierzu baseline .`",
             change.metric
-        );
-    }
-    if let Some(edit) = comparison.baseline_edit {
-        let _ = writeln!(
-            out,
-            "  notice: the baseline changes in this pull request: {edit}"
-        );
-    }
-    for file in &comparison.unmeasured_in_baseline {
-        let _ = writeln!(
-            out,
-            "  notice: {file} could not be fully analyzed at the base: its new and worse findings never fail"
         );
     }
 }
@@ -153,7 +140,6 @@ mod tests {
         let analysis = Analysis {
             suppressed: 0,
             ratchet: Some(&comparison),
-            scoped: true,
             ..sample::analysis(&[], &one_file)
         };
         insta::assert_snapshot!(text(&analysis));

@@ -21,8 +21,6 @@ pub struct Analysis<'a> {
     pub suppressed: usize,
     /// The comparison with the baseline; `None` when there is no baseline to compare with.
     pub ratchet: Option<&'a Comparison>,
-    /// The findings and files cover part of the project (a change); the score still covers all of it.
-    pub scoped: bool,
 }
 
 #[derive(Default)]
@@ -50,7 +48,7 @@ impl Analysis<'_> {
 pub(crate) mod sample {
     use super::*;
     use pierzu_core::{
-        BaselineEdit, BaselineEntry, Change, FindingBasics, Location, MetricVersionChange, RepoPath,
+        BaselineEntry, Change, FindingBasics, Location, MetricVersionChange, RepoPath,
     };
 
     pub fn finding(file: &str, line: usize, value: f64, severity: Severity) -> Finding {
@@ -80,7 +78,6 @@ pub(crate) mod sample {
             health,
             suppressed: 1,
             ratchet: None,
-            scoped: false,
         }
     }
 
@@ -128,12 +125,6 @@ pub(crate) mod sample {
                 baseline_version: Some(1),
                 version: 2,
             }],
-            unmeasured_in_baseline: vec!["src/c.rs".to_owned()],
-            baseline_edit: Some(BaselineEdit {
-                added: 2,
-                removed: 1,
-                raised: 1,
-            }),
         }
     }
 

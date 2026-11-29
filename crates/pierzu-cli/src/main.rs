@@ -4,7 +4,6 @@ mod analysis;
 mod baseline;
 mod check;
 mod config;
-mod pull_request;
 
 use clap::{Parser, Subcommand};
 use std::io::{ErrorKind, Write};
@@ -12,7 +11,7 @@ use std::process::ExitCode;
 
 /// Exit code when the findings are new or worse than the baseline's.
 const RATCHET_FAILED: u8 = 1;
-/// Exit code for a tool error (bad arguments, a path that can't be analyzed, git failures). Clap uses it for
+/// Exit code for a tool error (bad arguments, a path that can't be analyzed). Clap uses it for
 /// usage errors too.
 const TOOL_ERROR: u8 = 2;
 

@@ -19,6 +19,10 @@ pub fn read(repo: &TempRepo, path: &str) -> String {
     std::fs::read_to_string(repo.path().join(path)).unwrap()
 }
 
+pub fn remove(repo: &TempRepo, path: &str) {
+    std::fs::remove_file(repo.path().join(path)).unwrap();
+}
+
 pub fn stdout(output: &Output) -> String {
     String::from_utf8(output.stdout.clone()).unwrap()
 }

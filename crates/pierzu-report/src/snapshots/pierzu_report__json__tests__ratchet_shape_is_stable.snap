@@ -3,7 +3,7 @@ source: crates/pierzu-report/src/json.rs
 expression: json(&analysis).unwrap()
 ---
 {
-  "version": 5,
+  "version": 6,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
@@ -126,14 +126,6 @@ expression: json(&analysis).unwrap()
         "baseline_version": 1,
         "version": 2
       }
-    ],
-    "unmeasured_in_baseline": [
-      "src/c.rs"
-    ],
-    "baseline_edit": {
-      "added": 2,
-      "removed": 1,
-      "raised": 1
-    }
+    ]
   }
 }

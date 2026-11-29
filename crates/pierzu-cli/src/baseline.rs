@@ -76,10 +76,8 @@ fn head_commit(project_root: &Path) -> Option<String> {
     if !project_root.join(".git").exists() {
         return None;
     }
-    match pierzu_git::Repo::open(project_root).and_then(|repo| repo.commit("HEAD")) {
-        Ok(commit) => Some(commit.id().to_owned()),
-        // No commit yet.
-        Err(pierzu_git::GitError::InvalidRevision { .. }) => None,
+    match pierzu_git::Repo::open(project_root).and_then(|repo| repo.head()) {
+        Ok(commit) => commit,
         Err(error) => {
             eprintln!("pierzu: warning: the baseline records no commit: {error}");
             None
