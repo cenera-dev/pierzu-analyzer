@@ -226,7 +226,6 @@ fn a_change_to_the_lock_file_and_docs_only_changes_nothing() {
     assert_eq!(outcome.exit, Some(0));
 }
 
-/// A parse error inside `f` keeps the base from measuring it; the head fixes it.
 #[test]
 fn fixing_a_parse_error_reports_its_findings_as_new() {
     let broken = branching("f", 11).replace("if a {}\n}", "if a {}\n    let = ;\n}");
