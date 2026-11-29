@@ -31,6 +31,10 @@ impl Metric for FunctionLength {
         }
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         threshold::per_function(self, ctx, "function length", length)
     }

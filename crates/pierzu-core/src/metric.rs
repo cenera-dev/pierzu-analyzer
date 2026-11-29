@@ -39,10 +39,14 @@ pub trait Metric: Send + Sync {
     fn scope(&self) -> Scope;
     /// `PerUnit`: which units the engine hands the metric. `PerFile`: `Exclude` skips test files, `Only` runs
     /// on files holding test code and keeps only the findings on its lines (see
-    /// [`AnalyzedFile::is_test_line`]). A parse error anywhere in a file still turns off its `PerFile` metrics,
-    /// whatever they read. `CrossFile` metrics check it themselves.
+    /// [`AnalyzedFile::is_test_line`]). `CrossFile` metrics check it themselves.
     fn test_code(&self) -> TestCode {
         TestCode::Exclude
+    }
+    /// Whether it can measure code with a parse error, leaving out what the error touches. The engine runs any other
+    /// metric on readable units only.
+    fn measures_around_errors(&self) -> bool {
+        false
     }
     /// Used when no configuration file overrides it.
     fn default_config(&self) -> MetricConfig {

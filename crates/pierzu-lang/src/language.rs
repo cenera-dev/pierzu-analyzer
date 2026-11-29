@@ -60,6 +60,17 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
+    /// A call of a function by its name, which would mean something else with a receiver before it. Default: no.
+    fn is_bare_call(&self, _node: tree_sitter::Node) -> bool {
+        false
+    }
+
+    /// Statements that belong to no function, in source order: in a file with parse errors, what is left of a function or a
+    /// test whose head the parser could not read. Default: none.
+    fn statements_without_function(&self, _file: &ParsedFile) -> Vec<Range<usize>> {
+        Vec::new()
+    }
+
     /// The query source (`queries/<language>/<rule>.scm`) describing `pattern` in this language; see
     /// [`crate::PatternQuery`] for its conventions, [`crate::pattern_query`] for the compiled query. Default: none.
     fn pattern_source(&self, _pattern: Pattern) -> Option<&'static str> {

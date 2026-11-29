@@ -131,9 +131,9 @@ name and (for a rule such as `.unwrap()`) the matched code. It does not use the 
 
 ### A file with a parse error
 
-Pierzu does not measure a function that it cannot parse (`unreadable_code`). It also does not run the whole-file metrics (for
-example `lint_suppressions`) on that file. When the file has a parse error at the time of the first baseline, the baseline has no
-entry for these findings. When you repair the syntax error, they are new:
+Pierzu does not measure the complexity, the nesting depth and the clones of a function with a parse error
+(`unreadable_code`). When the file has a parse error at the time of the first baseline, the baseline has no entry for these
+findings. When you repair the syntax error, they are new:
 
 ```text
 ratchet (experimental): 3 new, 0 worse, 0 improved, 0 fixed

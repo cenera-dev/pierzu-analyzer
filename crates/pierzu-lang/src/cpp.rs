@@ -97,6 +97,14 @@ impl Language for Cpp {
     fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
         test_code::test_ranges(file)
     }
+
+    fn is_bare_call(&self, node: tree_sitter::Node) -> bool {
+        node.kind() == "call_expression"
+    }
+
+    fn statements_without_function(&self, file: &ParsedFile) -> Vec<Range<usize>> {
+        test_code::statements_without_function(file)
+    }
 }
 
 #[cfg(test)]

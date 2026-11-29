@@ -649,8 +649,18 @@ rules.cpp:26: Error stubs report: unfinished code (throws "not implemented")
 
 ### unreadable_code
 
-**What it finds:** code that the parser cannot read. Pierzu does not measure the functions that contain it. The
-metrics that run on the whole file (for example `file_length`, `lint_suppressions`) do not run on that file.
+**What it finds:** code that the parser cannot read. In a function that contains it:
+
+- Pierzu does not measure `cyclomatic_complexity`, `cognitive_complexity`, `nesting_depth` and the clones.
+- Pierzu measures `function_length`. It measures `parameter_count` if the error is in the body.
+- Pierzu reports what it finds in the code that it can read, for example `abort()` or `.unwrap()`.
+- Pierzu does not report a statement or a block that contains the error, for example a `catch` block.
+
+Pierzu measures the other functions in the same way as in a file without errors. Outside functions, it does not report:
+
+- what the error touches
+- a line of `lint_suppressions` or `skipped_tests` that has an error on it
+- C++: a statement that belongs to no function. It can be a part of a function or a test that the parser cannot read.
 
 ```cpp
 int broken( {
@@ -659,7 +669,7 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
+broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
 ```
 
 There is one finding for each file. It points at the first error. The severity is Info. You cannot change it or

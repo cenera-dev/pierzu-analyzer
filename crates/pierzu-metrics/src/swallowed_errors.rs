@@ -50,6 +50,10 @@ impl Metric for SwallowedErrors {
         Scope::PerUnit
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         presence::pattern_findings(self, ctx, Pattern::SwallowedErrors, |found| {
             !found

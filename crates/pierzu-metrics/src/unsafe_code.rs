@@ -19,6 +19,10 @@ impl Metric for UnsafeCode {
         Scope::PerUnit
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         presence::pattern_findings(self, ctx, Pattern::UnsafeCode, |_| true)
     }

@@ -3,7 +3,7 @@
 This page tells what Pierzu 0.1 cannot do yet. Example: you check a C++ header, and the report shows this line:
 
 ```text
-include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); units containing it were not measured
+include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
 ```
 
 Pierzu did not measure part of the file. Thus the health score can be too high.
@@ -49,14 +49,21 @@ Example: with only `MYLIB_API` in the list, Pierzu does not report `abort()` in
 `void f() { MYLIB_LOG MYLIB_API abort(); }`, and does not report the empty `catch` after `MYLIB_LOG MYLIB_API try {` or
 `MYLIB_API MYLIB_LOG try {`. List both macros.
 
-A parse error in one part of a file leaves the code outside the functions without measure: class bodies, global variables,
-and the metrics of the complete file. A macro in `ignored_macros` can show this limit. Example: without the list, Pierzu
-reads `class MYLIB_API Sink { void (*stop)() = [] { abort(); }; };` as a function and reports `abort()`. With the list, it
-reads a class. If other code in the file has a parse error, Pierzu does not report `abort()`. The result is the same for a
-class without a macro.
+Code that the parser cannot read can divide the code below a `pierzu-ignore` comment. The comment then applies only to the
+first part. Example: `MAC(a)` has no `;`, so Pierzu reports `abort()`:
 
-In the same way, Pierzu can miss findings in a statement after a macro that is not in the list:
-`MYLIB_LOG(x) MYLIB_API switch (a) { case 1: abort(); }`.
+```cpp
+// pierzu-ignore panicking_shortcuts: checked above
+MAC(a)
+if (x) {
+    abort();
+}
+```
+
+Write the comment again directly above the `if`. The parser can also read the end of a block incorrectly, for example
+after `if (x) { foo(1) MAC }`. A comment above that `if` can then also apply to the next statement.
+
+A `}` that has no `{` can end test code too early. Pierzu can then report findings in the test code that follows.
 
 Pierzu does not look for what comes after the macro past an `#else`, `#elif` or `#endif` line. It also does not change the
 macro after `extern template`.

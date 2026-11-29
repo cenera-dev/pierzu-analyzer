@@ -147,7 +147,7 @@ pierzu check .
 ```
 
 ```text
-include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); units containing it were not measured
+include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
 1 finding (0 errors, 0 warnings, 1 info) in 1 file
 health 100/100
 ```

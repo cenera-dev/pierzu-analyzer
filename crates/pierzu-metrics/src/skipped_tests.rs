@@ -24,6 +24,10 @@ impl Metric for SkippedTests {
         TestCode::Only
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         let Some((file, language)) = file_and_language(ctx) else {
             return Vec::new();

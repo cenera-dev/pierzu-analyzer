@@ -20,6 +20,10 @@ impl Metric for PanickingShortcuts {
         Scope::PerUnit
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         let in_build_script = ctx.file.is_some_and(|file| {
             language_named(file.parsed().language())

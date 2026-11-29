@@ -1,4 +1,6 @@
+use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use tree_sitter::{Node, Tree};
 
 /// A source file parsed once. Every metric reads from it; nothing re-parses.
@@ -16,6 +18,20 @@ pub struct ParsedFile {
     tree: Tree,
     /// Ids, not ranges: two zero-width MISSING nodes can share a position.
     accepted_errors: Vec<usize>,
+    unreadable_code: OnceLock<Vec<UnreadableCode>>,
+}
+
+#[derive(Debug)]
+struct UnreadableCode {
+    bytes: Range<usize>,
+    /// 1-based.
+    lines: RangeInclusive<usize>,
+    /// After the last `;` or `}` before it.
+    statement_start: usize,
+    /// The first `;`, `{` or `}` after it.
+    statement_end: usize,
+    /// It has a `.`, `->` or `::`.
+    may_hold_receiver: bool,
 }
 
 impl ParsedFile {
@@ -29,12 +45,14 @@ impl ParsedFile {
             source,
             tree,
             accepted_errors: Vec::new(),
+            unreadable_code: OnceLock::new(),
         }
     }
 
     /// Set by `pierzu_lang::parse_source_with` from the language; a file built with `new` alone accepts no error.
     pub fn with_accepted_errors(mut self, accepted_errors: Vec<usize>) -> Self {
         self.accepted_errors = accepted_errors;
+        self.unreadable_code = OnceLock::new();
         self
     }
 
@@ -68,6 +86,96 @@ impl ParsedFile {
     /// the language accepts it.
     pub fn has_parse_errors(&self) -> bool {
         self.first_unaccepted_error(self.tree.root_node()).is_some()
+    }
+
+    /// Whether `bytes` overlaps code the parser could not read, or such code follows it in the same statement.
+    pub fn touches_unreadable_code(&self, bytes: &Range<usize>) -> bool {
+        let is_complete = self
+            .source
+            .get(bytes.clone())
+            .is_some_and(|text| text.ends_with(';'));
+        let unreadable = self.unreadable_code();
+        let from = unreadable.partition_point(|code| code.bytes.end < bytes.start);
+        unreadable[from..]
+            .iter()
+            .take_while(|code| {
+                let follows_in_statement = !is_complete && code.statement_start <= bytes.end;
+                code.bytes.start < bytes.end || follows_in_statement
+            })
+            .any(|code| code.bytes.is_empty() || code.bytes.end > bytes.start)
+    }
+
+    /// Whether code the parser could not read comes before `node`, on its line or in its statement, and may hold the
+    /// object or the scope of what `node` names.
+    pub fn may_have_lost_receiver(&self, node: Node) -> bool {
+        let line = node.start_position().row + 1;
+        let unreadable = self.unreadable_code();
+        let after = unreadable.partition_point(|code| code.bytes.end <= node.start_byte());
+        let before = || unreadable[..after].iter().rev();
+        let on_line = before()
+            .take_while(|code| *code.lines.end() == line)
+            .any(|code| code.may_hold_receiver || code.bytes.is_empty());
+        if on_line {
+            return true;
+        }
+        let last = before().find(|code| !code.bytes.is_empty());
+        last.is_some_and(|code| {
+            let ends_statement = self.source[code.bytes.clone()].ends_with([';', '}']);
+            code.may_hold_receiver && !ends_statement && node.start_byte() <= code.statement_end
+        })
+    }
+
+    pub fn has_unreadable_lines(&self, lines: &RangeInclusive<usize>) -> bool {
+        let unreadable = self.unreadable_code();
+        let first = unreadable.partition_point(|code| code.lines.end() < lines.start());
+        unreadable
+            .get(first)
+            .is_some_and(|code| code.lines.start() <= lines.end())
+    }
+
+    /// In source order, without those inside another one.
+    fn unreadable_code(&self) -> &[UnreadableCode] {
+        self.unreadable_code.get_or_init(|| {
+            let mut unreadable: Vec<UnreadableCode> = self
+                .unaccepted_errors(self.tree.root_node())
+                .map(|error| UnreadableCode {
+                    bytes: error.byte_range(),
+                    lines: error.start_position().row + 1..=error.end_position().row + 1,
+                    statement_start: 0,
+                    statement_end: 0,
+                    may_hold_receiver: [".", "->", "::"]
+                        .iter()
+                        .any(|access| self.source[error.byte_range()].contains(access)),
+                })
+                .collect();
+            unreadable.dedup_by(|next, code| next.bytes.start < code.bytes.end);
+            self.set_statements(&mut unreadable);
+            unreadable
+        })
+    }
+
+    fn set_statements(&self, unreadable: &mut [UnreadableCode]) {
+        let mut ends = self
+            .source
+            .match_indices([';', '}'])
+            .map(|(at, _)| at)
+            .peekable();
+        let mut start = 0;
+        for code in unreadable.iter_mut() {
+            while let Some(end) = ends.next_if(|&end| end < code.bytes.start) {
+                start = end + 1;
+            }
+            code.statement_start = start;
+        }
+        let mut stops = self
+            .source
+            .match_indices([';', '{', '}'])
+            .map(|(at, _)| at)
+            .peekable();
+        for code in unreadable {
+            while stops.next_if(|&stop| stop < code.bytes.end).is_some() {}
+            code.statement_end = stops.peek().copied().unwrap_or(self.source.len());
+        }
     }
 
     /// The first `ERROR` or `MISSING` node inside `node`, in source order, that the language does not accept.

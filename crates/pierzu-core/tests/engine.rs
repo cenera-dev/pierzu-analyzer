@@ -249,8 +249,7 @@ fn units_with_parse_errors_are_skipped_and_reported_once_per_file() {
         [
             "U fine a.rs:1 files=1 warn=3",
             format!(
-                "{PARSE_ERROR} file:a.rs a.rs:3 code the parser cannot read (first at line 3); units containing it \
-                 were not measured"
+                "{PARSE_ERROR} file:a.rs a.rs:3 code the parser cannot read (first at line 3); Pierzu did not measure all the code around it"
             )
             .as_str(),
         ]

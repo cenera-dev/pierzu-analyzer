@@ -6,7 +6,7 @@ use crate::{
 };
 use rayon::prelude::*;
 
-/// Reported once per file whose code the parser could not fully read; the units holding the errors are skipped.
+/// Reported once per file whose code the parser could not fully read.
 pub const PARSE_ERROR: &str = "unreadable_code";
 pub(crate) const PARSE_ERROR_VERSION: u32 = 1;
 
@@ -56,6 +56,10 @@ impl Registry {
 }
 
 impl Entry {
+    fn measures(&self, readable: bool) -> bool {
+        readable || self.metric.measures_around_errors()
+    }
+
     fn run(&self, base: Ctx) -> Vec<Finding> {
         self.metric.run(&Ctx {
             config: &self.config,
@@ -67,8 +71,8 @@ impl Entry {
 /// Runs every metric of `registry` on `files` and returns the findings sorted by file, line, metric (then unit,
 /// fingerprint and message), so the output is the same on every run whatever the thread scheduling.
 ///
-/// Each metric gets the units its [`TestCode`] accepts that hold no parse error; a file with parse errors gets one
-/// `unreadable_code` Info.
+/// Each metric gets the units its [`TestCode`] accepts; those with a parse error only when it
+/// [measures around errors](Metric::measures_around_errors). A file with parse errors gets one `unreadable_code` Info.
 pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> {
     let mut findings: Vec<Finding> = files
         .par_iter()
@@ -121,15 +125,22 @@ fn run_on_file(
     let mut findings = Vec::new();
     for unit in file.units() {
         let accepts = |entry: &&&Entry| entry.metric.test_code().accepts(unit.is_test);
-        if !per_unit.iter().any(|entry| accepts(&entry)) || !file.is_readable(unit) {
+        if !per_unit.iter().any(|entry| accepts(&entry)) {
             continue;
         }
-        for entry in per_unit.iter().filter(accepts) {
+        let readable = file.is_readable(unit);
+        let measured = per_unit
+            .iter()
+            .filter(accepts)
+            .filter(|entry| entry.measures(readable));
+        for entry in measured {
             findings.extend(entry.run(unconfigured(Some(file), Some(unit), all_files)));
         }
     }
-    if let Some(file_unit) = file.file_unit().filter(|unit| file.is_readable(unit)) {
-        for entry in registry.of_scope(Scope::PerFile) {
+    if let Some(file_unit) = file.file_unit() {
+        let readable = file.is_readable(file_unit);
+        let per_file = registry.of_scope(Scope::PerFile);
+        for entry in per_file.filter(|entry| entry.measures(readable)) {
             findings.extend(run_per_file(entry, file, file_unit, all_files));
         }
     }
@@ -177,7 +188,7 @@ fn parse_error_finding(file: &AnalyzedFile) -> Option<Finding> {
             location,
             severity: Severity::Info,
             message: format!(
-                "code the parser cannot read (first at line {line}); units containing it were not measured"
+                "code the parser cannot read (first at line {line}); Pierzu did not measure all the code around it"
             ),
         },
         "",

@@ -30,6 +30,10 @@ impl Metric for FileLength {
         }
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         let Some(file) = ctx.file else {
             return Vec::new();

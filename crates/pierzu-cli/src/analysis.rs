@@ -18,7 +18,7 @@ pub struct Analyzed {
     pub metric_versions: BTreeMap<String, u32>,
     config: Config,
     metric_ids: MetricIds,
-    /// Files with code the parser could not read, whose units holding it were not measured.
+    /// Files with code the parser could not read, where not every finding could be found.
     unparsed: BTreeSet<String>,
 }
 

@@ -78,6 +78,49 @@ pub(super) fn test_ranges(file: &ParsedFile) -> Vec<Range<usize>> {
     }
 }
 
+/// Looks only where declarations stand.
+pub(super) fn statements_without_function(file: &ParsedFile) -> Vec<Range<usize>> {
+    let root = file.tree().root_node();
+    let mut statements = Vec::new();
+    let mut cursor = root.walk();
+    loop {
+        let node = cursor.node();
+        let is_statement = node.kind().ends_with("_statement") && !is_function_pointer(node);
+        statements.extend(is_statement.then(|| node.byte_range()));
+        let holds_declarations = matches!(
+            node.kind(),
+            "translation_unit"
+                | "namespace_definition"
+                | "linkage_specification"
+                | "declaration_list"
+        ) || node.kind().starts_with("preproc_");
+        let more = (holds_declarations && cursor.goto_first_child())
+            || next_outside_subtree(&mut cursor, root);
+        if !more {
+            return statements;
+        }
+    }
+}
+
+/// `void (*name)() = [] {..};`, which the grammar reads as an assignment to the call of `void(*name)`.
+fn is_function_pointer(node: Node) -> bool {
+    let lambda_target = || {
+        let assignment = node.named_child(0)?;
+        let lambda = assignment.child_by_field_name("right")?;
+        let target = assignment.child_by_field_name("left")?;
+        (lambda.kind() == "lambda_expression").then_some(target)
+    };
+    let declared_name = |target: Node<'_>| {
+        let arguments = target
+            .child_by_field_name("function")?
+            .child_by_field_name("arguments")?;
+        let only = arguments.named_child_count() == 1;
+        let name = arguments.named_child(0)?;
+        (only && name.kind() == "pointer_expression").then_some(())
+    };
+    lambda_target().and_then(declared_name).is_some()
+}
+
 fn test_range(node: Node, source: &str) -> Option<Range<usize>> {
     if is_test_macro_function(node, source) {
         return Some(node.byte_range());

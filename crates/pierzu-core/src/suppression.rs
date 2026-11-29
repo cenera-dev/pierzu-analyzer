@@ -252,10 +252,21 @@ impl Problem {
     }
 }
 
+/// The finding it suppresses may be in the code that was not measured, which can start on the line above.
+fn covers_unreadable_code(file: &AnalyzedFile, comment: &SuppressionComment) -> bool {
+    let end = comment
+        .code_lines
+        .as_ref()
+        .map_or(comment.line, |code| *code.end());
+    file.parsed()
+        .has_unreadable_lines(&(comment.line - 1..=end))
+}
+
 /// A `suppression_problem` for each problem suppression of `file`; `used` says which covered a finding.
 fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool]) -> Vec<Finding> {
     let mut per_unit: BTreeMap<&str, (&Unit, Vec<Problem>)> = BTreeMap::new();
     for (comment, &used) in file.suppression_comments().iter().zip(used) {
+        let used = used || covers_unreadable_code(file, comment);
         let Some(problem) = Problem::of(comment, metrics, used) else {
             continue;
         };

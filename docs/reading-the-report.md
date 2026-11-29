@@ -123,7 +123,7 @@ default `warn = 10` is a `Warning`.
 
 | Name | Severity | Meaning |
 |---|---|---|
-| `unreadable_code` | Info | The parser cannot read some of the code in the file. Pierzu does not measure the units that contain it. |
+| `unreadable_code` | Info | The parser cannot read some of the code in the file. Pierzu does not measure all the code around it. |
 | `suppression_problem` | Warning or Info | A `// pierzu-ignore` comment has a problem. See [Suppressing findings](suppressing-findings.md). |
 
 Example of `unreadable_code` for a C++ file with a missing `)`:
@@ -135,11 +135,10 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
+broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
 ```
 
-A parse error also stops the metrics that run on the whole file (for example `lint_suppressions`) for that
-file. Fix the code, then run the check again.
+[Metrics](metrics.md#unreadable_code) tells what Pierzu does not measure. Fix the code, then run the check again.
 
 ## JSON report
 

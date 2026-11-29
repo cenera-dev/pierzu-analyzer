@@ -20,6 +20,10 @@ impl Metric for Stubs {
         Scope::PerUnit
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         presence::pattern_findings(self, ctx, Pattern::Stubs, |_| true)
     }
