@@ -3,7 +3,7 @@
 This page tells what Pierzu 0.1 cannot do yet. Example: you check a C++ header, and the report shows this line:
 
 ```text
-include/api.hpp:3: Info PZ-PARSE api.hpp: code the parser cannot read (first at line 3); units containing it were not measured
+include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); units containing it were not measured
 ```
 
 Pierzu did not measure part of the file. Thus the health score can be too high.
@@ -20,13 +20,13 @@ Pierzu did not measure part of the file. Thus the health score can be too high.
 
 ## C++
 
-The parser cannot read some correct C++ code. It gives `PZ-PARSE` for code such as:
+The parser cannot read some correct C++ code. It gives `unreadable_code` for code such as:
 
 - a macro before a name: `MYLIB_API int run();`, `class MYLIB_API Sink : public Base {};`
 - a pointer to a member function: `void (R::*event)()`, `(reporter->*event)()`
 - some deleted operators: `void operator<<(A, B) = delete;`
 
-A file with code that the parser cannot read can have a health of 100. Look for `PZ-PARSE` before you trust the score.
+A file with code that the parser cannot read can have a health of 100. Look for `unreadable_code` before you trust the score.
 
 Nobody has measured Pierzu on a large C++ project yet.
 
@@ -49,7 +49,7 @@ Pierzu counts each `if constexpr` in a chain as a decision, like `if`.
   full function.
 - A comment above an `#ifdef` can hide the findings of everything in it.
 - A comment can hide the findings of a different function on the same line.
-- A comment above an `impl` can hide findings that are in its functions but belong to the file, for example `EH-02`.
+- A comment above an `impl` can hide findings that are in its functions but belong to the file, for example `lint_suppressions`.
 - A comment above a statement with attributes, or above a chain of calls, can have no effect on some of its lines.
 - A block comment at the start of the next line makes the suppression have no effect.
 

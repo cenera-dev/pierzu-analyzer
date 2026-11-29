@@ -17,14 +17,14 @@ The example project is `shop` (see [Getting started](getting-started.md)), plus 
 ```toml
 ignore = ["src/config.rs"]
 
-[metrics.CX-01]
+[metrics.cyclomatic_complexity]
 warn = 12
 error = 20
 
-[metrics.DU-01]
+[metrics.exact_clones]
 enabled = false
 
-[metrics.ER-02]
+[metrics.panicking_shortcuts]
 allow_in = ["src/orders.rs"]
 ```
 
@@ -35,9 +35,9 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
-src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
+src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
+src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
 src/orders.rs: health 94/100
 src/prices.rs: health 97/100
 3 findings (0 errors, 3 warnings, 0 info) in 3 files
@@ -46,9 +46,9 @@ health 95/100
 
 What changed:
 
-- `CX-01` (cyclomatic complexity 11) is gone, because the new `warn` threshold is 12.
-- `DU-01` (exact clones) is gone, because the metric is off.
-- `ER-02` (`.unwrap()`) is gone in `src/orders.rs`, because `allow_in` lists that file.
+- `cyclomatic_complexity` (value 11) is gone, because the new `warn` threshold is 12.
+- `exact_clones` is gone, because the metric is off.
+- `panicking_shortcuts` (`.unwrap()`) is gone in `src/orders.rs`, because `allow_in` lists that file.
 - Pierzu does not read `src/config.rs`, because `ignore` lists it.
 
 The sections below explain each key.
@@ -59,7 +59,7 @@ A value metric (for example complexity or length) gives a `Warning` at `warn` an
 limits are inclusive: a value equal to the limit counts.
 
 ```toml
-[metrics.SZ-01]
+[metrics.function_length]
 warn = 40
 error = 80
 ```
@@ -67,7 +67,7 @@ error = 80
 You can set only one of the two. The other one keeps its default:
 
 ```toml
-[metrics.CX-01]
+[metrics.cyclomatic_complexity]
 warn = 12
 ```
 
@@ -75,24 +75,24 @@ Rules:
 
 - The values must be numbers of 0 or more.
 - `warn` must not be more than `error`, also after Pierzu adds the defaults.
-- Only value metrics have thresholds. A rule that only finds something (for example `ER-02`) has no thresholds.
+- Only value metrics have thresholds. A rule that only finds something (for example `panicking_shortcuts`) has no thresholds.
 
 [Metrics](metrics.md) lists the default thresholds of every metric.
 
 ## Switch off a metric: `enabled`
 
 ```toml
-[metrics.DU-01]
+[metrics.exact_clones]
 enabled = false
 ```
 
-A metric that is off gives no findings. Its entries in the baseline stay as they are. `PZ-PARSE` and `PZ-SUPPRESS`
+A metric that is off gives no findings. Its entries in the baseline stay as they are. `unreadable_code` and `suppression_problem`
 cannot be switched off.
 
 ## Accept a metric in some files: `allow_in`
 
 ```toml
-[metrics.ER-02]
+[metrics.panicking_shortcuts]
 allow_in = ["src/main.rs", "build.rs", "tools/"]
 ```
 
@@ -132,7 +132,7 @@ The examples below show only `.../pierzu.toml`.
 A key with a wrong name:
 
 ```toml
-[metrics.CX-01]
+[metrics.cyclomatic_complexity]
 warning = 12
 ```
 
@@ -147,32 +147,32 @@ unknown field `warning`, expected one of `warn`, `error`, `enabled`, `allow_in`
 A metric that does not exist:
 
 ```toml
-[metrics.CX-99]
+[metrics.complexity]
 warn = 12
 ```
 
 ```text
-pierzu: .../pierzu.toml: unknown metric "CX-99" in [metrics.CX-99]
+pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unsafe_code
 ```
 
 A `warn` above the `error`:
 
 ```toml
-[metrics.CX-01]
+[metrics.cyclomatic_complexity]
 error = 8
 ```
 
 ```text
-pierzu: .../pierzu.toml: CX-01: the default `warn` (10) is above the `error` (8); set both
+pierzu: .../pierzu.toml: cyclomatic_complexity: the default `warn` (10) is above the `error` (8); set both
 ```
 
 Thresholds for a rule without thresholds:
 
 ```toml
-[metrics.ER-02]
+[metrics.panicking_shortcuts]
 warn = 1
 ```
 
 ```text
-pierzu: .../pierzu.toml: ER-02 has no thresholds: remove `warn` and `error`
+pierzu: .../pierzu.toml: panicking_shortcuts has no thresholds: remove `warn` and `error`
 ```

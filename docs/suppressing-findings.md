@@ -8,12 +8,12 @@ in a full file, use `allow_in` (see [Configuration](configuration.md)).
 
 ## Suppress a finding on one line
 
-The function `port` calls `.unwrap()`. Pierzu reports `ER-02`. The caller checks the text first, so the call is
+The function `port` calls `.unwrap()`. Pierzu reports `panicking_shortcuts`. The caller checks the text first, so the call is
 safe. Write the comment on the line directly above the code:
 
 ```rust
 pub fn port(text: &str) -> u16 {
-    // pierzu-ignore ER-02: the port is checked by the caller
+    // pierzu-ignore panicking_shortcuts: the port is checked by the caller
     text.parse().unwrap()
 }
 ```
@@ -22,7 +22,7 @@ pub fn port(text: &str) -> u16 {
 pierzu check src/config.rs
 ```
 
-The report has no `ER-02` finding for `port`. The summary counts the suppressed finding:
+The report has no `panicking_shortcuts` finding for `port`. The summary counts the suppressed finding:
 
 ```text
 1 finding suppressed
@@ -31,21 +31,21 @@ The report has no `ER-02` finding for `port`. The summary counts the suppressed 
 ## The form of the comment
 
 ```text
-// pierzu-ignore <ID>[,<ID>...]: <reason>
+// pierzu-ignore <metric>[,<metric>...]: <reason>
 ```
 
 - Start with `//`. Pierzu does not read doc comments (`///`) or block comments (`/* */`) as suppressions.
-- Write one or more metric IDs. Separate them with commas.
+- Write one or more metric names. Separate them with commas.
 - Write `:` and a reason. The reason is necessary.
 - Put the comment on its own line.
 - Put the comment directly above the code. Other comments, doc comments and attributes can be between the
   suppression and the code. A blank line cannot.
 
-The form is the same in Rust and in C++. This C++ function calls `std::exit`, which gives `ER-02`:
+The form is the same in Rust and in C++. This C++ function calls `std::exit`, which gives `panicking_shortcuts`:
 
 ```cpp
 void stop() {
-    // pierzu-ignore ER-02: the watchdog restarts the process
+    // pierzu-ignore panicking_shortcuts: the watchdog restarts the process
     std::exit(1);
 }
 ```
@@ -56,7 +56,7 @@ Put the comment directly above the function. It applies to the whole function. T
 metrics:
 
 ```rust
-// pierzu-ignore CX-01,CX-02,CX-03: the price table of the carrier; rewritten in the next release
+// pierzu-ignore cyclomatic_complexity,cognitive_complexity,nesting_depth: the price table of the carrier; rewritten in the next release
 pub fn shipping_cost(order: &Order) -> u32 {
     let mut cost = 0;
     for item in &order.items {
@@ -75,7 +75,7 @@ pierzu check src/orders.rs
 ```
 
 ```text
-src/orders.rs:37: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/orders.rs:37: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
 src/orders.rs: health 97/100
 1 finding (0 errors, 1 warning, 0 info) in 1 file
 3 findings suppressed
@@ -108,57 +108,57 @@ A suppression does not apply to:
 
 - the functions in an `impl`, `class`, `mod` or `namespace` below the comment. Put the comment above each function.
 - functions that are inside the function below the comment.
-- findings for a full file (for example `SZ-02` file length). These point at line 1. You cannot suppress them now.
+- findings for a full file (for example `file_length`). These point at line 1. You cannot suppress them now.
   Use `allow_in` in `pierzu.toml`.
 
-## Mistakes: `PZ-SUPPRESS`
+## Mistakes: `suppression_problem`
 
 Pierzu checks each `pierzu-ignore` comment. A comment with a mistake does not suppress anything and gives a
-`PZ-SUPPRESS` finding. This file has four mistakes:
+`suppression_problem` finding. This file has four mistakes:
 
 ```rust
 pub fn host(text: &str) -> String {
-    // pierzu-ignore ER-02
+    // pierzu-ignore panicking_shortcuts
     text.parse().unwrap()
 }
 
 pub fn user(text: &str) -> String {
-    text.parse().unwrap() // pierzu-ignore ER-02: always valid
+    text.parse().unwrap() // pierzu-ignore panicking_shortcuts: always valid
 }
 
-// pierzu-ignore ER-99: no such metric
+// pierzu-ignore panics: no such metric
 pub fn timeout(text: &str) -> u32 {
     text.len() as u32
 }
 
-// pierzu-ignore CX-01: this function was complex once
+// pierzu-ignore cyclomatic_complexity: this function was complex once
 pub fn retries() -> u32 {
     3
 }
 ```
 
 ```text
-src/config.rs:7: Warning PZ-SUPPRESS config::host: a suppression needs a reason: `// pierzu-ignore <ID>: <reason>`
-src/config.rs:8: Warning ER-02 config::host: `.unwrap()` panics on `None` / `Err`
-src/config.rs:12: Warning ER-02 config::user: `.unwrap()` panics on `None` / `Err`
-src/config.rs:12: Warning PZ-SUPPRESS config::user: a suppression must be on its own line, directly above the code
-src/config.rs:15: Warning PZ-SUPPRESS config: unknown metric ER-99
-src/config.rs:17: Info EH-01 config::timeout: `as` cast to a number type can truncate the value
-src/config.rs:20: Info PZ-SUPPRESS config: suppresses nothing: no CX-01 finding on the code below
+src/config.rs:7: Warning suppression_problem config::host: a suppression needs a reason: `// pierzu-ignore <metric>: <reason>`
+src/config.rs:8: Warning panicking_shortcuts config::host: `.unwrap()` panics on `None` / `Err`
+src/config.rs:12: Warning panicking_shortcuts config::user: `.unwrap()` panics on `None` / `Err`
+src/config.rs:12: Warning suppression_problem config::user: a suppression must be on its own line, directly above the code
+src/config.rs:15: Warning suppression_problem config: unknown metric panics; the metrics you can suppress are cognitive_complexity, cyclomatic_complexity, exact_clones, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unreadable_code, unsafe_code
+src/config.rs:17: Info unsafe_code config::timeout: `as` cast to a number type can truncate the value
+src/config.rs:20: Info suppression_problem config: suppresses nothing: no cyclomatic_complexity finding on the code below
 ```
 
 | Message | Severity | Cause | Fix |
 |---|---|---|---|
 | `a suppression needs a reason` | Warning | There is no `: <reason>`. | Add the reason. |
-| `a suppression must name the metrics it suppresses` | Warning | There is no ID (`// pierzu-ignore: <reason>`). | Add the ID. |
+| `a suppression must name the metrics it suppresses` | Warning | There is no metric name (`// pierzu-ignore: <reason>`). | Add the name. |
 | `a suppression must be on its own line, directly above the code` | Warning | The comment is at the end of a line of code. | Move the comment to the line above. |
-| `unknown metric ER-99` | Warning | No metric has this ID. | Correct the ID. See [Metrics](metrics.md). |
+| `unknown metric panics` | Warning | No metric has this name. | Use a name from the message. See [Metrics](metrics.md). |
 | `suppresses nothing` | Info | The comment is correct, but there is no finding of this metric on the code below. Possibly the code is better now, or the comment is in the wrong place. | Remove the comment, or move it. |
 
-A `Warning` from `PZ-SUPPRESS` costs health and can fail the ratchet, like other warnings. The `Info` costs nothing
+A `Warning` from `suppression_problem` costs health and can fail the ratchet, like other warnings. The `Info` costs nothing
 and never fails.
 
-A suppression for a metric that is off in `pierzu.toml` gives no `PZ-SUPPRESS` finding.
+A suppression for a metric that is off in `pierzu.toml` gives no `suppression_problem` finding.
 
 ## Suppressions and the health score
 

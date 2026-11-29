@@ -24,24 +24,24 @@ complexity.
 
 ## Summary
 
-| ID | Name | Kind | Default `warn` | Default `error` |
+| Name | Title | Kind | Default `warn` | Default `error` |
 |---|---|---|---|---|
-| [`CX-01`](#cx-01-cyclomatic-complexity) | Cyclomatic complexity | value, per function | 10 | 20 |
-| [`CX-02`](#cx-02-cognitive-complexity) | Cognitive complexity | value, per function | 15 | 25 |
-| [`CX-03`](#cx-03-nesting-depth) | Nesting depth | value, per function | 4 | 6 |
-| [`SZ-01`](#sz-01-function-length) | Function length | value, per function | 50 | 100 |
-| [`SZ-02`](#sz-02-file-length) | File length | value, per file | 500 | 1000 |
-| [`SZ-03`](#sz-03-parameter-count) | Parameter count | value, per function | 5 | 7 |
-| [`DU-01`](#du-01-exact-clones) | Exact clones | value, across files | 2 | (none) |
-| [`DU-02`](#du-02-renamed-clones) | Renamed clones | value, across files | 2 | (none) |
-| [`EH-01`](#eh-01-unsafe-code-and-type-escapes) | Unsafe code and type escapes | rule | | |
-| [`EH-02`](#eh-02-lint-suppressions) | Lint suppressions | rule | | |
-| [`EH-03`](#eh-03-skipped-tests) | Skipped tests | rule | | |
-| [`ER-01`](#er-01-swallowed-errors) | Swallowed errors | rule | | |
-| [`ER-02`](#er-02-panicking-shortcuts) | Panicking shortcuts | rule | | |
-| [`IN-01`](#in-01-stubs-and-placeholders) | Stubs and placeholders | rule | | |
-| [`PZ-PARSE`](#pz-parse-parse-errors) | Parse errors | built in | | |
-| [`PZ-SUPPRESS`](#pz-suppress-suppression-problems) | Suppression problems | built in | | |
+| [`cyclomatic_complexity`](#cyclomatic_complexity) | Cyclomatic complexity | value, per function | 10 | 20 |
+| [`cognitive_complexity`](#cognitive_complexity) | Cognitive complexity | value, per function | 15 | 25 |
+| [`nesting_depth`](#nesting_depth) | Nesting depth | value, per function | 4 | 6 |
+| [`function_length`](#function_length) | Function length | value, per function | 50 | 100 |
+| [`file_length`](#file_length) | File length | value, per file | 500 | 1000 |
+| [`parameter_count`](#parameter_count) | Parameter count | value, per function | 5 | 7 |
+| [`exact_clones`](#exact_clones) | Exact clones | value, across files | 2 | (none) |
+| [`renamed_clones`](#renamed_clones) | Renamed clones | value, across files | 2 | (none) |
+| [`unsafe_code`](#unsafe_code) | Unsafe code and type escapes | rule | | |
+| [`lint_suppressions`](#lint_suppressions) | Lint suppressions | rule | | |
+| [`skipped_tests`](#skipped_tests) | Skipped tests | rule | | |
+| [`swallowed_errors`](#swallowed_errors) | Swallowed errors | rule | | |
+| [`panicking_shortcuts`](#panicking_shortcuts) | Panicking shortcuts | rule | | |
+| [`stubs`](#stubs) | Stubs and placeholders | rule | | |
+| [`unreadable_code`](#unreadable_code) | Parse errors | built in | | |
+| [`suppression_problem`](#suppression_problem) | Suppression problems | built in | | |
 
 In the examples, the line numbers are the lines in the example files.
 
@@ -49,7 +49,7 @@ In the examples, the line numbers are the lines in the example files.
 
 ## Complexity
 
-### CX-01 Cyclomatic complexity
+### cyclomatic_complexity
 
 **What it measures:** the number of paths through a function. Each path needs its own test. The count starts at 1
 and adds 1 for each decision.
@@ -87,7 +87,7 @@ pub fn shipping_cost(order: &Order) -> u32 {
 ```
 
 ```text
-src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
 ```
 
 **What counts (+1 each):**
@@ -106,7 +106,7 @@ closures or lambdas themselves (the decisions inside them count for the function
 
 **Defaults:** `warn = 10`, `error = 20`. The finding points at the line of the function name.
 
-### CX-02 Cognitive complexity
+### cognitive_complexity
 
 **What it measures:** how hard the function is to read. It follows the SonarSource Cognitive Complexity method.
 A decision inside other decisions costs more than a decision at the top level.
@@ -139,7 +139,7 @@ int classify(int sides, int width, int height, bool filled) {
 ```
 
 ```text
-src/shapes.cpp:6: Error CX-02 geo::classify: cognitive complexity 26 (threshold 25)
+src/shapes.cpp:6: Error cognitive_complexity geo::classify: cognitive complexity 26 (threshold 25)
 ```
 
 **How it counts:**
@@ -157,15 +157,15 @@ A `match` or `switch` counts one time. Its arms or cases do not add.
 
 **Defaults:** `warn = 15`, `error = 25`.
 
-### CX-03 Nesting depth
+### nesting_depth
 
 **What it measures:** the deepest level of nested blocks in a function. The function body is level 0.
 
-**Example (Rust):** the `if *item > 100` block in `shipping_cost` (see `CX-01`) is inside `for`, `if`, `if` and
+**Example (Rust):** the `if *item > 100` block in `shipping_cost` (see `cyclomatic_complexity`) is inside `for`, `if`, `if` and
 `if`:
 
 ```text
-src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
 ```
 
 **What increases the depth:**
@@ -182,7 +182,7 @@ has the same depth as its `try` body.
 
 ## Size
 
-### SZ-01 Function length
+### function_length
 
 **What it measures:** the lines of code of a function, from its first attribute (Rust) or `template` line (C++) to
 its closing brace. A line of code has at least one character that is not a space and not part of a comment. Blank
@@ -202,12 +202,12 @@ pub fn long_function(x: u32) -> u32 {
 ```
 
 ```text
-src/long.rs:1: Warning SZ-01 long::long_function: function length 52 (threshold 50)
+src/long.rs:1: Warning function_length long::long_function: function length 52 (threshold 50)
 ```
 
 **Defaults:** `warn = 50`, `error = 100`.
 
-### SZ-02 File length
+### file_length
 
 **What it measures:** the lines of code of a file, without test code. A `#[cfg(test)] mod tests { }` block at the
 end of a Rust file does not count.
@@ -215,12 +215,12 @@ end of a Rust file does not count.
 **Example (Rust):** a file with 167 small functions of 3 lines each (501 lines of code):
 
 ```text
-src/big.rs:1: Warning SZ-02 big: file length 501 (threshold 500)
+src/big.rs:1: Warning file_length big: file length 501 (threshold 500)
 ```
 
 **Defaults:** `warn = 500`, `error = 1000`.
 
-### SZ-03 Parameter count
+### parameter_count
 
 **What it measures:** the number of parameters of a function.
 
@@ -233,7 +233,7 @@ pub fn send(to: &str, cc: &str, subject: &str, body: &str, retries: u32) -> bool
 ```
 
 ```text
-src/rules.rs:1: Warning SZ-03 rules::send: parameter count 5 (threshold 5)
+src/rules.rs:1: Warning parameter_count rules::send: parameter count 5 (threshold 5)
 ```
 
 **Notes:**
@@ -254,7 +254,7 @@ the group. The message names the other copies.
 Pierzu looks at function bodies and blocks with at least 6 lines of code and at least 50 tokens, outside test code.
 When a copied block is inside a copied function, Pierzu reports only the function.
 
-### DU-01 Exact clones
+### exact_clones
 
 **What it measures:** code that is the same after Pierzu removes spaces and comments.
 
@@ -281,15 +281,15 @@ pub fn total_with_vat(prices: &[u32]) -> u32 {
 ```
 
 ```text
-src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 ```
 
 The finding points at the opening `{` of the copied block.
 
 **Defaults:** `warn = 2` (every group). No `error` threshold.
 
-### DU-02 Renamed clones
+### renamed_clones
 
 **What it measures:** code that is the same after Pierzu replaces names and literal values. This finds code that
 someone copied and then renamed.
@@ -330,14 +330,14 @@ pub fn sum_weights(weights: &[u32]) -> u32 {
 ```
 
 ```text
-src/rules.rs:40: Warning DU-02 rules::sum_prices: renamed clone of src/rules.rs:55 rules::sum_weights; group size 2 (threshold 2)
-src/rules.rs:55: Warning DU-02 rules::sum_weights: renamed clone of src/rules.rs:40 rules::sum_prices; group size 2 (threshold 2)
+src/rules.rs:40: Warning renamed_clones rules::sum_prices: renamed clone of src/rules.rs:55 rules::sum_weights; group size 2 (threshold 2)
+src/rules.rs:55: Warning renamed_clones rules::sum_weights: renamed clone of src/rules.rs:40 rules::sum_prices; group size 2 (threshold 2)
 ```
 
 **Notes:**
 
 - Pierzu keeps keywords, primitive types (`u32`, `int`), `true`, `false`, `nullptr` and macro names (`println!`).
-- A group that `DU-01` already reports is not reported again.
+- A group that `exact_clones` already reports is not reported again.
 
 **Defaults:** `warn = 2` (every group). No `error` threshold.
 
@@ -345,7 +345,7 @@ src/rules.rs:55: Warning DU-02 rules::sum_weights: renamed clone of src/rules.rs
 
 ## Escape hatches
 
-### EH-01 Unsafe code and type escapes
+### unsafe_code
 
 **What it finds:** code that goes around the checks of the compiler.
 
@@ -362,8 +362,8 @@ pub fn small(value: u64) -> u8 {
 ```
 
 ```text
-src/rules.rs:6: Warning EH-01 rules::first_byte: `unsafe` block
-src/rules.rs:10: Info EH-01 rules::small: `as` cast to a number type can truncate the value
+src/rules.rs:6: Warning unsafe_code rules::first_byte: `unsafe` block
+src/rules.rs:10: Info unsafe_code rules::small: `as` cast to a number type can truncate the value
 ```
 
 **Example (C++):**
@@ -379,8 +379,8 @@ char* bytes(int* data) {
 ```
 
 ```text
-rules.cpp:7: Warning EH-01 to_int: C-style cast
-rules.cpp:11: Warning EH-01 bytes: `reinterpret_cast` / `const_cast` bypasses the type system
+rules.cpp:7: Warning unsafe_code to_int: C-style cast
+rules.cpp:11: Warning unsafe_code bytes: `reinterpret_cast` / `const_cast` bypasses the type system
 ```
 
 **Patterns:**
@@ -392,9 +392,9 @@ rules.cpp:11: Warning EH-01 bytes: `reinterpret_cast` / `const_cast` bypasses th
 | `as` cast to a number type (`u8`, `i32`, `f64`, ...) | `static_cast` to a number type | Info |
 
 An `as` cast to a pointer or a trait object is not reported. A cast to `void` in C++ is not reported here (see
-`ER-01`).
+`swallowed_errors`).
 
-### EH-02 Lint suppressions
+### lint_suppressions
 
 **What it finds:** code that switches off a compiler or linter warning. One finding for each switched-off lint.
 This metric also runs on test code.
@@ -412,9 +412,9 @@ pub fn Run() {}
 ```
 
 ```text
-src/lib.rs:1: Error EH-02 crate: `unused` is switched off for the whole crate
-src/lib.rs:6: Warning EH-02 crate: `clippy::too_many_arguments` is switched off
-src/lib.rs:6: Info EH-02 crate: `non_snake_case` is switched off
+src/lib.rs:1: Error lint_suppressions crate: `unused` is switched off for the whole crate
+src/lib.rs:6: Warning lint_suppressions crate: `clippy::too_many_arguments` is switched off
+src/lib.rs:6: Info lint_suppressions crate: `non_snake_case` is switched off
 ```
 
 **Example (C++):**
@@ -428,8 +428,8 @@ int to_int(double value) {
 ```
 
 ```text
-rules.cpp:4: Warning EH-02 rules.cpp: `-Wunused-variable` is switched off
-rules.cpp:7: Warning EH-02 rules.cpp: `bugprone-narrowing-conversions` is switched off
+rules.cpp:4: Warning lint_suppressions rules.cpp: `-Wunused-variable` is switched off
+rules.cpp:7: Warning lint_suppressions rules.cpp: `bugprone-narrowing-conversions` is switched off
 ```
 
 **Patterns and severities:**
@@ -442,7 +442,7 @@ rules.cpp:7: Warning EH-02 rules.cpp: `bugprone-narrowing-conversions` is switch
   `#pragma GCC diagnostic ignored "..."`, `#pragma clang diagnostic ignored "..."`, `_Pragma(...)`, `__pragma(...)`,
   and `NOLINT`, `NOLINTNEXTLINE`, `NOLINTBEGIN` comments.
 
-### EH-03 Skipped tests
+### skipped_tests
 
 **What it finds:** tests that do not run. This metric runs only on test code.
 
@@ -461,8 +461,8 @@ mod tests {
 ```
 
 ```text
-src/rules.rs:73: Warning EH-03 rules: test `sends_mail` is skipped: slow
-src/rules.rs:76: Warning EH-03 rules: commented-out test `// #[test]`
+src/rules.rs:73: Warning skipped_tests rules: test `sends_mail` is skipped: slow
+src/rules.rs:76: Warning skipped_tests rules: commented-out test `// #[test]`
 ```
 
 **Example (C++, Google Test):**
@@ -478,8 +478,8 @@ TEST(Shapes, Perimeter) {
 ```
 
 ```text
-shapes_test.cpp:3: Warning EH-03 shapes_test.cpp: test `DISABLED_Area` is skipped
-shapes_test.cpp:8: Warning EH-03 shapes_test.cpp: a test skips itself with `GTEST_SKIP()`
+shapes_test.cpp:3: Warning skipped_tests shapes_test.cpp: test `DISABLED_Area` is skipped
+shapes_test.cpp:8: Warning skipped_tests shapes_test.cpp: a test skips itself with `GTEST_SKIP()`
 ```
 
 **Patterns (all Warning):**
@@ -493,7 +493,7 @@ shapes_test.cpp:8: Warning EH-03 shapes_test.cpp: a test skips itself with `GTES
 
 ## Error handling
 
-### ER-01 Swallowed errors
+### swallowed_errors
 
 **What it finds:** code that ignores an error.
 
@@ -514,8 +514,8 @@ pub fn parse(text: &str) -> u32 {
 ```
 
 ```text
-src/rules.rs:14: Warning ER-01 rules::save: `let _ =` discards the result of a call
-src/rules.rs:20: Warning ER-01 rules::parse: an `Err` arm that does nothing ignores the error
+src/rules.rs:14: Warning swallowed_errors rules::save: `let _ =` discards the result of a call
+src/rules.rs:20: Warning swallowed_errors rules::parse: an `Err` arm that does nothing ignores the error
 ```
 
 **Example (C++):**
@@ -530,7 +530,7 @@ void load() {
 ```
 
 ```text
-rules.cpp:21: Warning ER-01 load: an empty `catch` swallows the exception
+rules.cpp:21: Warning swallowed_errors load: an empty `catch` swallows the exception
 ```
 
 **Patterns:**
@@ -548,7 +548,7 @@ Not reported:
 - `let _guard = ...` (a named binding).
 - A block with only a comment, for example `Err(_) => { /* the file can be missing */ }`. The comment tells why.
 
-### ER-02 Panicking shortcuts
+### panicking_shortcuts
 
 **What it finds:** calls that stop the program on an error. This metric does not run on test code.
 
@@ -569,9 +569,9 @@ pub fn fail() {
 ```
 
 ```text
-src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/rules.rs:26: Info ER-02 rules::config: `.expect(..)` panics on `None` / `Err`
-src/rules.rs:30: Warning ER-02 rules::fail: `panic!`
+src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/rules.rs:26: Info panicking_shortcuts rules::config: `.expect(..)` panics on `None` / `Err`
+src/rules.rs:30: Warning panicking_shortcuts rules::fail: `panic!`
 ```
 
 **Example (C++):**
@@ -583,7 +583,7 @@ void stop() {
 ```
 
 ```text
-rules.cpp:15: Warning ER-02 stop: the call ends the program
+rules.cpp:15: Warning panicking_shortcuts stop: the call ends the program
 ```
 
 **Patterns:**
@@ -604,7 +604,7 @@ To accept this metric in some files (for example `src/main.rs`), use `allow_in` 
 
 ## Incomplete code
 
-### IN-01 Stubs and placeholders
+### stubs
 
 **What it finds:** code that is not finished.
 
@@ -620,8 +620,8 @@ pub fn cache() {}
 ```
 
 ```text
-src/rules.rs:34: Error IN-01 rules::export: unfinished code (`todo!` / `unimplemented!`)
-src/rules.rs:37: Info IN-01 rules: marker comment (TODO, FIXME, XXX, HACK)
+src/rules.rs:34: Error stubs rules::export: unfinished code (`todo!` / `unimplemented!`)
+src/rules.rs:37: Info stubs rules: marker comment (TODO, FIXME, XXX, HACK)
 ```
 
 **Example (C++):**
@@ -633,7 +633,7 @@ void report() {
 ```
 
 ```text
-rules.cpp:26: Error IN-01 report: unfinished code (throws "not implemented")
+rules.cpp:26: Error stubs report: unfinished code (throws "not implemented")
 ```
 
 **Patterns:**
@@ -647,10 +647,10 @@ rules.cpp:26: Error IN-01 report: unfinished code (throws "not implemented")
 
 ## Built-in findings
 
-### PZ-PARSE Parse errors
+### unreadable_code
 
 **What it finds:** code that the parser cannot read. Pierzu does not measure the functions that contain it. The
-metrics that run on the whole file (for example `SZ-02`, `EH-02`) do not run on that file.
+metrics that run on the whole file (for example `file_length`, `lint_suppressions`) do not run on that file.
 
 ```cpp
 int broken( {
@@ -659,13 +659,13 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info PZ-PARSE broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
+broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
 ```
 
 There is one finding for each file. It points at the first error. The severity is Info. You cannot change it or
 switch it off.
 
-### PZ-SUPPRESS Suppression problems
+### suppression_problem
 
 **What it finds:** a `// pierzu-ignore` comment with a problem. See
-[Suppressing findings](suppressing-findings.md#mistakes-pz-suppress).
+[Suppressing findings](suppressing-findings.md#mistakes-suppression_problem).

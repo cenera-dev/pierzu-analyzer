@@ -43,13 +43,13 @@ scores 100.
 The `shop` crate from [Getting started](getting-started.md) gives this report:
 
 ```text
-src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
-src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
+src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files

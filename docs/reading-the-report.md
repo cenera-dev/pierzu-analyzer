@@ -16,13 +16,13 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
-src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
+src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
@@ -36,9 +36,9 @@ The report has these parts, in this order.
 One line for each finding:
 
 ```text
-src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-└── file ───┘ │  └ severity ┘ └ metric ┘ └──── unit ───────┘ └──────────── message ───────────┘
-              line
+src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+└─── file ──┘ │  └─────┘ └────── metric ─────┘ └─────── unit ──────┘  └────────────── message ──────────────┘
+              line severity
 ```
 
 | Part | Meaning |
@@ -46,7 +46,7 @@ src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (
 | file | The path relative to the root of the git repository. Outside a repository, the path is relative to the analyzed folder. |
 | line | The line to look at. For a function, this is the line of its name. |
 | severity | `Info`, `Warning` or `Error`. See [Severities](#severities). |
-| metric | The ID of the metric, for example `CX-01`. See [Metrics](metrics.md). |
+| metric | The name of the metric, for example `cyclomatic_complexity`. See [Metrics](metrics.md). |
 | unit | The function or the file with the problem. |
 | message | What Pierzu found. A value metric also shows the threshold that the value reached. |
 
@@ -100,8 +100,8 @@ When there is a baseline, the report ends with the ratchet result:
 
 ```text
 ratchet (experimental): 1 new, 1 worse, 0 improved, 0 fixed
-  new: src/orders.rs:40 ER-02 orders::last_item: 1
-  worse: src/orders.rs:7 CX-01 orders::shipping_cost: 11 -> 12
+  new: src/orders.rs:40 panicking_shortcuts orders::last_item: 1
+  worse: src/orders.rs:7 cyclomatic_complexity orders::shipping_cost: 11 -> 12
 ratchet failed
 ```
 
@@ -121,12 +121,12 @@ default `warn = 10` is a `Warning`.
 
 ## Special findings
 
-| ID | Severity | Meaning |
+| Name | Severity | Meaning |
 |---|---|---|
-| `PZ-PARSE` | Info | The parser cannot read some of the code in the file. Pierzu does not measure the units that contain it. |
-| `PZ-SUPPRESS` | Warning or Info | A `// pierzu-ignore` comment has a problem. See [Suppressing findings](suppressing-findings.md). |
+| `unreadable_code` | Info | The parser cannot read some of the code in the file. Pierzu does not measure the units that contain it. |
+| `suppression_problem` | Warning or Info | A `// pierzu-ignore` comment has a problem. See [Suppressing findings](suppressing-findings.md). |
 
-Example of `PZ-PARSE` for a C++ file with a missing `)`:
+Example of `unreadable_code` for a C++ file with a missing `)`:
 
 ```cpp
 int broken( {
@@ -135,10 +135,10 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info PZ-PARSE broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
+broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
 ```
 
-A parse error also stops the metrics that run on the whole file (for example, lint suppressions `EH-02`) for that
+A parse error also stops the metrics that run on the whole file (for example `lint_suppressions`) for that
 file. Fix the code, then run the check again.
 
 ## JSON report
@@ -151,7 +151,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 6,
+  "version": 7,
   "tool_version": "0.1.0",
   "summary": {
     "files": 3,
@@ -164,7 +164,7 @@ pierzu check . --format json
   },
   "findings": [
     {
-      "metric": "CX-01",
+      "metric": "cyclomatic_complexity",
       "metric_version": 1,
       "file": "src/orders.rs",
       "line": 7,
@@ -173,10 +173,10 @@ pierzu check . --format json
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 11 (threshold 10)",
-      "fingerprint": "442d61dd251d4427f9fc8963fee03f466e01a1df"
+      "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e"
     },
     {
-      "metric": "ER-02",
+      "metric": "panicking_shortcuts",
       "metric_version": 1,
       "file": "src/orders.rs",
       "line": 36,
@@ -185,7 +185,7 @@ pierzu check . --format json
       "threshold": null,
       "severity": "Warning",
       "message": "`.unwrap()` panics on `None` / `Err`",
-      "fingerprint": "574ef68d4b8fac16ba315c08f2b14e91eab5be3e"
+      "fingerprint": "50543e9aef8804453ba513d75192ff4be8d2debe"
     }
   ],
   "files": [
@@ -216,7 +216,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON shape. It is `6` now. It changes when the shape changes. |
+| `version` | number | The version of the JSON report. It is `7` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
@@ -238,7 +238,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Meaning |
 |---|---|
-| `metric` | The metric ID, for example `CX-01`. |
+| `metric` | The metric name, for example `cyclomatic_complexity`. |
 | `metric_version` | The version of the metric's counting rules. |
 | `file` | The path relative to the repository root, with `/`. |
 | `line` | The line, starting at 1. |
@@ -266,8 +266,8 @@ Example from a branch that adds one `.unwrap()`:
     "passed": false,
     "new": [
       {
-        "fingerprint": "63be1d0a1964504b528d1411326de9fb906d431f",
-        "metric": "ER-02",
+        "fingerprint": "93720ea9cbe7d9dc60fadd772055a9aa4acca758",
+        "metric": "panicking_shortcuts",
         "file": "src/orders.rs",
         "line": 40,
         "unit": "orders::last_item",

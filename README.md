@@ -43,13 +43,13 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
-src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
+src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
@@ -62,7 +62,7 @@ Each finding is one line: `file:line: Severity METRIC unit: message`.
 
 - `src/orders.rs:7` is the location of the problem.
 - `Warning` is the severity: `Info`, `Warning` or `Error`.
-- `CX-01` is the metric. [Metrics](docs/metrics.md) tells what each metric measures.
+- `cyclomatic_complexity` is the metric. [Metrics](docs/metrics.md) tells what each metric measures.
 - `orders::shipping_cost` is the function (or the file) with the problem.
 
 After the findings, Pierzu shows each file with a health below 100, a summary and the project health.

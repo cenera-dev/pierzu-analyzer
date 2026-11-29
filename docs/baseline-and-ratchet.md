@@ -26,21 +26,21 @@ Pierzu writes `.pierzu/baseline.json` in the root of the git repository. The fil
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "tool_version": "0.1.0",
   "commit": "486d6f7de7135528c872eb4386a695937daaf15e",
   "metrics": {
-    "CX-01": 1,
-    "CX-02": 1,
+    "cognitive_complexity": 1,
+    "cyclomatic_complexity": 1,
     ...
   },
   "entries": [
     {
-      "fingerprint": "442d61dd251d4427f9fc8963fee03f466e01a1df",
-      "metric": "CX-01",
+      "fingerprint": "9bc1ede9ac377676d678f38598c5903487818a42",
+      "metric": "cognitive_complexity",
       "file": "src/orders.rs",
       "unit": "orders::shipping_cost",
-      "value": 11.0
+      "value": 23.0
     },
     ...
 ```
@@ -87,21 +87,21 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning CX-01 orders::shipping_cost: cyclomatic complexity 12 (threshold 10)
-src/orders.rs:7: Warning CX-02 orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:13: Warning CX-03 orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning ER-02 orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/orders.rs:40: Warning ER-02 orders::last_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning EH-02 prices: `dead_code` is switched off
-src/prices.rs:6: Warning DU-01 prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning DU-01 prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 12 (threshold 10)
+src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
+src/orders.rs:40: Warning panicking_shortcuts orders::last_item: `.unwrap()` panics on `None` / `Err`
+src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
+src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 src/orders.rs: health 85/100
 src/prices.rs: health 91/100
 8 findings (0 errors, 8 warnings, 0 info) in 3 files
 health 88/100
 ratchet (experimental): 1 new, 1 worse, 0 improved, 0 fixed
-  new: src/orders.rs:40 ER-02 orders::last_item: 1
-  worse: src/orders.rs:7 CX-01 orders::shipping_cost: 11 -> 12
+  new: src/orders.rs:40 panicking_shortcuts orders::last_item: 1
+  worse: src/orders.rs:7 cyclomatic_complexity orders::shipping_cost: 11 -> 12
 ratchet failed
 ```
 
@@ -131,32 +131,32 @@ name and (for a rule such as `.unwrap()`) the matched code. It does not use the 
 
 ### A file with a parse error
 
-Pierzu does not measure a function that it cannot parse (`PZ-PARSE`). It also does not run the whole-file metrics (for
-example `EH-02`) on that file. When the file has a parse error at the time of the first baseline, the baseline has no
+Pierzu does not measure a function that it cannot parse (`unreadable_code`). It also does not run the whole-file metrics (for
+example `lint_suppressions`) on that file. When the file has a parse error at the time of the first baseline, the baseline has no
 entry for these findings. When you repair the syntax error, they are new:
 
 ```text
 ratchet (experimental): 3 new, 0 worse, 0 improved, 0 fixed
-  new: src/orders.rs:7 CX-01 orders::shipping_cost: 11
-  new: src/orders.rs:7 CX-02 orders::shipping_cost: 23
-  new: src/orders.rs:13 CX-03 orders::shipping_cost: 5
+  new: src/orders.rs:7 cognitive_complexity orders::shipping_cost: 23
+  new: src/orders.rs:7 cyclomatic_complexity orders::shipping_cost: 11
+  new: src/orders.rs:13 nesting_depth orders::shipping_cost: 5
 ratchet failed
 ```
 
 Fix the finding, or accept it with `pierzu baseline .`.
 
 If a file gets a parse error later, Pierzu keeps its entries, with some exceptions
-([Known limits](known-limits.md#baseline)). A `pierzu-ignore PZ-PARSE` comment does not change this.
+([Known limits](known-limits.md#baseline)). A `pierzu-ignore unreadable_code` comment does not change this.
 
 ### Exception that never fails
 
 - **A metric with a new version.** When a Pierzu update changes the counting rules of a metric, its version changes.
   Pierzu still compares its findings, but they never fail. The report shows a notice. In this example, the
-  baseline has version 0 of `CX-01`, and the current Pierzu has version 1:
+  baseline has version 0 of `cyclomatic_complexity`, and the current Pierzu has version 1:
 
   ```text
   ratchet (experimental): 0 new, 0 worse, 0 improved, 0 fixed
-    notice: CX-01 changed from version 0 to 1: its findings are compared but never fail; re-baseline with `pierzu baseline .`
+    notice: cyclomatic_complexity changed from version 0 to 1: its findings are compared but never fail; re-baseline with `pierzu baseline .`
   ratchet passed
   ```
 
@@ -175,11 +175,11 @@ pierzu check .
 ...
 health 90/100
 ratchet (experimental): 0 new, 0 worse, 0 improved, 1 fixed
-  fixed: src/prices.rs EH-02 prices: 1
+  fixed: src/prices.rs lint_suppressions prices: 1
 ratchet passed
 ```
 
-The `EH-02` finding is fixed. Remove its entry from the baseline:
+The `lint_suppressions` finding is fixed. Remove its entry from the baseline:
 
 ```sh
 pierzu baseline . --prune
@@ -209,11 +209,32 @@ To write the baseline for one folder, give the folder:
 pierzu baseline src/legacy
 ```
 
-Pierzu keeps the entries of the other folders as they are, but it can lose clone entries (`DU-01`, `DU-02`). Prefer
+Pierzu keeps the entries of the other folders as they are, but it can lose clone entries (`exact_clones`, `renamed_clones`). Prefer
 `pierzu baseline .`.
 
 Pierzu does not write a baseline when it cannot read some source files. Thus their accepted findings are not lost.
 This does not include files that a mistake in a `.gitignore` file hides.
+
+## A baseline from an older Pierzu
+
+Pierzu does not read a baseline in an older format. `pierzu check` and `pierzu baseline` stop with exit code `2`:
+
+```sh
+pierzu check .
+```
+
+```text
+pierzu: .../.pierzu/baseline.json: baseline format version 1 is outdated (this Pierzu reads version 2); delete this file, then run `pierzu baseline "..."` to write a new one, which accepts all the current findings
+```
+
+Write a new baseline:
+
+1. Delete `.pierzu/baseline.json`.
+2. Run `pierzu check .`. If `pierzu.toml` or a `// pierzu-ignore` comment has a metric name that Pierzu does not know,
+   the output shows the correct names.
+3. Correct these names. If you do not, the new baseline accepts the findings that your comments suppressed before.
+4. Run `pierzu baseline .`. This accepts all the current findings.
+5. Commit the file.
 
 ## What the ratchet compares with
 
@@ -228,4 +249,4 @@ This does not include files that a mistake in a `.gitignore` file hides.
 |---|---|---|
 | `0` | The ratchet passed, or there is no ratchet. | The baseline is written. |
 | `1` | The ratchet failed. | (not used) |
-| `2` | A tool error: bad arguments, bad `pierzu.toml`, a path without Rust or C++ files. | A tool error, or files that Pierzu cannot read. |
+| `2` | A tool error: bad arguments, bad `pierzu.toml`, a path without Rust or C++ files, a baseline that Pierzu cannot read. | A tool error, or files that Pierzu cannot read. |
