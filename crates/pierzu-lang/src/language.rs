@@ -49,8 +49,8 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// The file's function units in source order, with qualified names (no `#N` suffixes yet).
     fn function_units(&self, file: &ParsedFile) -> Vec<Unit>;
 
-    /// Ids of `ERROR` / `MISSING` nodes that are valid code the grammar can't express (C++: the Catch2
-    /// `TEST_CASE(...) {}` form), recorded in the `ParsedFile` at parse time. Default: none.
+    /// Ids of `ERROR` / `MISSING` nodes that are valid code the grammar can't express (C++: `f(S s = {})`), recorded in
+    /// the `ParsedFile` at parse time. Default: none.
     fn accepted_errors(&self, _file: &ParsedFile) -> Vec<usize> {
         Vec::new()
     }

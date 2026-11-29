@@ -16,7 +16,7 @@ pub struct ParsedFile {
     language: &'static str,
     source: String,
     tree: Tree,
-    /// Ids, not ranges: two zero-width MISSING nodes can share a position.
+    /// Sorted. Ids, not ranges: two zero-width MISSING nodes can share a position.
     accepted_errors: Vec<usize>,
     unreadable_code: OnceLock<Vec<UnreadableCode>>,
 }
@@ -52,6 +52,7 @@ impl ParsedFile {
     /// Set by `pierzu_lang::parse_source_with` from the language; a file built with `new` alone accepts no error.
     pub fn with_accepted_errors(mut self, accepted_errors: Vec<usize>) -> Self {
         self.accepted_errors = accepted_errors;
+        self.accepted_errors.sort_unstable();
         self.unreadable_code = OnceLock::new();
         self
     }
@@ -184,7 +185,7 @@ impl ParsedFile {
     }
 
     pub fn unaccepted_errors<'tree>(&self, node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-        error_nodes(node).filter(|error| !self.accepted_errors.contains(&error.id()))
+        error_nodes(node).filter(|error| self.accepted_errors.binary_search(&error.id()).is_err())
     }
 }
 

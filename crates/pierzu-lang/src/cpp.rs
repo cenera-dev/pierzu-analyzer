@@ -1,3 +1,4 @@
+mod accepted_errors;
 mod ignored_macro_uses;
 mod lexer;
 mod names;
@@ -11,7 +12,7 @@ use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
 use crate::{Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax};
-use pierzu_core::{ParsedFile, Unit, error_nodes};
+use pierzu_core::{ParsedFile, Unit};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -80,18 +81,8 @@ impl Language for Cpp {
         skipped_tests::skipped_tests(file)
     }
 
-    /// The MISSING `;` of a Catch2 / doctest test macro call before its block.
     fn accepted_errors(&self, file: &ParsedFile) -> Vec<usize> {
-        error_nodes(file.tree().root_node())
-            .filter(|node| {
-                node.is_missing()
-                    && node
-                        .parent()
-                        .and_then(|statement| statement.next_named_sibling())
-                        .is_some_and(|block| test_code::is_block_test(block, file.source()))
-            })
-            .map(|node| node.id())
-            .collect()
+        accepted_errors::accepted_errors(file)
     }
 
     fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
@@ -104,31 +95,5 @@ impl Language for Cpp {
 
     fn statements_without_function(&self, file: &ParsedFile) -> Vec<Range<usize>> {
         test_code::statements_without_function(file)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::parse_source;
-
-    fn has_errors(source: &str) -> bool {
-        let file = parse_source(&Cpp, "a.cpp".into(), source.to_string()).unwrap();
-        file.has_parse_errors()
-    }
-
-    #[test]
-    fn the_catch2_test_form_is_not_a_parse_error() {
-        assert!(!has_errors(
-            "TEST_CASE(\"a\", \"[t]\") { SECTION(\"s\") { REQUIRE(1); } }\n"
-        ));
-        assert!(!has_errors("namespace n { SCENARIO(\"x\") {} }\n"));
-    }
-
-    #[test]
-    fn other_errors_still_count() {
-        assert!(has_errors("void f() { g(1) }\n"));
-        assert!(has_errors("not_a_test(\"a\") {}\n"));
-        assert!(has_errors("TEST_CASE(\"a\") {}\nint main( {\n"));
     }
 }

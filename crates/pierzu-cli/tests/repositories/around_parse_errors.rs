@@ -458,6 +458,36 @@ fn deep_code_and_many_errors_are_measured_in_time() {
     }
 }
 
+/// Each of these is read with a word that is only imagined to be missing; `with_word` writes it.
+#[test]
+fn code_with_an_imagined_missing_word_is_measured_like_the_code_with_the_word() {
+    let source = "\
+void f(int a, S b = {}, S c = {1}) {\n  if (a) { abort(); }\n  int* p = (int*)q;\n}\n\
+struct X {\n  X(S b = {}) { abort(); }\n  int m(S b = {}, int d = 1) const { exit(1); }\n};\n\
+auto l = [](S b = {}) { abort(); };\nint global = (abort(), 1);\n";
+    let with_word = source.replace("= {", "= S{");
+    let measured = |name: &str, text: &str| {
+        let repo = TempRepo::new(&format!("around-{name}"));
+        repo.write(
+            "pierzu.toml",
+            "[metrics.parameter_count]\nwarn = 1\n[metrics.function_length]\nwarn = 1\n\
+             [metrics.cyclomatic_complexity]\nwarn = 1\n[metrics.cognitive_complexity]\nwarn = 1\n",
+        );
+        repo.write("src/a.cpp", text);
+        check(&repo)
+    };
+    let found = measured("imagined", source);
+    assert_eq!(found, measured("written", &with_word));
+    assert!(found["src/a.cpp"].len() > 12, "{found:#?}");
+
+    let deleted = "void g() = delete;\nN& operator<<(N&, int) = delete;\nvoid f() { abort(); }\n";
+    let declared = deleted.replace(" = delete", "");
+    assert_eq!(
+        measured("deleted", deleted),
+        measured("declared", &declared)
+    );
+}
+
 const PRESENCE: [&str; 6] = [
     "lint_suppressions",
     "panicking_shortcuts",
