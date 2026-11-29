@@ -1,9 +1,7 @@
 //! What every command does first: load the configuration, analyze the files under a path, apply suppressions.
 
 use crate::config::Config;
-use pierzu_core::{
-    BUILT_IN_METRICS, Finding, MetricIds, PARSE_ERROR, apply_suppressions, run_metrics,
-};
+use pierzu_core::{BUILT_IN_METRICS, Finding, MetricIds, apply_suppressions, run_metrics};
 use pierzu_lang::Loaded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -56,10 +54,11 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let suppressions = apply_suppressions(&loaded.files, findings, &metric_ids);
     let mut findings = suppressions.findings;
     findings.retain(|finding| config.reports(finding));
-    let unparsed = findings
+    let unparsed = loaded
+        .files
         .iter()
-        .filter(|finding| finding.metric() == PARSE_ERROR)
-        .map(|finding| finding.file().as_str().to_owned())
+        .filter(|file| file.parsed().has_parse_errors())
+        .map(|file| file.path().as_str().to_owned())
         .collect();
     Ok(Analyzed {
         project_root,

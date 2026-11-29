@@ -140,6 +140,8 @@ ratchet failed
 
 Fix the finding, or accept it with `pierzu baseline .`.
 
+If a file gets a parse error later, Pierzu keeps its entries. A `pierzu-ignore PZ-PARSE` comment does not change this.
+
 ### Exception that never fails
 
 - **A metric with a new version.** When a Pierzu update changes the counting rules of a metric, its version changes.
