@@ -1,3 +1,4 @@
+use crate::blanked_forms::parse_around_unreadable_forms;
 use crate::ignored_text::parse_ignoring;
 use crate::{IgnoredMacros, Language, language_for_path, project_root};
 use pierzu_core::ParsedFile;
@@ -84,11 +85,12 @@ pub fn parse_source_with(
         let accepted = language.accepted_errors(&file);
         Ok(file.with_accepted_errors(accepted))
     };
-    if ignored.is_empty() {
-        parse(source)
+    let file = if ignored.is_empty() {
+        parse(source)?
     } else {
-        parse_ignoring(language, &source, ignored, parse)
-    }
+        parse_ignoring(language, &source, ignored, &mut parse)?
+    };
+    parse_around_unreadable_forms(language, file, parse)
 }
 
 /// Turns a file's bytes into text, so every file is analyzed instead of skipped:

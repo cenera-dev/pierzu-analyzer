@@ -28,9 +28,10 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a listed macro that is not directly before a name, a keyword, `~` or `[[`: `void close() MYLIB_API { stop(); }`,
   `if MYLIB_API (ready) {}`, `enum { A MYLIB_API, B };`
 - a listed macro that a backslash divides between two lines
-- some functions whose parameter has a default value in braces: `int f(T* a = {})`, `int f(std::span<T* const> a = {})`
-- a deleted function that returns a pointer to a member function: `int (S::*g(int))() = delete;`
-- a pointer to a member function: `void (R::*event)()`, `(reporter->*event)()`
+- some functions whose parameter has values in braces as its default: `int f(T* a = {nullptr})`
+- a pointer to a member before parentheses, `*` or `&`: `(reporter->*(ready ? a : b))()`, `reporter->**events`
+- a conversion function to a pointer to a member: `operator int S::*() const`
+- a pointer to a member of `decltype(...)`: `int decltype(value)::*member`
 
 Pierzu can also read some code incorrectly and not give `unreadable_code`. Without `ignored_macros`, it reads a class
 such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this line:

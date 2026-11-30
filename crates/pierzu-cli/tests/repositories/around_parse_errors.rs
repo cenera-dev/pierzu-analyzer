@@ -43,7 +43,7 @@ fn code_outside_functions_keeps_its_findings() {
     assert_findings(
         "outside",
         "src/a.cpp",
-        "// TODO: later\nstruct S { void (*cb)() = [] { abort(); }; };\nvoid bad(R* r) { (r->*e)(); }\n",
+        "// TODO: later\nstruct S { void (*cb)() = [] { abort(); }; };\nvoid bad(R* r) { (r->*(e))(); }\n",
         &[
             ("panicking_shortcuts", 2),
             ("stubs", 1),
@@ -57,7 +57,7 @@ fn metrics_of_the_whole_file_are_measured() {
     assert_findings(
         "whole-file",
         "src/a.cpp",
-        "int a;\nint b; // NOLINT\nint c;\nint d;\nint e;\nvoid bad(R* r) { (r->*e)(); }\n",
+        "int a;\nint b; // NOLINT\nint c;\nint d;\nint e;\nvoid bad(R* r) { (r->*(e))(); }\n",
         &[
             ("file_length", 1),
             ("lint_suppressions", 2),
@@ -71,7 +71,7 @@ fn a_function_with_an_error_keeps_what_the_error_does_not_touch() {
     assert_findings(
         "function",
         "src/a.cpp",
-        "void bad(R* r, int a) {\n  if (a) { abort(); }\n  (r->*e)();\n}\n",
+        "void bad(R* r, int a) {\n  if (a) { abort(); }\n  (r->*(e))();\n}\n",
         &[
             ("function_length", 1),
             ("panicking_shortcuts", 2),
@@ -154,7 +154,7 @@ fn a_suppression_over_unreadable_code_is_not_called_unused() {
     assert_findings(
         "suppression-unreadable",
         "src/a.cpp",
-        &source("(r->*e)();"),
+        &source("(r->*(e))();"),
         &[("function_length", 1), ("unreadable_code", 3)],
     );
     assert_findings(
@@ -181,14 +181,14 @@ fn valid_code_that_the_parser_cannot_read_gets_no_false_finding() {
     let members = "    int member;\n".repeat(60);
     for (name, source) in [
         ("exported", format!("class API Foo : public Bar {{\npublic:\n{members}}};\n")),
-        ("next-test", "TEST_CASE(\"z\") {\n  (r->*e)();\n}\nTEST_CASE(\"x\") {\n  abort();\n}\n".into()),
-        ("two-next-tests", "TEST_CASE(\"z\") {\n  (r->*e)();\n}\nTEST_CASE(\"x\") {\n  abort();\n}\nTEST_CASE(\"y\") {\n  abort();\n}\n".into()),
-        ("test-in-namespace", "namespace n {\nTEST_CASE(\"z\") {\n  (r->*e)();\n}\nTEST_CASE(\"x\") {\n  abort();\n}\n}\n".into()),
+        ("next-test", "TEST_CASE(\"z\") {\n  (r->*(e))();\n}\nTEST_CASE(\"x\") {\n  abort();\n}\n".into()),
+        ("two-next-tests", "TEST_CASE(\"z\") {\n  (r->*(e))();\n}\nTEST_CASE(\"x\") {\n  abort();\n}\nTEST_CASE(\"y\") {\n  abort();\n}\n".into()),
+        ("test-in-namespace", "namespace n {\nTEST_CASE(\"z\") {\n  (r->*(e))();\n}\nTEST_CASE(\"x\") {\n  abort();\n}\n}\n".into()),
         ("scenario-method", "SCENARIO_METHOD(F, \"x\") {\n  abort();\n}\n".into()),
         ("data-test", "BOOST_DATA_TEST_CASE(name, data::xrange(3) ^ data::make(a), x, y) {\n  abort();\n}\n".into()),
         ("decorated-test", "BOOST_AUTO_TEST_CASE(name, *utf::tolerance(0.1)) {\n  abort();\n}\n".into()),
         ("macro-before-test", "MYAPI TEST_CASE(\"x\") {\n  abort();\n}\n".into()),
-        ("doctest", "TEST_CASE(\"a\") {\n  SUBCASE(\"b\") { (r->*e)(); }\n}\nTEST_CASE(\"x\") {\n  // TODO: more\n  abort();\n}\n".into()),
+        ("doctest", "TEST_CASE(\"a\") {\n  SUBCASE(\"b\") { (r->*(e))(); }\n}\nTEST_CASE(\"x\") {\n  // TODO: more\n  abort();\n}\n".into()),
         ("suppressed-consteval", "void f() {\n  // pierzu-ignore panicking_shortcuts: r\n  if consteval { abort(); }\n}\n".into()),
     ] {
         assert_eq!(default_findings(name, "src/a.cpp", &source), [], "{source}");
@@ -247,7 +247,7 @@ fn a_suppression_does_not_leave_the_block_it_is_in() {
     for (name, last) in [
         ("macro", "MAC(x)"),
         ("error", "a = = ;"),
-        ("call", "(r->*e)();"),
+        ("call", "(r->*(e))();"),
     ] {
         let source =
             format!("void f() {{\n  if (x) {{\n    {IGNORE}\n    {last}\n  }}\n  abort();\n}}\n");
@@ -263,7 +263,7 @@ fn a_suppression_does_not_leave_the_block_it_is_in() {
 fn a_suppression_over_a_function_does_not_reach_the_next_item() {
     for (name, item) in [
         ("function", "void f(R* r) { g(); a = = ; }"),
-        ("valid-function", "void f(R* r) { (r->*e)(); }"),
+        ("valid-function", "void f(R* r) { (r->*(e))(); }"),
         ("struct", "struct A { int b = = ; };"),
         ("macro-function", "void f() { foo(1) MAC }"),
     ] {
@@ -281,7 +281,7 @@ fn a_suppression_over_a_member_does_not_reach_the_next_member() {
 
 #[test]
 fn a_suppression_over_a_statement_does_not_reach_the_next_one() {
-    for (name, body) in [("call", "(r->*e)();"), ("error", "a = = ;")] {
+    for (name, body) in [("call", "(r->*(e))();"), ("error", "a = = ;")] {
         let source = format!("void f() {{\n  {IGNORE}\n  if (x) {{ {body} }}\n  abort();\n}}\n");
         assert_default(
             &format!("after-{name}"),
@@ -301,7 +301,7 @@ fn a_call_cut_off_from_its_receiver_is_not_the_global_function() {
         let source = format!("template <class U> void f(R obj) {{\n  {body}\n}}\n");
         assert_default(&format!("receiver-{name}"), &source, &[]);
     }
-    let source = "void f(R* r) {\n  (r->*e)();\n  exit(1);\n}\n";
+    let source = "void f(R* r) {\n  (r->*(e))();\n  exit(1);\n}\n";
     assert_default("no-receiver", source, &[("panicking_shortcuts", 3)]);
 }
 
@@ -317,7 +317,7 @@ fn only_a_bare_call_in_the_same_statement_can_have_lost_its_receiver() {
 #[test]
 fn a_lambda_assigned_in_a_lost_test_is_not_production_code() {
     let source =
-        "TEST_CASE(\"z\") {\n  (r->*e)();\n}\nTEST_CASE(\"x\") {\n  cb = [] { abort(); };\n}\n";
+        "TEST_CASE(\"z\") {\n  (r->*(e))();\n}\nTEST_CASE(\"x\") {\n  cb = [] { abort(); };\n}\n";
     assert_default("assigned-in-test", source, &[]);
 }
 
@@ -345,13 +345,13 @@ fn a_lambda_assigned_to_a_call_in_a_lost_test_is_not_production_code() {
         for (kind, before, head) in [
             (
                 "test",
-                "TEST_CASE(\"z\") {\n  (r->*e)();\n}\n",
+                "TEST_CASE(\"z\") {\n  (r->*(e))();\n}\n",
                 "TEST_CASE(\"x\") {",
             ),
             ("scenario", "", "SCENARIO_METHOD(F, \"x\") {"),
             (
                 "after-scenario",
-                "SCENARIO_METHOD(F, \"z\") {\n  (r->*e)();\n}\n",
+                "SCENARIO_METHOD(F, \"z\") {\n  (r->*(e))();\n}\n",
                 "SCENARIO_METHOD(F, \"x\") {",
             ),
         ] {
@@ -366,12 +366,12 @@ fn a_function_pointer_holding_a_lambda_is_not_a_lost_function() {
     for (name, source, line) in [
         (
             "after",
-            "void f(R* r) {\n  (r->*e)();\n}\nvoid (*cb)() = [] { abort(); };\n",
+            "void f(R* r) {\n  (r->*(e))();\n}\nvoid (*cb)() = [] { abort(); };\n",
             4,
         ),
         (
             "before",
-            "void (*cb)() = [] { abort(); };\nvoid f(R* r) {\n  (r->*e)();\n}\n",
+            "void (*cb)() = [] { abort(); };\nvoid f(R* r) {\n  (r->*(e))();\n}\n",
             1,
         ),
     ] {
@@ -419,6 +419,129 @@ fn functions_without_errors_are_measured_as_in_a_file_without_errors() {
 }
 
 #[test]
+fn pointers_to_members_and_functions_like_comparisons_are_measured_like_ordinary_code() {
+    let forms = [
+        ("using P = int (S::*)(int);", "using P = int (   *)(int);"),
+        ("typedef int (S::*Q)(int);", "typedef int (   *Q)(int);"),
+        (
+            "struct Z { int S::*p; void m() { abort(); } };",
+            "struct Z { int    *p; void m() { abort(); } };",
+        ),
+        (
+            "int f(S* a = {}, int b, int c) {\n  if (a) { abort(); }\n  return (int)b;\n}",
+            "int f(S* a     , int b, int c) {\n  if (a) { abort(); }\n  return (int)b;\n}",
+        ),
+        (
+            "int g(R* r, int b, int c) {\n  if (b) { (r->*e)(b); }\n  abort();\n}",
+            "int g(R* r, int b, int c) {\n  if (b) { (r-> e)(b); }\n  abort();\n}",
+        ),
+    ];
+    let source = |form: fn(&(&'static str, &'static str)) -> &'static str| -> String {
+        forms
+            .iter()
+            .map(|pair| format!("{}\n", form(pair)))
+            .collect()
+    };
+    let repo = TempRepo::new("around-forms");
+    repo.write(
+        "pierzu.toml",
+        "[metrics.parameter_count]\nwarn = 2\n[metrics.cyclomatic_complexity]\nwarn = 2\n",
+    );
+    repo.write("src/a.cpp", source(|pair| pair.0));
+    let found = check(&repo).remove("src/a.cpp");
+    repo.write("src/a.cpp", source(|pair| pair.1));
+    assert!(
+        found.as_ref().is_some_and(|found| found.len() > 6),
+        "{found:?}"
+    );
+    assert_eq!(found, check(&repo).remove("src/a.cpp"));
+}
+
+#[test]
+fn functions_that_differ_in_a_pointer_to_member_are_not_clones() {
+    let function = |name: &str, value: &str| {
+        let lines: String = (0..14)
+            .map(|line| format!("  total += r{line} * limit + offset({value}, {line});\n"))
+            .collect();
+        format!("int {name}(R* r, int limit) {{\n  int total = 0;\n{lines}  return total;\n}}\n")
+    };
+    let repo = TempRepo::new("around-clones");
+    let clones = |first: &str, second: &str| {
+        repo.write("src/a.cpp", function("a", first) + &function("b", second));
+        let found = check(&repo).remove("src/a.cpp").unwrap_or_default();
+        found
+            .keys()
+            .filter(|(metric, _)| metric.ends_with("_clones"))
+            .count()
+    };
+    assert!(clones("r->*p", "r->*p") > 0);
+    assert_eq!(clones("r->*p", "r->p"), 0);
+    let cast = |class: &str| format!("static_cast<int ({class}::*)(int)>(q)");
+    assert!(clones(&cast("S"), &cast("S")) > 0);
+    assert_eq!(clones(&cast("S"), &cast("T")), 0);
+}
+
+#[test]
+fn blank_code_for_the_parser_counts_as_lines_of_code() {
+    let qualifier = "using P = int (\n  S::\n  *)(int);\n";
+    let length = |code: &str| {
+        let repo = TempRepo::new("around-lines");
+        repo.write("pierzu.toml", "[metrics.file_length]\nwarn = 1\n");
+        repo.write("src/a.cpp", code);
+        let output = pierzu(&repo, &["check", ".", "--format", "json"]);
+        let report: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
+        report["findings"][0]["message"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(length(qualifier), length("int a;\nint b;\nint c;\n"));
+    assert_eq!(
+        length("int f(S* a = {\n}, int b = 1) { return 1; }\n"),
+        length("int a;\nint b;\n")
+    );
+}
+
+#[test]
+fn short_functions_are_not_clones_because_of_pointers_to_members() {
+    let repo = TempRepo::new("around-short");
+    for call in ["(s->*p)", "(s->p)"] {
+        let calls: String = (1..=4)
+            .map(|value| format!("  {call}({value});\n"))
+            .collect();
+        let source = format!("void f(S* s, int (S::*p)(int)) {{\n{calls}  use(i);\n  i++;\n}}\n");
+        repo.write("src/a.cpp", &source);
+        repo.write("src/b.cpp", &source);
+        assert_eq!(check(&repo), BTreeMap::new(), "{call}");
+    }
+}
+
+#[test]
+fn a_readable_function_next_to_unreadable_code_is_still_a_clone() {
+    let lines: String = (0..18)
+        .map(|line| format!("    k += offset({line}, s->m);\n"))
+        .collect();
+    let function = format!(
+        "  int dup(S* s, int k) {{\n    int S::*m = &S::m;\n{lines}    return k;\n  }}\n}};\n"
+    );
+    let repo = TempRepo::new("around-readable-clone");
+    repo.write("src/a.cpp", format!("struct Z {{\n{function}"));
+    repo.write(
+        "src/b.cpp",
+        format!("#if FOO\nstruct Z : A {{\n#else\nstruct Z {{\n#endif\n{function}"),
+    );
+    let found = check(&repo);
+    for file in ["src/a.cpp", "src/b.cpp"] {
+        assert!(
+            found[file]
+                .keys()
+                .any(|(metric, _)| metric == "exact_clones"),
+            "{found:?}"
+        );
+    }
+}
+
+#[test]
 fn deep_code_and_many_errors_are_measured_in_time() {
     let chain = format!(
         "fn f() {{ x{}; }}\nfn g() {{ let = ; }}\n",
@@ -434,11 +557,11 @@ fn deep_code_and_many_errors_are_measured_in_time() {
         "let = ;\n// pierzu-ignore stubs: r\nx();\n".repeat(3000)
     );
     let casts = format!(
-        "int x = {} 1;\nvoid g(R* r) {{ (r->*e)(); }}\n",
+        "int x = {} 1;\nvoid g(R* r) {{ (r->*(e))(); }}\n",
         "(int)a +".repeat(500)
     );
     let initializer = format!(
-        "int t[] = {{\n{}1}};\nvoid g(R* r) {{ (r->*e)(); }}\n",
+        "int t[] = {{\n{}1}};\nvoid g(R* r) {{ (r->*(e))(); }}\n",
         "(int)a,\n".repeat(20_000)
     );
     for (name, file, source) in [
@@ -530,7 +653,7 @@ fn unreadable_statements_add_no_false_finding_and_lose_almost_none() {
         let source = source.replace("\r\n", "\n");
         let extension = path.extension().unwrap().to_str().unwrap();
         let statement = if extension == "cpp" {
-            "(r->*event)(a);"
+            "(r->*(event))(a);"
         } else {
             "let = = ;"
         };

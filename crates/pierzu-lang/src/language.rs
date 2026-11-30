@@ -22,6 +22,17 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
+    /// Valid code in a file with errors that the grammar can read around when it is blank space: the parts of each form, on
+    /// character boundaries and without line ends. Default: none.
+    fn unreadable_forms(&self, _file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
+        Vec::new()
+    }
+
+    /// Whether the parser takes other code for this function next to code it cannot read. Default: no.
+    fn is_misread_function(&self, _unit: &Unit) -> bool {
+        false
+    }
+
     /// Doc comments are comments too; lines of code are counted around them.
     fn is_comment(&self, node: tree_sitter::Node) -> bool;
 

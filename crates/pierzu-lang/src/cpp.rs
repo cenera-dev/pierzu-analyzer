@@ -7,6 +7,7 @@ mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
+mod unreadable_forms;
 
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
@@ -43,6 +44,16 @@ impl Language for Cpp {
 
     fn ignored_text(&self, source: &str, settings: &ParseSettings) -> Vec<Range<usize>> {
         ignored_macro_uses::ignored_macro_uses(source, &settings.ignored_macros)
+    }
+
+    fn unreadable_forms(&self, file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
+        unreadable_forms::unreadable_forms(file)
+    }
+
+    /// `if (a) {..}` is read as a function named `if`.
+    fn is_misread_function(&self, unit: &Unit) -> bool {
+        let name = unit.name.rsplit("::").next();
+        name.is_some_and(|name| matches!(name, "if" | "for" | "while" | "switch" | "catch"))
     }
 
     fn is_comment(&self, node: tree_sitter::Node) -> bool {

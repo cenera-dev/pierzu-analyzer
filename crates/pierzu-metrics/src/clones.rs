@@ -2,8 +2,8 @@
 //! their groups by token stream, the maximality rule, and the findings of a group.
 
 use crate::threshold::{self, Measured};
-use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, Thresholds, Unit};
-use pierzu_lang::{CodeLines, Language, Stream, Token, language_named, tokens};
+use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, ParsedFile, Thresholds, Unit};
+use pierzu_lang::{CodeLines, Language, Stream, Token, file_tokens, language_named};
 use rayon::prelude::*;
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
@@ -89,7 +89,7 @@ fn fragments(files: &[AnalyzedFile]) -> Vec<Fragment<'_>> {
 fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fragment<'a>> {
     let parsed = file.parsed();
     let root = parsed.tree().root_node();
-    let tokens = tokens(language, root, parsed.source());
+    let tokens = file_tokens(language, parsed);
     let lines = CodeLines::new(language, parsed);
     let measurable: Vec<bool> = file
         .units()
@@ -109,7 +109,8 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
                 .filter(|&owner| measurable[owner])
         {
             let tokens = within(&tokens, &bytes);
-            if tokens.len() >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LINES_OF_CODE {
+            let size = tokens.len() - blanked_in(parsed, &bytes);
+            if size >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LINES_OF_CODE {
                 enclosing = Some(fragments.len());
                 fragments.push(Fragment {
                     file,
@@ -129,6 +130,13 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
         stack[start..].reverse();
     }
     fragments
+}
+
+/// How many of the tokens inside `bytes` are blank space for the parser.
+fn blanked_in(file: &ParsedFile, bytes: &Range<usize>) -> usize {
+    let blanked = file.blanked_code();
+    let before = |end: usize| blanked.partition_point(|code| code.start < end);
+    before(bytes.end) - before(bytes.start)
 }
 
 /// The tokens starting inside `bytes`; `tokens` are in source order.

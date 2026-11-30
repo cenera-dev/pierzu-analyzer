@@ -18,7 +18,15 @@ pub struct ParsedFile {
     tree: Tree,
     /// Sorted. Ids, not ranges: two zero-width MISSING nodes can share a position.
     accepted_errors: Vec<usize>,
+    blanked_code: Vec<BlankedCode>,
     unreadable_code: OnceLock<Vec<UnreadableCode>>,
+}
+
+/// Code that `ParsedFile::source` has as blank space because the parser cannot read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlankedCode {
+    pub start: usize,
+    pub text: String,
 }
 
 #[derive(Debug)]
@@ -45,6 +53,7 @@ impl ParsedFile {
             source,
             tree,
             accepted_errors: Vec::new(),
+            blanked_code: Vec::new(),
             unreadable_code: OnceLock::new(),
         }
     }
@@ -55,6 +64,16 @@ impl ParsedFile {
         self.accepted_errors.sort_unstable();
         self.unreadable_code = OnceLock::new();
         self
+    }
+
+    /// In source order.
+    pub fn with_blanked_code(mut self, blanked_code: Vec<BlankedCode>) -> Self {
+        self.blanked_code = blanked_code;
+        self
+    }
+
+    pub fn blanked_code(&self) -> &[BlankedCode] {
+        &self.blanked_code
     }
 
     pub fn path(&self) -> &Path {
@@ -74,7 +93,8 @@ impl ParsedFile {
         self.language
     }
 
-    /// Not always the text of the file: it has spaces where the configuration says to ignore something.
+    /// Not always the text of the file: it has spaces where the configuration says to ignore something, and where valid
+    /// code is blank for the parser (see [`ParsedFile::blanked_code`]).
     pub fn source(&self) -> &str {
         &self.source
     }

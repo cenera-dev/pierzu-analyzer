@@ -23,7 +23,7 @@ pub use finding::{Finding, FindingBasics, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};
 pub use health_score::{BEST_SCORE, FileHealth, Health};
 pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};
-pub use parsed_file::{ParsedFile, error_nodes};
+pub use parsed_file::{BlankedCode, ParsedFile, error_nodes};
 pub use ratchet::{Change, Comparison, MetricVersionChange, Ratchet};
 pub use repo_path::{RepoPath, RepoPathError};
 pub use suppression::{

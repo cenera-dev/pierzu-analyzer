@@ -35,6 +35,10 @@ const OPERATORS_BEFORE_HEADER_NAMES: &[&str] =
     &["__has_include", "__has_include_next", "__has_embed"];
 
 impl<'a> Lexer<'a> {
+    pub fn position(&self) -> usize {
+        self.at
+    }
+
     pub fn new(source: &'a str) -> Self {
         let mut lexer = Self {
             source,
@@ -318,6 +322,16 @@ impl Iterator for Lexer<'_> {
             Some(self.code(first, RawStringReach::File))
         }
     }
+}
+
+pub(super) fn without_splices_at_end(mut text: &str) -> &str {
+    while let Some(before) = text
+        .strip_suffix("\\\n")
+        .or_else(|| text.strip_suffix("\\\r\n"))
+    {
+        text = before;
+    }
+    text
 }
 
 /// Wider than C++ allows, so a listed name next to any of these is never taken for the whole name.

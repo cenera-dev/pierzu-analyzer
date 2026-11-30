@@ -1,7 +1,7 @@
 //! Reading a file without the text its project ignores, where that does not make the parser read less.
 
 use crate::{Language, ParseError};
-use pierzu_core::ParsedFile;
+use pierzu_core::{ParsedFile, Unit};
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -92,18 +92,9 @@ struct Original {
 
 impl Original {
     fn new(language: &dyn Language, file: ParsedFile) -> Self {
-        let mut functions: Vec<Bytes> = language
-            .function_units(&file)
-            .iter()
-            .map(|unit| unit.node_bytes.clone())
-            .collect();
-        functions.sort_by_key(|function| function.start);
-        let around = nodes_around(file.tree().root_node(), &functions);
-        let readable_functions = functions
-            .iter()
-            .zip(around)
-            .filter(|(_, node)| file.first_unaccepted_error(*node).is_none())
-            .map(|(function, _)| function.clone())
+        let readable_functions = readable_functions(language, &file)
+            .into_iter()
+            .map(|unit| unit.node_bytes)
             .collect();
         Self {
             readable_functions,
@@ -149,8 +140,25 @@ impl Original {
     }
 }
 
+/// In source order.
+pub(crate) fn readable_functions(language: &dyn Language, file: &ParsedFile) -> Vec<Unit> {
+    let mut functions = language.function_units(file);
+    functions.sort_by_key(|unit| unit.node_bytes.start);
+    let bytes: Vec<Bytes> = functions
+        .iter()
+        .map(|unit| unit.node_bytes.clone())
+        .collect();
+    let around = nodes_around(file.tree().root_node(), &bytes);
+    functions
+        .into_iter()
+        .zip(around)
+        .filter(|(_, node)| file.first_unaccepted_error(*node).is_none())
+        .map(|(unit, _)| unit)
+        .collect()
+}
+
 /// `sorted` by start.
-fn merge_touching(sorted: &mut Vec<Bytes>) {
+pub(crate) fn merge_touching(sorted: &mut Vec<Bytes>) {
     sorted.dedup_by(|next, code| {
         let touches = next.start <= code.end;
         if touches {

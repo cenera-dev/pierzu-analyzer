@@ -178,12 +178,6 @@ mod tests {
         );
     }
 
-    /// The grammar reads a comparison and loses the function, so accepting the missing word would hide that.
-    #[test]
-    fn a_function_read_as_a_comparison_is_a_parse_error() {
-        assert_errors(&["int f(std::span<S* const> b = {}) { return 1; }"], true);
-    }
-
     #[test]
     fn other_errors_still_count() {
         assert_errors(

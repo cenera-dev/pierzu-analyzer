@@ -2,6 +2,7 @@
 //! comments, each with its exact text and its normalized form (names and literals replaced by what they are).
 
 use crate::{Language, Placeholder, TokenRole};
+use pierzu_core::ParsedFile;
 use std::borrow::Cow;
 use tree_sitter::Node;
 
@@ -81,6 +82,22 @@ pub fn tokens<'a>(language: &dyn Language, fragment: Node<'a>, source: &'a str) 
                 stack[start..].reverse();
             }
         }
+    }
+    tokens
+}
+
+/// The tokens of the whole file, the code that is blank for the parser included, as it is written.
+pub fn file_tokens<'a>(language: &dyn Language, file: &'a ParsedFile) -> Vec<Token<'a>> {
+    let mut tokens = tokens(language, file.tree().root_node(), file.source());
+    let blanked = file.blanked_code();
+    if !blanked.is_empty() {
+        tokens.extend(blanked.iter().map(|code| Token {
+            kind: "blanked",
+            text: Cow::Borrowed(&code.text),
+            start: code.start,
+            placeholder: None,
+        }));
+        tokens.sort_by_key(|token| token.start);
     }
     tokens
 }
