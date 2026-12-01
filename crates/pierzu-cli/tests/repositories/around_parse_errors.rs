@@ -221,6 +221,55 @@ fn each_preprocessor_line_that_takes_code_is_reported_next_to_the_first_error() 
 }
 
 #[test]
+fn a_call_of_an_operator_by_its_name_is_not_a_call_of_the_object() {
+    assert_findings(
+        "operator-call",
+        "src/a.cpp",
+        "void f(L exit) { exit.operator()([] { abort(); }); }\nvoid g(L exit) { exit(1); }\n",
+        &[("panicking_shortcuts", 1), ("panicking_shortcuts", 2)],
+    );
+    assert_findings(
+        "operator-call-test",
+        "src/a_test.cpp",
+        "TEST(A, b) { GTEST_SKIP.operator()(1); }\n",
+        &[],
+    );
+    let repo = TempRepo::new("around-operator-recursion");
+    repo.write("pierzu.toml", "[metrics.cognitive_complexity]\nwarn = 1\n");
+    repo.write(
+        "src/a.cpp",
+        "void f(L f) { f.operator()(1); }\nvoid g() { g(); }\n",
+    );
+    let found = check(&repo).remove("src/a.cpp").unwrap_or_default();
+    assert_eq!(
+        found.into_keys().collect::<Vec<_>>(),
+        [("cognitive_complexity".to_owned(), 2)]
+    );
+}
+
+#[test]
+fn small_standard_forms_keep_the_functions_around_them() {
+    for (name, form) in [
+        ("instantiation", "template class S<int>;"),
+        (
+            "bit-field",
+            "struct B { unsigned a : 3 = 1; unsigned : 0; };",
+        ),
+        ("pack", "struct O : T { using T::operator()...; };"),
+        ("operator", "int o = s.operator+(1);"),
+        ("typename", "auto t = typename T::type{};"),
+        ("typeid", "auto& i = typeid(int);"),
+    ] {
+        assert_findings(
+            &format!("standard-{name}"),
+            "src/a.cpp",
+            &format!("void f() {{ abort(); }}\n{form}\nvoid g() {{ abort(); }}\n"),
+            &[("panicking_shortcuts", 1), ("panicking_shortcuts", 3)],
+        );
+    }
+}
+
+#[test]
 fn an_unused_suppression_below_taken_code_is_reported() {
     assert_findings(
         "swallowed-unused",

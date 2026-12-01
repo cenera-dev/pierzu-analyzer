@@ -89,6 +89,9 @@ impl<'a> Certainty<'a> {
     }
 
     fn accepts(&self, found: &PatternMatch) -> bool {
+        if self.language.has_unread_callee(found.node) {
+            return false;
+        }
         let parsed = self.file.parsed();
         let bytes = found.node.byte_range();
         let may_have_lost_receiver =

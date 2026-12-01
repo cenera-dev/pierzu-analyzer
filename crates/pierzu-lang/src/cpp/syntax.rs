@@ -1,3 +1,4 @@
+use super::accepted_forms::has_unread_callee;
 use super::names::{Names, parameter_list};
 use crate::walk::{has_parent_of_kind, if_construct_kind};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
@@ -77,7 +78,7 @@ impl Syntax for CppSyntax {
     ) -> bool {
         let Some((called, written_scope)) = node
             .child_by_field_name("function")
-            .filter(|_| node.kind() == "call_expression")
+            .filter(|_| node.kind() == "call_expression" && !has_unread_callee(node))
             .and_then(call_target)
         else {
             return false;

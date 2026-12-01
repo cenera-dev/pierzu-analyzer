@@ -1,5 +1,6 @@
-//! Valid code where the grammar imagines a missing word but reads everything else as it is.
+//! Valid code where the grammar misses or does not know a word but reads everything else as it is.
 
+use super::accepted_forms::{children_kinds, is_accepted_form};
 use super::names::inner_declarator;
 use super::test_code::is_block_test;
 use crate::walk::has_parent_of_kind;
@@ -14,12 +15,13 @@ pub(super) fn accepted_errors(file: &ParsedFile) -> Vec<usize> {
 }
 
 fn is_accepted(error: Node, source: &str) -> bool {
-    error.is_missing()
-        && error.parent().is_some_and(|around| {
-            is_default_argument_in_braces(error, around)
+    error.parent().is_some_and(|around| {
+        let misses_word = error.is_missing()
+            && (is_default_argument_in_braces(error, around)
                 || is_deleted_function(error, around)
-                || is_test_call(around, source)
-        })
+                || is_test_call(around, source));
+        misses_word || is_accepted_form(error, around, source)
+    })
 }
 
 /// `TEST_CASE("name") {..}`: a `;` is missing between the call and the block.
@@ -54,11 +56,7 @@ fn is_deleted_function(missing: Node, value: Node) -> bool {
 
 /// `delete` and what is missing after it, not `delete[]`.
 fn is_bare_word(value: Node) -> bool {
-    let mut cursor = value.walk();
-    let code = value
-        .children(&mut cursor)
-        .filter(|child| child.kind() != "comment");
-    code.count() == 2
+    children_kinds(value).len() == 2
 }
 
 /// Outside functions, where a deleted function can stand, and with one name only.

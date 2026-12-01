@@ -295,7 +295,6 @@ mod tests {
             "extern API template class X<long>;\nvoid zz() { abort(); }\n",
             "struct Q { LOG API void f() { abort(); } };\n",
             "struct Op { [[nodiscard]] API friend int plus(Op, Op) { abort(); return 1; } };\n",
-            "template class alignas(8) API X<short>;\n",
         ] {
             assert_eq!(read(source), source);
         }
@@ -315,6 +314,12 @@ mod tests {
     fn an_error_that_was_there_before_puts_nothing_back() {
         let source = "API void f(int a, B b = {}) { = }\nclass API Y { void g() { abort(); } };\n";
         assert_eq!(read(source), source.replace("API", "   "));
+    }
+
+    #[test]
+    fn an_explicit_instantiation_is_read_without_the_macro() {
+        let source = "template class alignas(8) API X<short>;\n";
+        assert_eq!(read(source), all_spaces(source));
     }
 
     #[test]
@@ -384,9 +389,9 @@ mod tests {
 
     #[test]
     fn the_same_text_is_not_parsed_twice() {
-        let source = "template class alignas(8) API X<short>;\n";
+        let source = "struct Q { LOG API void f() { abort(); } };\n";
         let mut texts = Vec::new();
-        let parsed = parse_ignoring(&Cpp, source, std::iter::once(26..29).collect(), |text| {
+        let parsed = parse_ignoring(&Cpp, source, std::iter::once(15..18).collect(), |text| {
             texts.push(text.clone());
             parse_source(&Cpp, "a.cpp".into(), text)
         });

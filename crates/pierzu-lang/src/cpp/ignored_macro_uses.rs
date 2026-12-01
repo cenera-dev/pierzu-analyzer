@@ -99,7 +99,8 @@ impl<'a> Code<'a> {
             })
     }
 
-    /// `template class API X<int>;`, `extern template API void f(int);`: the grammar reads these better with the name.
+    /// `template class API X<int>;`, `extern template API void f(int);`: the grammar reads the second better with the name; for
+    /// the first it makes no difference.
     fn is_explicit_instantiation(&self, at: usize) -> bool {
         let before = |distance| at.checked_sub(distance).and_then(|at| self.word(at));
         let of_class = self.follows_class_key(at) && before(2) == Some("template");

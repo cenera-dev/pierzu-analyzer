@@ -1,6 +1,7 @@
 //! C++ tests that don't run: disabled Google Tests, `GTEST_SKIP()`, hidden Catch2 tests, `doctest::skip()` and
 //! commented-out test macros.
 
+use super::accepted_forms::has_unread_callee;
 use super::test_code::{COMMENTED_OUT_MACROS, SECTION_MACROS, block_test_call, google_test_name};
 use crate::walk::{descendants, eq_ignoring_whitespace, starts_its_line};
 use crate::{Cpp, Language, Skip, SkippedTest};
@@ -20,7 +21,7 @@ pub(super) fn skipped_tests(file: &ParsedFile) -> Vec<SkippedTest> {
                 let name = hidden_test_name(statement, source)?;
                 Some(SkippedTest::at(statement, &name, Skip::Ignored))
             }),
-            "call_expression" => skipping_call(node, source),
+            "call_expression" if !has_unread_callee(node) => skipping_call(node, source),
             _ => commented_out_macro(node, source),
         };
         found.extend(skip);

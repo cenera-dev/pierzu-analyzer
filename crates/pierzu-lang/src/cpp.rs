@@ -1,4 +1,5 @@
 mod accepted_errors;
+mod accepted_forms;
 mod ignored_macro_uses;
 mod lexer;
 mod names;
@@ -107,6 +108,10 @@ impl Language for Cpp {
 
     fn is_bare_call(&self, node: tree_sitter::Node) -> bool {
         node.kind() == "call_expression"
+    }
+
+    fn has_unread_callee(&self, node: tree_sitter::Node) -> bool {
+        accepted_forms::has_unread_callee(node)
     }
 
     fn statements_without_function(&self, file: &ParsedFile) -> Vec<Range<usize>> {

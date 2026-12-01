@@ -53,7 +53,7 @@ a.hpp:1: Warning function_length Settings: function length 82 (threshold 50)
 With `MYLIB_API` in `ignored_macros`, this finding is gone.
 
 With `ignored_macros`, Pierzu does not change the macro in `template class MYLIB_API Sink<int>;`, because the parser can
-read it only with the macro. It also does not change a macro after `return`, `requires`, `&&`, `||` and similar code,
+also read it with the macro. Pierzu does not change a macro after `return`, `requires`, `&&`, `||` and similar code,
 where the name can be a value.
 
 If two macros stand next to each other and you list only one, Pierzu can miss findings and not give `unreadable_code`.

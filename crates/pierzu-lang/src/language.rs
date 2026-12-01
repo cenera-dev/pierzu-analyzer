@@ -82,6 +82,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         false
     }
 
+    /// A call where the tree lost what comes between the name and the arguments, so it is not a call of that name (C++:
+    /// `exit.operator()(1)`). Default: no.
+    fn has_unread_callee(&self, _node: tree_sitter::Node) -> bool {
+        false
+    }
+
     /// Statements that belong to no function, in source order: in a file with parse errors, what is left of a function or a
     /// test whose head the parser could not read. Default: none.
     fn statements_without_function(&self, _file: &ParsedFile) -> Vec<Range<usize>> {
