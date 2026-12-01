@@ -435,6 +435,7 @@ dependencies = [
 name = "pierzu-harness"
 version = "0.1.0"
 dependencies = [
+ "pierzu-config",
  "pierzu-core",
  "pierzu-lang",
  "pierzu-metrics",

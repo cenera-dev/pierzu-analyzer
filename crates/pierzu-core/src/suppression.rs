@@ -14,7 +14,7 @@ const BAD_SUPPRESSION: &str = "suppression_problem";
 const BAD_SUPPRESSION_VERSION: u32 = 2;
 
 /// The findings Pierzu reports itself rather than through a metric.
-const BUILT_IN_METRICS: [&str; 2] = [PARSE_ERROR, BAD_SUPPRESSION];
+pub const BUILT_IN_METRICS: [&str; 2] = [PARSE_ERROR, BAD_SUPPRESSION];
 
 /// What a suppression comment starts with.
 pub const SUPPRESSION_MARKER: &str = "pierzu-ignore";

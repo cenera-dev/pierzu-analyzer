@@ -22,6 +22,7 @@ pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};
 pub use parsed_file::{BlankedCode, ParsedFile, error_nodes};
 pub use repo_path::{RepoPath, RepoPathError};
 pub use suppression::{
-    MetricIds, SUPPRESSION_MARKER, Suppressed, SuppressionComment, apply_suppressions,
+    BUILT_IN_METRICS, MetricIds, SUPPRESSION_MARKER, Suppressed, SuppressionComment,
+    apply_suppressions,
 };
 pub use unit::{Unit, UnitKind, mark_test_units, number_duplicate_names};
