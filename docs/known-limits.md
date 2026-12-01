@@ -12,12 +12,12 @@ Pierzu did not measure part of the file. Thus the health score can be too high.
 
 Do not use Pierzu to decide if a pull request can be merged:
 
-- The findings do not change the exit code.
+- Without `--min-health`, the findings do not change the exit code.
 - Code that Pierzu cannot read does not lower the health score. A file with such code can have a health of 100.
 - The pull request can change `pierzu.toml` and switch metrics off.
 
-Pierzu 0.1 had a baseline. This version does not read `.pierzu/baseline.json`. Delete the file. If your CI used exit code
-`1`, it does not fail now.
+Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/baseline.json`. Delete the file. If your CI used exit code
+`1`, it does not fail now. Use `--min-health`.
 
 ## Projects that you do not trust
 

@@ -1,7 +1,7 @@
 use crate::analysis::{Analyzed, analyze};
-use crate::print;
+use crate::{print, tell};
 use clap::ValueEnum;
-use pierzu_core::{AnalyzedFile, Finding, Health};
+use pierzu_core::{AnalyzedFile, BEST_SCORE, Finding, Health};
 use pierzu_report::{Analysis, json, text};
 use std::path::PathBuf;
 
@@ -11,6 +11,9 @@ pub struct Args {
     path: PathBuf,
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
+    /// Exit with code 1 when the health of the analyzed code is below this score, 1 to 100.
+    #[arg(long, value_name = "SCORE", value_parser = clap::value_parser!(u32).range(1..=i64::from(BEST_SCORE)))]
+    min_health: Option<u32>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -19,21 +22,37 @@ enum Format {
     Json,
 }
 
+pub enum Outcome {
+    Passed,
+    HealthBelowMinimum,
+}
+
 /// Prints the report on stdout.
-pub fn run(args: &Args) -> Result<(), String> {
+pub fn run(args: &Args) -> Result<Outcome, String> {
     let analyzed = analyze(&args.path)?;
+    let health = health(&analyzed);
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
         findings: &analyzed.findings,
         skipped: &analyzed.loaded.errors,
-        health: &health(&analyzed),
+        health: &health,
         suppressed: analyzed.suppressed,
     };
     let report = match args.format {
         Format::Text => text(&analysis),
         Format::Json => json(&analysis).map_err(|error| format!("cannot write JSON: {error}"))?,
     };
-    print(&report)
+    print(&report)?;
+    if let Some(minimum) = args.min_health
+        && health.score < minimum
+    {
+        tell(&format!(
+            "health {}/{BEST_SCORE} is below the minimum {minimum}",
+            health.score
+        ));
+        return Ok(Outcome::HealthBelowMinimum);
+    }
+    Ok(Outcome::Passed)
 }
 
 fn health(analyzed: &Analyzed) -> Health {

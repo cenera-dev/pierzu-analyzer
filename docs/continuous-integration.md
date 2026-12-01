@@ -52,7 +52,30 @@ What each step does:
 
 [Reading the report](reading-the-report.md#json-report) explains the fields.
 
+## Fail the job when the health is low
+
+Add `--min-health` with a score from 1 to 100:
+
+```sh
+pierzu check . --min-health 90
+```
+
+```text
+src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+...
+health 89/100
+pierzu: health 89/100 is below the minimum 90
+```
+
+The report is complete, and the exit code is `1`. Pierzu writes the last line to the error output, so the JSON report stays
+correct.
+
+Code that Pierzu cannot read does not lower the health. Look for `unreadable_code` and for the warnings about files that
+Pierzu cannot read.
+
 ## When the job fails
 
+Pierzu gives exit code `1` when the health is below `--min-health`.
+
 Pierzu gives exit code `2` when it cannot do the check, for example for a bad `pierzu.toml`. Read the message that
-starts with `pierzu:`.
+starts with `pierzu:`. For a bad argument, for example `--min-health 0`, the message starts with `error:`.

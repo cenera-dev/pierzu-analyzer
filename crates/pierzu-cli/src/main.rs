@@ -4,10 +4,12 @@ mod analysis;
 mod check;
 mod config;
 
+use check::Outcome;
 use clap::{Parser, Subcommand};
 use std::io::{ErrorKind, Write};
 use std::process::ExitCode;
 
+const HEALTH_BELOW_MINIMUM: u8 = 1;
 /// Exit code for a tool error (bad arguments, a path that can't be analyzed). Clap uses it for
 /// usage errors too.
 const TOOL_ERROR: u8 = 2;
@@ -25,7 +27,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Analyze the files under a path, and print the findings.
+    /// Analyze the files under a path and print the findings.
     Check(check::Args),
 }
 
@@ -34,12 +36,18 @@ fn main() -> ExitCode {
         Command::Check(args) => check::run(&args),
     };
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(Outcome::Passed) => ExitCode::SUCCESS,
+        Ok(Outcome::HealthBelowMinimum) => ExitCode::from(HEALTH_BELOW_MINIMUM),
         Err(error) => {
-            eprintln!("pierzu: {error}");
+            tell(&error);
             ExitCode::from(TOOL_ERROR)
         }
     }
+}
+
+/// Writes a line on stderr. A reader that closed it must not change the exit code, as `eprintln!` would.
+fn tell(message: &str) {
+    let _ = writeln!(std::io::stderr(), "pierzu: {message}");
 }
 
 /// Writes `report` on stdout. A reader that stops early (`pierzu check . | head`) is not a failure.

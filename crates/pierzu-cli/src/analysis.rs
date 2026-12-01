@@ -1,6 +1,7 @@
 //! Load the configuration, analyze the files under a path, apply suppressions.
 
 use crate::config::Config;
+use crate::tell;
 use pierzu_core::{Finding, MetricIds, apply_suppressions, run_metrics};
 use pierzu_lang::Loaded;
 use std::path::Path;
@@ -22,7 +23,7 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let loaded = pierzu_lang::load(path, &config.ignore, &config.parsing)
         .map_err(|error| error.to_string())?;
     for error in &loaded.errors {
-        eprintln!("pierzu: warning: {error}");
+        tell(&format!("warning: {error}"));
     }
     if loaded.files.is_empty() {
         return Err(format!(

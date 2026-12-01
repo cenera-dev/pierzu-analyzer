@@ -26,6 +26,8 @@ These findings cost nothing:
 
 ## The score of the project
 
+To fail a check when this score is low, use [`--min-health`](continuous-integration.md#fail-the-job-when-the-health-is-low).
+
 The project score is the average of the file scores, weighted by the lines of production code of each file. A
 large file has more effect than a small file. Test code has no weight, so a test file does not change the score.
 

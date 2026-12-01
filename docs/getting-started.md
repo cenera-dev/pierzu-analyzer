@@ -129,7 +129,8 @@ File paths in the report are always relative to the root of the git repository. 
 
 | Code | Meaning |
 |---|---|
-| `0` | Pierzu did the check. The findings do not change the exit code. |
+| `0` | Pierzu did the check, and the health is not below `--min-health`. Without that option, the findings do not change the exit code. |
+| `1` | The health is below `--min-health`. |
 | `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, or no files to analyze. |
 
 Examples of exit code `2`:
@@ -157,7 +158,7 @@ pierzu check --help
 ```
 
 ```text
-Analyze the files under a path, and print the findings
+Analyze the files under a path and print the findings
 
 Usage: pierzu.exe check [OPTIONS] <PATH>
 
@@ -165,8 +166,9 @@ Arguments:
   <PATH>  A folder or a single file
 
 Options:
-      --format <FORMAT>  [default: text] [possible values: text, json]
-  -h, --help             Print help
+      --format <FORMAT>     [default: text] [possible values: text, json]
+      --min-health <SCORE>  Exit with code 1 when the health of the analyzed code is below this score, 1 to 100
+  -h, --help                Print help
 ```
 
 This output is from Windows, so the program name is `pierzu.exe`. On Linux and macOS, it is `pierzu`.

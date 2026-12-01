@@ -82,6 +82,82 @@ fn every_finding_is_reported_and_does_not_fail() {
 }
 
 #[test]
+fn a_health_below_the_minimum_fails_after_the_report() {
+    let repo = TempRepo::new("scenario-min-health");
+    repo.write("src/a.rs", unwrapping("f", 1));
+    let without = pierzu(&repo, &["check", "."]);
+    let score: u32 = stdout(&without)
+        .lines()
+        .last()
+        .and_then(|line| line.strip_prefix("health ")?.strip_suffix("/100"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((2..100).contains(&score), "{score}");
+    for format in ["text", "json"] {
+        let args = ["check", ".", "--format", format];
+        let plain = stdout(&pierzu(&repo, &args));
+        for (minimum, exit) in [(1, 0), (score - 1, 0), (score, 0), (score + 1, 1), (100, 1)] {
+            let minimum = minimum.to_string();
+            let output = pierzu(&repo, &[&args[..], &["--min-health", &minimum]].concat());
+            assert_eq!(output.status.code(), Some(exit), "{minimum} {format}");
+            assert_eq!(stdout(&output), plain);
+            let message = format!("pierzu: health {score}/100 is below the minimum {minimum}\n");
+            let expected = if exit == 1 { &*message } else { "" };
+            assert_eq!(stderr(&output), expected);
+        }
+    }
+}
+
+#[test]
+fn findings_in_test_code_do_not_count_for_the_minimum_health() {
+    let repo = TempRepo::new("scenario-min-health-tests");
+    repo.write(
+        "src/a.rs",
+        "pub fn f() {}\n#[cfg(test)]\nmod tests {\n    // #[test]\n    fn t() {}\n}\n",
+    );
+    let output = pierzu(&repo, &["check", ".", "--min-health", "100"]);
+    assert!(
+        stdout(&output).contains("skipped_tests"),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+}
+
+#[test]
+fn a_closed_error_output_does_not_change_the_exit_code() {
+    let repo = TempRepo::new("scenario-closed-stderr");
+    repo.write("src/a.rs", unwrapping("f", 1));
+    for (args, exit) in [
+        (&["check", ".", "--min-health", "100"][..], 1),
+        (&["check", "missing"][..], 2),
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_pierzu"))
+            .current_dir(repo.path())
+            .args(args)
+            .stdout(std::process::Stdio::null())
+            .stderr(writer)
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(exit), "{args:?}");
+    }
+}
+
+#[test]
+fn a_minimum_health_that_is_no_score_is_an_error() {
+    let repo = TempRepo::new("scenario-bad-min-health");
+    repo.write("src/a.rs", unwrapping("f", 1));
+    for minimum in ["0", "101", "-1", "90.5", "high", ""] {
+        let output = pierzu(&repo, &["check", ".", "--min-health", minimum]);
+        assert_eq!(output.status.code(), Some(2), "{minimum:?}");
+        assert!(stdout(&output).is_empty(), "{minimum:?}");
+    }
+}
+
+#[test]
 fn a_suppressed_finding_is_counted() {
     let source = format!(
         "// pierzu-ignore cyclomatic_complexity: a dispatch table\n{}",
