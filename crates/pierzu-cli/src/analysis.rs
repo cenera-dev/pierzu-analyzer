@@ -57,7 +57,7 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let unparsed = loaded
         .files
         .iter()
-        .filter(|file| file.parsed().has_parse_errors())
+        .filter(|file| !file.parsed().is_fully_read())
         .map(|file| file.path().as_str().to_owned())
         .collect();
     Ok(Analyzed {
@@ -74,7 +74,7 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
 
 impl Analyzed {
     /// Whether this run would have found the findings of `metric` in `file`: the file is under the analyzed
-    /// path, could be read and fully parsed (or is gone, or skipped on purpose), the metric ran, and `allow_in`
+    /// path, could be read in full (or is gone, or skipped on purpose), the metric ran, and `allow_in`
     /// doesn't hide it there.
     pub fn observes(&self, metric: &str, file: &str) -> bool {
         self.contains_file(file)

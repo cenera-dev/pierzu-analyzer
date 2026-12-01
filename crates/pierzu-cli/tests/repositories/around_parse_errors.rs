@@ -165,6 +165,90 @@ fn a_suppression_over_unreadable_code_is_not_called_unused() {
     );
 }
 
+#[test]
+fn a_preprocessor_line_that_takes_the_function_below_is_reported() {
+    for (name, line) in [
+        ("space", "#define E "),
+        ("slash", "#pragma message(\"a\") ///"),
+    ] {
+        assert_findings(
+            &format!("swallowed-{name}"),
+            "src/a.cpp",
+            &format!("int a;\n{line}\nvoid f() {{ abort(); }}\nvoid g() {{ abort(); }}\n"),
+            &[("panicking_shortcuts", 4), ("unreadable_code", 2)],
+        );
+    }
+}
+
+#[test]
+fn a_preprocessor_line_that_takes_code_changes_no_other_finding() {
+    let source = |line: &str| format!("int f(int a, int b, int c) {{\n{line}\n  return 1;\n}}\n");
+    let findings = [("function_length", 1), ("parameter_count", 1)];
+    assert_findings(
+        "swallowed-none",
+        "src/a.cpp",
+        &source("#define E"),
+        &findings,
+    );
+    assert_findings(
+        "swallowed-inside",
+        "src/a.cpp",
+        &source("#define E "),
+        &[&findings[..], &[("unreadable_code", 2)]].concat(),
+    );
+}
+
+#[test]
+fn each_preprocessor_line_that_takes_code_is_reported_next_to_the_first_error() {
+    assert_findings(
+        "swallowed-each",
+        "src/a.cpp",
+        "#define E \nint b;\nvoid bad(R* r) { (r->*(e))(); }\n#define E \n",
+        &[("unreadable_code", 1), ("unreadable_code", 3)],
+    );
+    assert_findings(
+        "swallowed-suppressed",
+        "src/a.cpp",
+        "// pierzu-ignore unreadable_code: ok\n#define E \nint b;\nvoid bad(R* r) { (r->*(e))(); }\n",
+        &[("unreadable_code", 4)],
+    );
+    assert_findings(
+        "swallowed-twice",
+        "src/a.cpp",
+        "#define E \nint b;\n#define E \nint c;\n",
+        &[("unreadable_code", 1), ("unreadable_code", 3)],
+    );
+}
+
+#[test]
+fn an_unused_suppression_below_taken_code_is_reported() {
+    assert_findings(
+        "swallowed-unused",
+        "src/a.cpp",
+        "#define E \nint x;\n// pierzu-ignore panicking_shortcuts: ok\nint y;\n",
+        &[("suppression_problem", 3), ("unreadable_code", 1)],
+    );
+}
+
+#[test]
+fn a_suppression_over_code_taken_by_a_preprocessor_line_is_not_called_unused() {
+    let source = |line: &str| {
+        format!("// pierzu-ignore panicking_shortcuts: checked\n{line}\nvoid f() {{ abort(); }}\n")
+    };
+    assert_findings(
+        "swallowed-suppression",
+        "src/a.cpp",
+        &source("#pragma "),
+        &[("unreadable_code", 2)],
+    );
+    assert_findings(
+        "swallowed-suppression-none",
+        "src/a.cpp",
+        &source("#pragma once"),
+        &[("panicking_shortcuts", 3), ("suppression_problem", 1)],
+    );
+}
+
 /// The findings other than `unreadable_code` with the default configuration.
 fn default_findings(name: &str, file: &str, source: &str) -> Vec<(String, u64)> {
     let repo = TempRepo::new(&format!("around-{name}"));

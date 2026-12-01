@@ -32,6 +32,16 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a pointer to a member before parentheses, `*` or `&`: `(reporter->*(ready ? a : b))()`, `reporter->**events`
 - a conversion function to a pointer to a member: `operator int S::*() const`
 - a pointer to a member of `decltype(...)`: `int decltype(value)::*member`
+- a `#define` without a value, or an empty `#pragma`, with a space at its end. Delete the space.
+- a preprocessor line with `/*` in a string or in a `//` comment: `#define FILES "src/*.h"`
+- a preprocessor line that ends with an odd `/`: `#define PORT 1 ///`, `#define SITE 1 // http://a/b/`. Add a space or delete
+  the `/`.
+
+The parser joins the last three with the code below. Pierzu gives `unreadable_code` and measures the rest of the file as usual.
+If the first line of a function is joined and its `{` is on the next line, Pierzu reports the findings of its body on the file.
+A `pierzu-ignore` comment directly below or above such a line can have no effect, or Pierzu can say that it suppresses nothing.
+Pierzu does not find a joined line in a file whose lines end with only a carriage return, or after a raw string without an end in an
+inactive `#define`.
 
 Pierzu can also read some code incorrectly and not give `unreadable_code`. Without `ignored_macros`, it reads a class
 such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this line:

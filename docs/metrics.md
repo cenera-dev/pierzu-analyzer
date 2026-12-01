@@ -672,7 +672,23 @@ int broken( {
 broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
 ```
 
-There is one finding for each file. It points at the first error. The severity is Info. You cannot change it or
+C++: Pierzu also gives this finding for a correct preprocessor line that the parser joins with the line below. Example:
+`#define ENABLED` with a space at its end. The parser then does not see the function on line 2:
+
+```text
+#define ENABLED␠
+int hidden() { return 0; }
+```
+
+```text
+hidden.cpp:1: Info unreadable_code hidden.cpp: the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
+```
+
+(`␠` shows the space.) The finding changes no other finding: Pierzu measures a function with such a line in it without the
+joined code. Delete the space, then run the check again. Pierzu then measures the hidden code and can report new findings.
+
+There is one finding for the errors of each file. It points at the first error. There is also one finding for each joined
+line. The severity is Info. You cannot change it or
 switch it off.
 
 ### suppression_problem

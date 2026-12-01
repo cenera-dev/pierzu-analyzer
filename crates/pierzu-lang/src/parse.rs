@@ -90,7 +90,9 @@ pub fn parse_source_with(
     } else {
         parse_ignoring(language, &source, ignored, &mut parse)?
     };
-    parse_around_unreadable_forms(language, file, parse)
+    let file = parse_around_unreadable_forms(language, file, parse)?;
+    let swallowed = language.swallowed_lines(&file);
+    Ok(file.with_swallowed_lines(swallowed))
 }
 
 /// Turns a file's bytes into text, so every file is analyzed instead of skipped:

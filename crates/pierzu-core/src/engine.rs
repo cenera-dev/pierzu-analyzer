@@ -1,12 +1,12 @@
 //! Runs the registered metrics over analyzed files and returns their findings in a stable order.
 
 use crate::{
-    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, RepoPath, Scope,
-    Severity, TestCode, Unit,
+    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, Occurrence,
+    RepoPath, Scope, Severity, TestCode, Unit,
 };
 use rayon::prelude::*;
 
-/// Reported once per file whose code the parser could not fully read.
+/// Reported for code the parser could not read as it is written.
 pub const PARSE_ERROR: &str = "unreadable_code";
 pub(crate) const PARSE_ERROR_VERSION: u32 = 1;
 
@@ -72,7 +72,8 @@ impl Entry {
 /// fingerprint and message), so the output is the same on every run whatever the thread scheduling.
 ///
 /// Each metric gets the units its [`TestCode`] accepts; those with a parse error only when it
-/// [measures around errors](Metric::measures_around_errors). A file with parse errors gets one `unreadable_code` Info.
+/// [measures around errors](Metric::measures_around_errors). A file with parse errors gets one `unreadable_code` Info,
+/// and one more for each preprocessor line that swallows the code below it.
 pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> {
     let mut findings: Vec<Finding> = files
         .par_iter()
@@ -145,6 +146,7 @@ fn run_on_file(
         }
     }
     findings.extend(parse_error_finding(file));
+    findings.extend(swallowed_lines_findings(file));
     findings
 }
 
@@ -177,22 +179,52 @@ fn parse_error_finding(file: &AnalyzedFile) -> Option<Finding> {
     let parsed = file.parsed();
     let error = parsed.first_unaccepted_error(parsed.tree().root_node())?;
     let line = error.start_position().row + 1;
-    let location = Location {
-        line,
-        ..file.location(file.file_unit()?)
+    let message = format!(
+        "code the parser cannot read (first at line {line}); Pierzu did not measure all the code around it"
+    );
+    let basics = unreadable_code(file, file.file_unit()?, line, message);
+    Some(Finding::measured(basics, "", 1.0, None))
+}
+
+fn swallowed_lines_findings(file: &AnalyzedFile) -> Vec<Finding> {
+    let swallowed = file.parsed().swallowed_lines();
+    if swallowed.is_empty() {
+        return Vec::new();
+    }
+    let Some(file_unit) = file.file_unit() else {
+        return Vec::new();
     };
-    Some(Finding::measured(
-        FindingBasics {
-            metric: PARSE_ERROR,
-            metric_version: PARSE_ERROR_VERSION,
-            location,
-            severity: Severity::Info,
-            message: format!(
-                "code the parser cannot read (first at line {line}); Pierzu did not measure all the code around it"
-            ),
+    let source: Vec<&str> = file.parsed().source().split('\n').collect();
+    let directives = swallowed
+        .iter()
+        .map(|lines| source.get(*lines.start() - 1).copied().unwrap_or_default());
+    let occurrences = Occurrence::number(directives);
+    let message = "the parser joins this preprocessor line with the code below it; Pierzu did not measure all of \
+                   that code";
+    swallowed
+        .iter()
+        .zip(&occurrences)
+        .map(|(lines, occurrence)| {
+            let basics = unreadable_code(file, file_unit, *lines.start(), message.to_owned());
+            Finding::presence(basics, occurrence)
+        })
+        .collect()
+}
+
+fn unreadable_code(
+    file: &AnalyzedFile,
+    file_unit: &Unit,
+    line: usize,
+    message: String,
+) -> FindingBasics {
+    FindingBasics {
+        metric: PARSE_ERROR,
+        metric_version: PARSE_ERROR_VERSION,
+        location: Location {
+            line,
+            ..file.location(file_unit)
         },
-        "",
-        1.0,
-        None,
-    ))
+        severity: Severity::Info,
+        message,
+    }
 }

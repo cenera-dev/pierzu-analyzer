@@ -145,7 +145,7 @@ ratchet failed
 
 Fix the finding, or accept it with `pierzu baseline .`.
 
-If a file gets a parse error later, Pierzu keeps its entries, with some exceptions
+If a file gets a parse error later, or a preprocessor line that the parser joins with the code below, Pierzu keeps its entries, with some exceptions
 ([Known limits](known-limits.md#baseline)). A `pierzu-ignore unreadable_code` comment does not change this.
 
 ### Exception that never fails

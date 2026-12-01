@@ -4,6 +4,7 @@ mod lexer;
 mod names;
 mod skipped_tests;
 mod suppressions;
+mod swallowed_lines;
 mod syntax;
 mod test_code;
 mod units;
@@ -14,7 +15,7 @@ use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
 use crate::{Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax};
 use pierzu_core::{ParsedFile, Unit};
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
@@ -94,6 +95,10 @@ impl Language for Cpp {
 
     fn accepted_errors(&self, file: &ParsedFile) -> Vec<usize> {
         accepted_errors::accepted_errors(file)
+    }
+
+    fn swallowed_lines(&self, file: &ParsedFile) -> Vec<RangeInclusive<usize>> {
+        swallowed_lines::swallowed_lines(file)
     }
 
     fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {

@@ -258,8 +258,9 @@ fn covers_unreadable_code(file: &AnalyzedFile, comment: &SuppressionComment) -> 
         .code_lines
         .as_ref()
         .map_or(comment.line, |code| *code.end());
-    file.parsed()
-        .has_unreadable_lines(&(comment.line - 1..=end))
+    let parsed = file.parsed();
+    parsed.has_unreadable_lines(&(comment.line - 1..=end))
+        || parsed.has_swallowed_lines(&(comment.line..=end))
 }
 
 /// A `suppression_problem` for each problem suppression of `file`; `used` says which covered a finding.

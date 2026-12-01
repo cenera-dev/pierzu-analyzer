@@ -140,6 +140,14 @@ broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (firs
 
 [Metrics](metrics.md#unreadable_code) tells what Pierzu does not measure. Fix the code, then run the check again.
 
+Example for a correct C++ file with a space after `#define ENABLED`:
+
+```text
+hidden.cpp:1: Info unreadable_code hidden.cpp: the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
+```
+
+Delete the space, then run the check again.
+
 ## JSON report
 
 Use `--format json` to get the same report as JSON:

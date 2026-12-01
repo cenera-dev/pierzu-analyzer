@@ -14,6 +14,20 @@ fn repo_with_a_baseline(name: &str) -> TempRepo {
 }
 
 #[test]
+fn a_function_taken_by_a_preprocessor_line_does_not_look_fixed() {
+    let repo = TempRepo::new("unmeasured-swallowed");
+    repo.write("src/a.cpp", "#define E\nvoid f() { abort(); }\n");
+    pierzu(&repo, &["baseline", "."]);
+    let accepted = read(&repo, ".pierzu/baseline.json");
+    assert!(accepted.contains("panicking_shortcuts"), "{accepted}");
+    repo.write("src/a.cpp", "#define E \nvoid f() { abort(); }\n");
+    let check = stdout(&pierzu(&repo, &["check", "."]));
+    assert!(check.contains("0 improved, 0 fixed\n"), "{check}");
+    pierzu(&repo, &["baseline", ".", "--prune"]);
+    assert_eq!(read(&repo, ".pierzu/baseline.json"), accepted);
+}
+
+#[test]
 fn suppressing_the_parse_error_does_not_make_the_findings_look_fixed() {
     let repo = repo_with_a_baseline("suppressed-parse-error");
     let accepted = read(&repo, ".pierzu/baseline.json");

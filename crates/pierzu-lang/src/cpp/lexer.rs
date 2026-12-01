@@ -23,6 +23,7 @@ pub(super) struct Lexer<'a> {
     at: usize,
     /// Only space so far on the line: a `#` here starts a preprocessor line.
     at_line_start: bool,
+    directive_strings_reach: RawStringReach,
 }
 
 const LONGEST_RAW_DELIMITER: usize = 16;
@@ -44,9 +45,18 @@ impl<'a> Lexer<'a> {
             source,
             at: 0,
             at_line_start: true,
+            directive_strings_reach: RawStringReach::Line,
         };
         lexer.skip_splices();
         lexer
+    }
+
+    /// A raw string on a preprocessor line other than `#define` can also go over line ends, if something closes it.
+    pub fn with_long_raw_strings(source: &'a str) -> Self {
+        Self {
+            directive_strings_reach: RawStringReach::FileIfClosed,
+            ..Self::new(source)
+        }
     }
 
     fn code(&mut self, first: char, reach: RawStringReach) -> Token {
@@ -177,7 +187,7 @@ impl<'a> Lexer<'a> {
         };
         while let Some(next) = self.peek_on_line() {
             if !self.skip_space()
-                && let Token::Identifier(word) = self.code(next, RawStringReach::Line)
+                && let Token::Identifier(word) = self.code(next, self.directive_strings_reach)
                 && before_header_names.contains(&&*self.word(&word))
             {
                 self.skip_header_names();
@@ -239,7 +249,9 @@ impl<'a> Lexer<'a> {
                 self.skip_literal_suffix();
             }
             (RawString::Open, RawStringReach::File) => self.at = self.source.len(),
-            (RawString::Open, RawStringReach::Line) => self.skip_while_on_line(|_| true),
+            (RawString::Open, RawStringReach::Line | RawStringReach::FileIfClosed) => {
+                self.skip_while_on_line(|_| true)
+            }
             (RawString::BadDelimiter, _) => self.skip_quoted(),
         }
     }
@@ -343,6 +355,7 @@ fn continues_identifier(c: char) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RawStringReach {
     File,
+    FileIfClosed,
     Line,
 }
 

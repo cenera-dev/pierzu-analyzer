@@ -19,6 +19,7 @@ pub struct ParsedFile {
     /// Sorted. Ids, not ranges: two zero-width MISSING nodes can share a position.
     accepted_errors: Vec<usize>,
     blanked_code: Vec<BlankedCode>,
+    swallowed_lines: Vec<RangeInclusive<usize>>,
     unreadable_code: OnceLock<Vec<UnreadableCode>>,
 }
 
@@ -54,6 +55,7 @@ impl ParsedFile {
             tree,
             accepted_errors: Vec::new(),
             blanked_code: Vec::new(),
+            swallowed_lines: Vec::new(),
             unreadable_code: OnceLock::new(),
         }
     }
@@ -74,6 +76,27 @@ impl ParsedFile {
 
     pub fn blanked_code(&self) -> &[BlankedCode] {
         &self.blanked_code
+    }
+
+    /// Lines (1-based, in source order) that the parser reads, without an error, as part of the preprocessor line they
+    /// start with. They are reported as unreadable and change nothing that is measured.
+    pub fn with_swallowed_lines(mut self, swallowed_lines: Vec<RangeInclusive<usize>>) -> Self {
+        self.swallowed_lines = swallowed_lines;
+        self
+    }
+
+    pub fn has_swallowed_lines(&self, lines: &RangeInclusive<usize>) -> bool {
+        self.swallowed_lines
+            .iter()
+            .any(|swallowed| swallowed.start() <= lines.end() && lines.start() <= swallowed.end())
+    }
+
+    pub fn swallowed_lines(&self) -> &[RangeInclusive<usize>] {
+        &self.swallowed_lines
+    }
+
+    pub fn is_fully_read(&self) -> bool {
+        !self.has_parse_errors() && self.swallowed_lines.is_empty()
     }
 
     pub fn path(&self) -> &Path {

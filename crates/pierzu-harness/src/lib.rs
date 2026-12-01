@@ -60,7 +60,7 @@ pub const CHECKED_LANGUAGES: &[&str] = &["rust", "cpp"];
 /// and compares its findings with the matching entries of `dir/expected.json`. `dir/ignored_macros.json`, when
 /// there is one, lists the C++ macros to ignore.
 ///
-/// Errors when the fixtures can't be read, a checked fixture file has parse errors (fixtures must parse
+/// Errors when the fixtures can't be read, a checked fixture file is not read in full (fixtures must parse
 /// cleanly), or an expected entry names a file of no supported language.
 pub fn check_fixture(
     metric: Box<dyn Metric>,
@@ -80,12 +80,12 @@ pub fn check_fixture(
         .collect();
     let broken: Vec<_> = files
         .iter()
-        .filter(|file| file.parsed().has_parse_errors())
+        .filter(|file| !file.parsed().is_fully_read())
         .map(|file| file.path().to_string())
         .collect();
     if !broken.is_empty() {
         return Err(format!(
-            "fixtures must parse without errors: {}",
+            "fixtures must be read in full, without parse errors or preprocessor lines joined with the code below: {}",
             broken.join(", ")
         ));
     }

@@ -4,7 +4,7 @@ use crate::{Cpp, LintSuppression, ParseSettings, Pattern, Rust, SkippedTest, Syn
 use pierzu_core::{
     AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
 };
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
 /// Everything Pierzu needs to know about one programming language. Code above this crate never looks at a
@@ -63,6 +63,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// Ids of `ERROR` / `MISSING` nodes that are valid code the grammar can't express (C++: `f(S s = {})`), recorded in
     /// the `ParsedFile` at parse time. Default: none.
     fn accepted_errors(&self, _file: &ParsedFile) -> Vec<usize> {
+        Vec::new()
+    }
+
+    /// The lines (1-based, in source order) of each preprocessor line that the grammar takes together with the code below
+    /// it, without an `ERROR` node. Default: none.
+    fn swallowed_lines(&self, _file: &ParsedFile) -> Vec<RangeInclusive<usize>> {
         Vec::new()
     }
 
