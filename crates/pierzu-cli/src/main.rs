@@ -1,8 +1,7 @@
-//! Command-line interface: commands, pierzu.toml and exit codes.
+//! Command-line interface: commands and exit codes.
 
 mod analysis;
 mod check;
-mod config;
 
 use check::Outcome;
 use clap::{Parser, Subcommand};

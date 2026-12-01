@@ -402,12 +402,21 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "insta",
+ "pierzu-config",
  "pierzu-core",
  "pierzu-lang",
  "pierzu-metrics",
  "pierzu-report",
- "serde",
  "serde_json",
+]
+
+[[package]]
+name = "pierzu-config"
+version = "0.1.0"
+dependencies = [
+ "pierzu-core",
+ "pierzu-lang",
+ "serde",
  "toml",
 ]
 

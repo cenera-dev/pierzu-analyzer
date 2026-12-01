@@ -9,6 +9,7 @@ license = "Unlicense"
 publish = false
 
 [workspace.dependencies]
+pierzu-config = { path = "crates/pierzu-config" }
 pierzu-core = { path = "crates/pierzu-core" }
 pierzu-lang = { path = "crates/pierzu-lang" }
 pierzu-metrics = { path = "crates/pierzu-metrics" }
@@ -16,7 +17,7 @@ pierzu-report = { path = "crates/pierzu-report" }
 thiserror = "2.0.21"
 # File discovery that follows .gitignore.
 ignore = "0.4.34"
-# Reading Cargo.toml (to find a file's crate).
+# Reading Cargo.toml (to find a file's crate) and pierzu.toml.
 toml = "1.2.3"
 # Snapshot tests (dev only).
 insta = "1.49.0"

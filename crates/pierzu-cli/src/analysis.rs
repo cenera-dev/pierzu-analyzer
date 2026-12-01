@@ -1,7 +1,7 @@
 //! Load the configuration, analyze the files under a path, apply suppressions.
 
-use crate::config::Config;
 use crate::tell;
+use pierzu_config::Config;
 use pierzu_core::{Finding, MetricIds, apply_suppressions, run_metrics};
 use pierzu_lang::Loaded;
 use std::path::Path;
