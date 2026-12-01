@@ -49,6 +49,11 @@ impl Occurrence {
             .collect()
     }
 
+    /// The text of a [`key`](Self::key), without the number.
+    pub(crate) fn text_of(key: &str) -> &str {
+        key.rsplit_once('#').map_or(key, |(text, _)| text)
+    }
+
     /// The discriminator text, e.g. `x.unwrap()#0`.
     pub fn key(&self) -> &str {
         &self.key

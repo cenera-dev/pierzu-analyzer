@@ -2,6 +2,7 @@
 
 mod analyzed_file;
 mod code_region;
+mod comparison;
 mod engine;
 mod finding;
 mod fingerprint;
@@ -14,6 +15,7 @@ mod unit;
 
 pub use analyzed_file::AnalyzedFile;
 pub use code_region::CodeRegion;
+pub use comparison::{BlockCounts, ComparedCode, Regression, Status, compare};
 pub use engine::{PARSE_ERROR, Registry, run_metrics};
 pub use finding::{Finding, FindingBasics, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};

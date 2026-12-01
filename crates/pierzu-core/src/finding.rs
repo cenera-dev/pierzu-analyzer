@@ -1,7 +1,7 @@
 //! What metrics report: findings and their severity.
 
 use crate::fingerprint::{Occurrence, fingerprint};
-use crate::{Metric, RepoPath};
+use crate::{Metric, PARSE_ERROR, RepoPath};
 
 /// How serious a finding is. Ordered: `Info < Warning < Error`, so `severity >= Severity::Warning` works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -55,7 +55,20 @@ pub struct Finding {
     threshold: Option<f64>,
     severity: Severity,
     message: String,
+    discriminator: String,
     fingerprint: String,
+}
+
+/// What two findings of one metric on one unit have to do with each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FindingKind {
+    Value,
+    /// The discriminator is the match.
+    Presence,
+    /// The discriminator is the group, the value its size.
+    CloneGroup,
+    /// Compared by the lines of the file.
+    UnreadableCode,
 }
 
 /// What every finding says: which metric reports it, where, how serious it is and why.
@@ -114,6 +127,7 @@ impl Finding {
             threshold,
             severity,
             message,
+            discriminator: discriminator.to_owned(),
             fingerprint,
         }
     }
@@ -163,6 +177,31 @@ impl Finding {
 
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// Tells apart the findings of one metric on one unit; empty when there is at most one.
+    pub(crate) fn discriminator(&self) -> &str {
+        &self.discriminator
+    }
+
+    pub(crate) fn kind(&self) -> FindingKind {
+        if self.metric == PARSE_ERROR {
+            return FindingKind::UnreadableCode;
+        }
+        match (self.discriminator.as_str(), self.threshold) {
+            ("", _) => FindingKind::Value,
+            (_, None) => FindingKind::Presence,
+            (_, Some(_)) => FindingKind::CloneGroup,
+        }
+    }
+
+    /// The hash of the group that a clone metric reports: each copy in one unit has a number after it.
+    pub(crate) fn clone_group(&self) -> Option<&str> {
+        let group = match self.discriminator.split_once('#') {
+            Some((hash, _)) => hash,
+            None => &self.discriminator,
+        };
+        (self.kind() == FindingKind::CloneGroup).then_some(group)
     }
 
     /// Hex SHA-1 identity (see [`fingerprint()`]).
@@ -226,6 +265,7 @@ mod tests {
         assert_eq!(finding.file().as_str(), "src/a.rs");
         assert_eq!(finding.line(), 7);
         assert_eq!(finding.value(), 12.0);
+        assert_eq!(finding.kind(), FindingKind::Value);
         assert_eq!(finding.threshold(), Some(10.0));
         assert_eq!(finding.severity(), Severity::Warning);
         assert_eq!(finding.message(), "complex");
@@ -261,6 +301,10 @@ mod tests {
             )
         };
         assert_ne!(group("aa11").fingerprint(), group("bb22").fingerprint());
+        assert_eq!(group("aa11").kind(), FindingKind::CloneGroup);
+        assert_eq!(group("aa11").clone_group(), Some("aa11"));
+        assert_eq!(group("aa11#1").clone_group(), Some("aa11"));
+        assert_eq!(complexity_finding(at("src/a.rs", 7)).clone_group(), None);
     }
 
     #[test]
@@ -280,6 +324,7 @@ mod tests {
         };
         let (first, second) = (presence(&numbered[0]), presence(&numbered[1]));
         assert_eq!(first.value(), 1.0);
+        assert_eq!(first.kind(), FindingKind::Presence);
         assert_eq!(first.threshold(), None);
         assert_ne!(first.fingerprint(), second.fingerprint());
         // printf 'panicking_shortcuts\0src/a.rs\0crate::run\0x.unwrap()#1' | sha1sum

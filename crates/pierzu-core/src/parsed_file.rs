@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -175,6 +176,16 @@ impl ParsedFile {
         unreadable
             .get(first)
             .is_some_and(|code| code.lines.start() <= lines.end())
+    }
+
+    /// The lines with code the parser could not read, and those that a preprocessor line swallows.
+    pub fn unreadable_line_count(&self) -> usize {
+        let unreadable = self.unreadable_code().iter().map(|code| &code.lines);
+        let lines: BTreeSet<usize> = unreadable
+            .chain(&self.swallowed_lines)
+            .flat_map(Clone::clone)
+            .collect();
+        lines.len()
     }
 
     /// In source order, without those inside another one.

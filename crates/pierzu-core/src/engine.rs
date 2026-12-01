@@ -106,7 +106,7 @@ fn unconfigured<'a>(
     }
 }
 
-fn sort_key(finding: &Finding) -> (&RepoPath, usize, &str, &str, &str, &str) {
+pub(crate) fn sort_key(finding: &Finding) -> (&RepoPath, usize, &str, &str, &str, &str) {
     (
         finding.file(),
         finding.line(),

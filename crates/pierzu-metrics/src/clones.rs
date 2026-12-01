@@ -2,7 +2,9 @@
 //! their groups by token stream, the maximality rule, and the findings of a group.
 
 use crate::threshold::{self, Measured};
-use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, ParsedFile, Thresholds, Unit};
+use pierzu_core::{
+    AnalyzedFile, BlockCounts, Ctx, Finding, Location, Metric, ParsedFile, Thresholds, Unit,
+};
 use pierzu_lang::{CodeLines, Language, Stream, Token, file_tokens, language_named};
 use rayon::prelude::*;
 use sha1::{Digest, Sha1};
@@ -62,6 +64,14 @@ pub(crate) fn report(
 ) -> Vec<Finding> {
     let fragments = fragments(ctx.all_files);
     clone_groups(&fragments, comparison.stream, reported).findings(metric, ctx, comparison)
+}
+
+/// How often `files` have each block that can be a clone.
+pub fn block_counts(files: &[AnalyzedFile]) -> BlockCounts {
+    BlockCounts::new(fragments(files).iter().map(|fragment| {
+        let identity = |stream| hex(fragment.hash(stream));
+        (identity(Stream::Exact), identity(Stream::Normalized))
+    }))
 }
 
 /// The candidates of `files`, file by file in source order.
@@ -275,7 +285,9 @@ impl CloneGroups<'_, '_> {
 }
 
 fn hex(hash: &Hash) -> String {
-    hash.iter().map(|byte| format!("{byte:02x}")).collect()
+    let digit = |half: u8| char::from_digit(u32::from(half), 16);
+    let halves = hash.iter().flat_map(|byte| [byte >> 4, byte & 15]);
+    halves.filter_map(digit).collect()
 }
 
 fn same_place(a: &Fragment, b: &Fragment) -> bool {

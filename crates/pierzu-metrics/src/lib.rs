@@ -20,6 +20,7 @@ mod test_support;
 mod threshold;
 mod unsafe_code;
 
+pub use clones::block_counts;
 pub use cognitive_complexity::Cognitive;
 pub use cyclomatic_complexity::Cyclomatic;
 pub use exact_clones::ExactClones;
