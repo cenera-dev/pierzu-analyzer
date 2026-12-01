@@ -8,13 +8,23 @@ include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (fi
 
 Pierzu did not measure part of the file. Thus the health score can be too high.
 
+## Decisions about pull requests
+
+Do not use Pierzu to decide if a pull request can be merged:
+
+- The findings do not change the exit code.
+- Code that Pierzu cannot read does not lower the health score. A file with such code can have a health of 100.
+- The pull request can change `pierzu.toml` and switch metrics off.
+
+Pierzu 0.1 had a baseline. This version does not read `.pierzu/baseline.json`. Delete the file. If your CI used exit code
+`1`, it does not fail now.
+
 ## Projects that you do not trust
 
 - Run Pierzu only on projects that you trust.
 - A name in the project can put a false line or a CI command in the output.
 - A file that never ends, or a link to one, can stop Pierzu or use all the memory.
-- A link can make Pierzu read a file outside the project. A link at `.pierzu/baseline.json.partial` can make
-  `pierzu baseline` write outside it.
+- A link can make Pierzu read a file outside the project.
 - Pierzu has no limit for very large or deeply nested files.
 - The `pierzu.toml` of the project can switch off metrics. The report can then show 100/100 and does not tell you.
 
@@ -109,19 +119,3 @@ Pierzu counts each `if constexpr` in a chain as a decision, like `if`.
 - A comment above an `impl` can hide findings that are in its functions but belong to the file, for example `lint_suppressions`.
 - A comment above a statement with attributes, or above a chain of calls, can have no effect on some of its lines.
 - A block comment at the start of the next line makes the suppression have no effect.
-
-## Baseline
-
-The baseline is experimental. Do not use it to decide if a pull request can be merged.
-
-- `pierzu baseline` on one folder can lose the clone findings of other folders.
-- A file with a parse error can keep or lose the wrong entries.
-- A clone can count as fixed when Pierzu cannot read the other copy, or when the other copy is not in the folder.
-- A suppressed match above an equal accepted match can make the accepted one new.
-- When you switch a metric on again, its findings can pass after a Pierzu update.
-- After a Pierzu update, the findings of a changed metric do not fail.
-- If `pierzu baseline .` stops with `changed version`, delete `.pierzu/baseline.json` and run it again. This accepts all
-  the current findings.
-- A pull request can change the baseline file, and thus pass its own check.
-- Windows line endings (CRLF) change the fingerprints of clones.
-- If a mistake in a `.gitignore` file hides a source file, its entries count as fixed, and `--prune` can remove them.

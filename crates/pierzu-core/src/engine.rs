@@ -8,7 +8,7 @@ use rayon::prelude::*;
 
 /// Reported for code the parser could not read as it is written.
 pub const PARSE_ERROR: &str = "unreadable_code";
-pub(crate) const PARSE_ERROR_VERSION: u32 = 1;
+const PARSE_ERROR_VERSION: u32 = 1;
 
 #[derive(Default)]
 pub struct Registry {

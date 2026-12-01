@@ -113,14 +113,9 @@ impl Config {
     /// False for a finding in a file its metric's `allow_in` lists. Finding paths are relative to the repository
     /// root (the project root outside one), the folder this configuration is read from.
     pub fn reports(&self, finding: &Finding) -> bool {
-        self.reports_in(finding.metric(), finding.file().as_str())
-    }
-
-    /// [`reports`](Self::reports) for the findings of `metric` in `file`.
-    pub fn reports_in(&self, metric: &str, file: &str) -> bool {
         self.metrics
-            .get(metric)
-            .is_none_or(|settings| !settings.allow_in.matches(file))
+            .get(finding.metric())
+            .is_none_or(|settings| !settings.allow_in.matches(finding.file().as_str()))
     }
 }
 

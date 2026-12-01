@@ -1,7 +1,7 @@
 //! Inline suppressions: a `// pierzu-ignore <metric>[,<metric>]: <reason>` comment silences those metrics on the code
 //! right below it.
 
-use crate::engine::{PARSE_ERROR_VERSION, sort_findings};
+use crate::engine::sort_findings;
 use crate::{
     AnalyzedFile, Finding, FindingBasics, Location, Occurrence, PARSE_ERROR, Severity, Unit,
     UnitKind,
@@ -10,14 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
 /// Reported for a `pierzu-ignore` comment that suppresses nothing or names an unknown metric.
-pub const BAD_SUPPRESSION: &str = "suppression_problem";
-pub const BAD_SUPPRESSION_VERSION: u32 = 2;
+const BAD_SUPPRESSION: &str = "suppression_problem";
+const BAD_SUPPRESSION_VERSION: u32 = 2;
 
-/// The findings Pierzu reports itself rather than through a metric, with their versions.
-pub const BUILT_IN_METRICS: [(&str, u32); 2] = [
-    (PARSE_ERROR, PARSE_ERROR_VERSION),
-    (BAD_SUPPRESSION, BAD_SUPPRESSION_VERSION),
-];
+/// The findings Pierzu reports itself rather than through a metric.
+const BUILT_IN_METRICS: [&str; 2] = [PARSE_ERROR, BAD_SUPPRESSION];
 
 /// What a suppression comment starts with.
 pub const SUPPRESSION_MARKER: &str = "pierzu-ignore";
@@ -110,19 +107,14 @@ pub struct MetricIds {
 }
 
 impl MetricIds {
-    pub fn is_enabled(&self, id: &str) -> bool {
-        self.enabled.contains(id)
-    }
-
     /// `known` and `enabled` metric IDs; the built-in findings are both.
     pub fn new(
         known: impl IntoIterator<Item = &'static str>,
         enabled: impl IntoIterator<Item = &'static str>,
     ) -> Self {
-        let built_in = BUILT_IN_METRICS.map(|(id, _)| id);
         Self {
-            known: known.into_iter().chain(built_in).collect(),
-            enabled: enabled.into_iter().chain(built_in).collect(),
+            known: known.into_iter().chain(BUILT_IN_METRICS).collect(),
+            enabled: enabled.into_iter().chain(BUILT_IN_METRICS).collect(),
         }
     }
 

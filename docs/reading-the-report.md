@@ -94,26 +94,13 @@ See [Suppressing findings](suppressing-findings.md).
 health 89/100
 ```
 
-### 5. Ratchet
-
-When there is a baseline, the report ends with the ratchet result:
-
-```text
-ratchet (experimental): 1 new, 1 worse, 0 improved, 0 fixed
-  new: src/orders.rs:40 panicking_shortcuts orders::last_item: 1
-  worse: src/orders.rs:7 cyclomatic_complexity orders::shipping_cost: 11 -> 12
-ratchet failed
-```
-
-[Baseline and ratchet](baseline-and-ratchet.md) explains each word.
-
 ## Severities
 
-| Severity | Meaning | Cost in the health score | Can fail the ratchet |
-|---|---|---|---|
-| `Error` | A serious problem. Fix it first. | 10 | Yes |
-| `Warning` | A problem that makes the code harder to change. | 3 | Yes |
-| `Info` | A hint. It can be correct code. | 0 | No |
+| Severity | Meaning | Cost in the health score |
+|---|---|---|
+| `Error` | A serious problem. Fix it first. | 10 |
+| `Warning` | A problem that makes the code harder to change. | 3 |
+| `Info` | A hint. It can be correct code. | 0 |
 
 A value metric gives a `Warning` when the value is equal to or more than the `warn` threshold. It gives an `Error`
 when the value is equal to or more than the `error` threshold. For example, cyclomatic complexity 10 with the
@@ -158,7 +145,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "tool_version": "0.1.0",
   "summary": {
     "files": 3,
@@ -212,8 +199,7 @@ pierzu check . --format json
       "score": 91
     }
   ],
-  "skipped": [],
-  "ratchet": null
+  "skipped": []
 }
 ```
 
@@ -223,13 +209,12 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `7` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `8` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
 | `files` | array | Every analyzed file (also files with health 100). |
 | `skipped` | array of strings | Files or folders that Pierzu could not read. When it is not empty, the result is not complete. |
-| `ratchet` | object or `null` | The ratchet result. `null` when there is no baseline. |
 
 ### `summary`
 
@@ -254,7 +239,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `threshold` | The threshold that the value reached, or `null` for a rule without thresholds. |
 | `severity` | `"Info"`, `"Warning"` or `"Error"`. |
 | `message` | The same message as in the text report. |
-| `fingerprint` | A stable ID of the finding. It does not include the line number, so it stays the same when you add lines above. The baseline uses it. |
+| `fingerprint` | An ID of the finding. It does not include the line number, so it stays the same when you add lines above. It changes when you rename the function or move it to a different file, and for clones when the line endings change. |
 
 ### `files[]`
 
@@ -263,49 +248,6 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `file` | The path relative to the repository root. |
 | `lines_of_code` | The lines of production code: lines with code, without blank lines, comments and test code. |
 | `score` | The health of the file, 1 to 100. |
-
-### `ratchet`
-
-Example from a branch that adds one `.unwrap()`:
-
-```json
-  "ratchet": {
-    "passed": false,
-    "new": [
-      {
-        "fingerprint": "93720ea9cbe7d9dc60fadd772055a9aa4acca758",
-        "metric": "panicking_shortcuts",
-        "file": "src/orders.rs",
-        "line": 40,
-        "unit": "orders::last_item",
-        "value": 1.0,
-        "baseline_value": null,
-        "fails": true
-      }
-    ],
-    "worse": [],
-    "improved": [],
-    "fixed": [],
-    "version_changes": []
-  }
-```
-
-| Field | Meaning |
-|---|---|
-| `passed` | `false` when the ratchet failed. Then the exit code is `1`. |
-| `new` | Findings that are not in the baseline. |
-| `worse` | Findings with a higher value than in the baseline. |
-| `improved` | Findings with a lower value than in the baseline. They never fail. |
-| `fixed` | Baseline entries without a finding now. They never fail. These have no `line` and no `baseline_value`. |
-| `version_changes` | Metrics whose version is not the same as in the baseline. Their findings never fail. |
-
-Each item in `new`, `worse` and `improved` has:
-
-| Field | Meaning |
-|---|---|
-| `fingerprint`, `metric`, `file`, `line`, `unit`, `value` | As in `findings[]`. |
-| `baseline_value` | The value in the baseline, or `null` for a new finding. |
-| `fails` | `true` when this item makes the ratchet fail. |
 
 ## Use the JSON report in a script
 

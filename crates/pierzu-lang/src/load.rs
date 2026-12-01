@@ -1,7 +1,7 @@
 use crate::{
     DiscoverError, ParseError, ParseSettings, PathPatterns, SourceFile, discover_ignoring,
 };
-use pierzu_core::{AnalyzedFile, RepoPath};
+use pierzu_core::AnalyzedFile;
 use rayon::iter::Either;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
@@ -13,8 +13,6 @@ pub struct Loaded {
     pub files: Vec<AnalyzedFile>,
     /// Files or folders below the root that could not be read, one message each; the rest is still analyzed.
     pub errors: Vec<String>,
-    /// The files that could not be read or parsed (not the folders), sorted by path.
-    pub unreadable: Vec<RepoPath>,
     /// See [`crate::Discovery::root_in_project`].
     pub root_in_project: PathBuf,
 }
@@ -27,23 +25,18 @@ pub fn load(
     settings: &ParseSettings,
 ) -> Result<Loaded, DiscoverError> {
     let discovery = discover_ignoring(root, ignored)?;
-    let (files, failed): (Vec<_>, Vec<_>) = discovery
+    let (files, mut errors): (Vec<_>, Vec<_>) = discovery
         .files
         .par_iter()
-        .filter_map(|source| {
-            let failed = |error: ParseError| (source.repo_path.clone(), error.to_string());
-            analyze(source, settings).map_err(failed).transpose()
-        })
+        .filter_map(|source| analyze(source, settings).transpose())
         .partition_map(|result| match result {
             Ok(file) => Either::Left(file),
-            Err(failure) => Either::Right(failure),
+            Err(error) => Either::Right(error.to_string()),
         });
-    let (unreadable, mut errors): (Vec<RepoPath>, Vec<String>) = failed.into_iter().unzip();
     errors.extend(discovery.errors.iter().map(ToString::to_string));
     Ok(Loaded {
         files,
         errors,
-        unreadable,
         root_in_project: discovery.root_in_project,
     })
 }

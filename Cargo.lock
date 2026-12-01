@@ -403,7 +403,6 @@ dependencies = [
  "clap",
  "insta",
  "pierzu-core",
- "pierzu-git",
  "pierzu-lang",
  "pierzu-metrics",
  "pierzu-report",
@@ -417,19 +416,10 @@ name = "pierzu-core"
 version = "0.1.0"
 dependencies = [
  "rayon",
- "serde",
- "serde_json",
  "sha1",
  "thiserror",
  "tree-sitter",
  "tree-sitter-rust",
-]
-
-[[package]]
-name = "pierzu-git"
-version = "0.1.0"
-dependencies = [
- "thiserror",
 ]
 
 [[package]]

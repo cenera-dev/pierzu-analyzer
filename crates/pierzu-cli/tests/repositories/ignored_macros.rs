@@ -1,6 +1,6 @@
 //! `[cpp] ignored_macros`: listed names are read as blank space.
 
-use crate::support::{TempRepo, pierzu, read, rows, stderr, stdout};
+use crate::support::{TempRepo, pierzu, rows, stderr, stdout};
 use serde_json::Value;
 
 const SETTING: &str = "[cpp]\nignored_macros = [\"MYLIB_API\", \"MYLIB_UNUSED\"]\n";
@@ -106,18 +106,6 @@ fn a_fingerprint_is_the_same_with_and_without_the_macro() {
     let with_macro = fingerprints(source);
     assert_eq!(with_macro.len(), 3);
     assert_eq!(with_macro, fingerprints(&without));
-}
-
-#[test]
-fn the_baseline_reads_the_same_code_as_the_check() {
-    let repo = repo_with("baseline", "src/a.cpp", EXPORTED);
-    let output = pierzu(&repo, &["baseline", "."]);
-    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    let baseline = read(&repo, ".pierzu/baseline.json");
-    assert!(baseline.contains("\"panicking_shortcuts\""), "{baseline}");
-    let check = pierzu(&repo, &["check", "."]);
-    assert_eq!(check.status.code(), Some(0), "{}", stdout(&check));
-    assert!(stdout(&check).contains("0 new"), "{}", stdout(&check));
 }
 
 #[test]
@@ -409,15 +397,13 @@ fn a_bad_name_stops_with_exit_code_2() {
             "pierzu.toml",
             format!("[cpp]\nignored_macros = [\"{name}\"]\n"),
         );
-        for command in ["check", "baseline"] {
-            let output = pierzu(&repo, &[command, "."]);
-            assert_eq!(output.status.code(), Some(2), "{command} {name:?}");
-            assert!(
-                stderr(&output).contains("ignored_macros"),
-                "{}",
-                stderr(&output)
-            );
-        }
+        let output = pierzu(&repo, &["check", "."]);
+        assert_eq!(output.status.code(), Some(2), "{name:?}");
+        assert!(
+            stderr(&output).contains("ignored_macros"),
+            "{}",
+            stderr(&output)
+        );
     }
 }
 

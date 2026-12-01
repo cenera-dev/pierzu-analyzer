@@ -1,8 +1,7 @@
 use crate::analysis::{Analyzed, analyze};
-use crate::baseline;
 use crate::print;
 use clap::ValueEnum;
-use pierzu_core::{AnalyzedFile, BaselineEntry, Comparison, Finding, Health, Ratchet};
+use pierzu_core::{AnalyzedFile, Finding, Health};
 use pierzu_report::{Analysis, json, text};
 use std::path::PathBuf;
 
@@ -20,37 +19,21 @@ enum Format {
     Json,
 }
 
-/// Prints the report on stdout; returns whether the ratchet passed (true without a baseline).
-pub fn run(args: &Args) -> Result<bool, String> {
+/// Prints the report on stdout.
+pub fn run(args: &Args) -> Result<(), String> {
     let analyzed = analyze(&args.path)?;
-    let comparison = compare_with_baseline(&analyzed)?;
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
         findings: &analyzed.findings,
         skipped: &analyzed.loaded.errors,
         health: &health(&analyzed),
         suppressed: analyzed.suppressed,
-        ratchet: comparison.as_ref(),
     };
     let report = match args.format {
         Format::Text => text(&analysis),
         Format::Json => json(&analysis).map_err(|error| format!("cannot write JSON: {error}"))?,
     };
-    print(&report)?;
-    Ok(comparison.is_none_or(|comparison| comparison.passed()))
-}
-
-/// The findings compared with `.pierzu/baseline.json` at the project root; `None` without one.
-fn compare_with_baseline(analyzed: &Analyzed) -> Result<Option<Comparison>, String> {
-    let Some(baseline) = baseline::read(&analyzed.project_root)? else {
-        return Ok(None);
-    };
-    let ratchet = Ratchet {
-        baseline: &baseline,
-        versions: &analyzed.metric_versions,
-        observed: &|entry: &BaselineEntry| analyzed.observes(&entry.metric, &entry.file),
-    };
-    Ok(Some(ratchet.compare(&analyzed.findings)))
+    print(&report)
 }
 
 fn health(analyzed: &Analyzed) -> Health {

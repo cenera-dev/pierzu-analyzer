@@ -9,7 +9,7 @@ change: complex functions, long files, copied code, `.unwrap()` calls, switched-
 file and the project a health score from 1 to 100.
 
 Use this version on your own computer and on projects that you trust. Do not use it to decide if a pull request can be
-merged: the baseline is experimental. Read [Known limits](docs/known-limits.md).
+merged. Pierzu keeps no state: each run reads the code and reports everything that it finds. Read [Known limits](docs/known-limits.md).
 
 ## Install
 
@@ -80,7 +80,6 @@ Start with the `Error` findings and the files with a low health. Fix a finding. 
 | [Reading the report](docs/reading-the-report.md) | Understand the text output and the JSON output. |
 | [Configuration](docs/configuration.md) | Change thresholds, switch off metrics, ignore files (`pierzu.toml`). |
 | [Suppressing findings](docs/suppressing-findings.md) | Accept one finding in the code with `// pierzu-ignore`. |
-| [Baseline and ratchet](docs/baseline-and-ratchet.md) | Experimental: compare the findings with a list of accepted findings. |
 | [Continuous integration](docs/continuous-integration.md) | Keep a Pierzu report for each push in GitHub Actions. |
 | [Metrics](docs/metrics.md) | What each metric measures, with examples and thresholds. |
 | [Known limits](docs/known-limits.md) | What this version cannot do yet. |

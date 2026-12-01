@@ -2,8 +2,7 @@
 
 This page shows how to accept one finding in the code with a `// pierzu-ignore` comment.
 
-Use a suppression only when the code is correct and a change makes it worse. Always give the reason. To accept
-many old findings at once, there is an experimental baseline (see [Baseline and ratchet](baseline-and-ratchet.md)). To accept a metric
+Use a suppression only when the code is correct and a change makes it worse. Always give the reason. To accept a metric
 in a full file, use `allow_in` (see [Configuration](configuration.md)).
 
 ## Suppress a finding on one line
@@ -155,13 +154,12 @@ src/config.rs:20: Info suppression_problem config: suppresses nothing: no cyclom
 | `unknown metric panics` | Warning | No metric has this name. | Use a name from the message. See [Metrics](metrics.md). |
 | `suppresses nothing` | Info | The comment is correct, but there is no finding of this metric on the code below. Possibly the code is better now, or the comment is in the wrong place. | Remove the comment, or move it. |
 
-A `Warning` from `suppression_problem` costs health and can fail the ratchet, like other warnings. The `Info` costs nothing
-and never fails.
+A `Warning` from `suppression_problem` costs health, like other warnings. The `Info` costs nothing.
 
 A suppression for a metric that is off in `pierzu.toml` gives no `suppression_problem` finding.
 
 ## Suppressions and the health score
 
-A suppressed finding costs nothing in the [health score](health-score.md). It does not go into the baseline. Thus
+A suppressed finding costs nothing in the [health score](health-score.md). Thus
 each suppression must have a good reason. Reviewers can find all suppressions with a text search for
 `pierzu-ignore`.

@@ -86,7 +86,7 @@ Rules:
 enabled = false
 ```
 
-A metric that is off gives no findings. Its entries in the baseline stay as they are. `unreadable_code` and `suppression_problem`
+A metric that is off gives no findings. `unreadable_code` and `suppression_problem`
 cannot be switched off.
 
 ## Accept a metric in some files: `allow_in`
@@ -195,24 +195,8 @@ The macro is blank space for all metrics:
 If the parser cannot read a part of a file without the macro, but could read that part with it, Pierzu keeps the macro
 there. If the result is still worse, Pierzu keeps the macros in the complete file. Look for `unreadable_code` in that file.
 
-If you have a baseline, a new name in the list can make the check fail. Pierzu now reads code that it did not read
-before, and the findings in that code are new:
-
-```text
-ratchet (experimental): 1 new, 0 worse, 0 improved, 0 fixed
-  new: include/api.hpp:6 panicking_shortcuts Sink::close: 1
-ratchet failed
-```
-
-Correct the findings, or accept them with a new baseline:
-
-```sh
-pierzu baseline .
-```
-
-```text
-wrote 1 entry in .pierzu/baseline.json
-```
+A new name in the list can give new findings, because Pierzu now reads code that it did not read before. In the example
+above, the finding on line 6 was not in the first report.
 
 ## Mistakes in `pierzu.toml`
 

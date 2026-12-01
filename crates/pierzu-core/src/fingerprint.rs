@@ -1,4 +1,4 @@
-//! Fingerprints: the stable identity of a finding, which the baseline and the ratchet compare.
+//! Fingerprints: the stable identity of a finding.
 
 use std::collections::HashMap;
 

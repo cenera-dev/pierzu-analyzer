@@ -47,7 +47,7 @@ What each step does:
 |---|---|
 | `actions/checkout` | Gets the code. Pierzu does not need the git history. |
 | `Install Pierzu` | Builds and installs the `pierzu` program. The runner has Rust already. |
-| `Write the report` | Writes the findings and the health score as JSON. Without a baseline, findings do not fail the job. |
+| `Write the report` | Writes the findings and the health score as JSON. Findings do not fail the job. |
 | `Keep the report` | Adds the file to the results of the job. |
 
 [Reading the report](reading-the-report.md#json-report) explains the fields.
@@ -56,6 +56,3 @@ What each step does:
 
 Pierzu gives exit code `2` when it cannot do the check, for example for a bad `pierzu.toml`. Read the message that
 starts with `pierzu:`.
-
-If your repository has a `.pierzu/baseline.json`, exit code `1` also fails the job. The baseline is experimental. See
-[Baseline and ratchet](baseline-and-ratchet.md).

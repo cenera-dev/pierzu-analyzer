@@ -165,7 +165,7 @@ impl Finding {
         &self.message
     }
 
-    /// Hex SHA-1 identity used by the baseline (see [`fingerprint()`]).
+    /// Hex SHA-1 identity (see [`fingerprint()`]).
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }

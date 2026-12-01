@@ -1,4 +1,4 @@
-//! Changes that must not change the findings' identities, so the ratchet never sees a moved finding as new.
+//! Changes that must not change the findings' identities.
 
 use crate::support::{TempRepo, branching, pierzu, rows, stderr, stdout, unwrapping};
 use std::collections::BTreeSet;
@@ -30,7 +30,6 @@ fn repo(name: &str) -> (TempRepo, BTreeSet<String>) {
         format!("{}{}", branching("f", 2), unwrapping("g", 1)),
     );
     repo.write("src/b.cpp", CPP);
-    repo.commit("start");
     let before = identities(&repo);
     assert_eq!(before.len(), 3, "{before:?}");
     (repo, before)

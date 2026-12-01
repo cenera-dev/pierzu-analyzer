@@ -24,8 +24,6 @@ These findings cost nothing:
 - findings on lines of test code,
 - findings that a `// pierzu-ignore` comment suppresses.
 
-Findings in the baseline cost points. The baseline accepts findings for the ratchet. It does not hide them.
-
 ## The score of the project
 
 The project score is the average of the file scores, weighted by the lines of production code of each file. A

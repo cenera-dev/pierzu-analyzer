@@ -32,9 +32,9 @@ impl TestCode {
 }
 
 pub trait Metric: Send + Sync {
-    /// The name that configuration, suppressions, reports and the baseline use, e.g. `"cyclomatic_complexity"`.
+    /// The name that configuration, suppressions and reports use, e.g. `"cyclomatic_complexity"`.
     fn id(&self) -> &'static str;
-    /// Bumped when the counting rules change, so the ratchet can tell old values from new ones.
+    /// Bumped when the counting rules change, so a reader of reports can tell old values from new ones.
     fn version(&self) -> u32;
     fn scope(&self) -> Scope;
     /// `PerUnit`: which units the engine hands the metric. `PerFile`: `Exclude` skips test files, `Only` runs

@@ -129,8 +129,7 @@ File paths in the report are always relative to the root of the git repository. 
 
 | Code | Meaning |
 |---|---|
-| `0` | The check passed. Without a baseline, the findings do not change the exit code. |
-| `1` | The ratchet failed: there are new or worse findings. See [Baseline and ratchet](baseline-and-ratchet.md). |
+| `0` | Pierzu did the check. The findings do not change the exit code. |
 | `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, or no files to analyze. |
 
 Examples of exit code `2`:
@@ -158,7 +157,7 @@ pierzu check --help
 ```
 
 ```text
-Analyze the files under a path, print the findings and compare them with the baseline (experimental)
+Analyze the files under a path, and print the findings
 
 Usage: pierzu.exe check [OPTIONS] <PATH>
 
@@ -175,6 +174,5 @@ This output is from Windows, so the program name is `pierzu.exe`. On Linux and m
 ## Next steps
 
 - [Reading the report](reading-the-report.md)
-- [Baseline and ratchet](baseline-and-ratchet.md)
 - [Known limits](known-limits.md)
 - [Continuous integration](continuous-integration.md)
