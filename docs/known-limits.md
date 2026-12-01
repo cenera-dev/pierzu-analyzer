@@ -42,6 +42,8 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a pointer to a member before parentheses, `*` or `&`: `(reporter->*(ready ? a : b))()`, `reporter->**events`
 - a conversion function to a pointer to a member: `operator int S::*() const`
 - a pointer to a member of `decltype(...)`: `int decltype(value)::*member`
+- a pointer to a member of a template with `<`, `<<` or braces in its arguments: `int V<1 << 2, int S::*>::*member`
+- an explicit instantiation with `extern`: `extern template class S<int>;`. Pierzu can then miss the next function.
 - a `#define` without a value, or an empty `#pragma`, with a space at its end. Delete the space.
 - a preprocessor line with `/*` in a string or in a `//` comment: `#define FILES "src/*.h"`
 - a preprocessor line that ends with an odd `/`: `#define PORT 1 ///`, `#define SITE 1 // http://a/b/`. Add a space or delete

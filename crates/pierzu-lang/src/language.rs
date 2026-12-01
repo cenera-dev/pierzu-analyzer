@@ -24,6 +24,7 @@ pub trait Language: Send + Sync + std::fmt::Debug {
 
     /// Valid code in a file with errors that the grammar can read around when it is blank space: the parts of each form, on
     /// character boundaries and without line ends. Default: none.
+    /// A form can hold others (C++: `V<S::*>::*`); only the outermost is read as blank space.
     fn unreadable_forms(&self, _file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
         Vec::new()
     }

@@ -3,6 +3,7 @@
 use crate::ignored_text::{merge_touching, parse_ignoring, readable_functions};
 use crate::{Language, ParseError};
 use pierzu_core::{BlankedCode, ParsedFile, Unit};
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::ops::Range;
 
@@ -22,7 +23,7 @@ pub(crate) fn parse_around_unreadable_forms(
     }
     let mut readable = readable_functions(language, &file);
     readable.retain(|unit| !language.is_misread_function(unit));
-    let forms = outside_functions(forms, &readable);
+    let forms = without_overlaps(outside_functions(forms, &readable));
     if forms.is_empty() {
         return Ok(file);
     }
@@ -45,6 +46,20 @@ pub(crate) fn parse_around_unreadable_forms(
         })
         .collect();
     Ok(other.with_blanked_code(blanked))
+}
+
+/// The forms that start before all others where they overlap, the longest first.
+fn without_overlaps(mut forms: Vec<Vec<Range<usize>>>) -> Vec<Vec<Range<usize>>> {
+    let start = |form: &[Range<usize>]| form.iter().map(|part| part.start).min();
+    let end = |form: &[Range<usize>]| form.iter().map(|part| part.end).max();
+    forms.sort_by_key(|form| (start(form), Reverse(end(form))));
+    let mut reach = None;
+    forms.retain(|form| {
+        let overlaps = start(form) < reach;
+        reach = reach.max(end(form));
+        !overlaps
+    });
+    forms
 }
 
 /// The forms that are in none of the `readable` functions (sorted by start).
@@ -109,6 +124,39 @@ mod tests {
         ));
         assert!(loses_function(&before, &units("int f() {}")));
         assert!(loses_function(&before, &units("int f() {}  int g() {}")));
+    }
+
+    #[test]
+    fn forms_inside_another_form_are_left_out() {
+        let outer = vec![4..6, 6..10, 12..14];
+        let inner = vec![7..8, 8..9];
+        let next = vec![14..15, 15..16];
+        assert_eq!(
+            without_overlaps(vec![inner, next.clone(), outer.clone()]),
+            [outer, next]
+        );
+        assert!(without_overlaps(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn forms_that_hold_others_are_read() {
+        for code in [
+            "using P = int V<int S::*>::*;",
+            "using P = int V<int V<int S::*>::*>::*;",
+            "using P = int W<sizeof(int S::*)>::*;",
+            "using P = int W<sizeof(r->*q)>::*;",
+            "void g(int V<int S::*>::* p = {}, V<int S::*> q = {});",
+        ] {
+            let source = format!("void f() {{ }}\n{code}\nvoid h() {{ }}\n");
+            let file = parse_source(&Cpp, PathBuf::from("a.cpp"), source).unwrap();
+            let names: Vec<String> = Cpp
+                .function_units(&file)
+                .into_iter()
+                .map(|unit| unit.name)
+                .collect();
+            assert_eq!(names, ["f", "h"], "{code}");
+            assert!(!file.has_parse_errors(), "{code}");
+        }
     }
 
     #[test]
