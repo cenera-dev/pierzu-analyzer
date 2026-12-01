@@ -1,0 +1,11 @@
+//! Reads another commit of a trusted repository. The only crate that runs Git; it changes no file, index or hook of it.
+
+mod command;
+mod export_path;
+mod reference;
+mod repository;
+mod temporary_folder;
+
+pub use command::GitError;
+pub use repository::{Commit, Export, Index, NotFiles, Repository};
+pub use temporary_folder::TemporaryFolder;

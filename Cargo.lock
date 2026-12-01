@@ -432,6 +432,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pierzu-git"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "pierzu-harness"
 version = "0.1.0"
 dependencies = [

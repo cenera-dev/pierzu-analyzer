@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 pierzu-config = { path = "crates/pierzu-config" }
 pierzu-core = { path = "crates/pierzu-core" }
+pierzu-git = { path = "crates/pierzu-git" }
 pierzu-lang = { path = "crates/pierzu-lang" }
 pierzu-metrics = { path = "crates/pierzu-metrics" }
 pierzu-report = { path = "crates/pierzu-report" }
