@@ -29,7 +29,9 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 - One test switched off and another test switched on in the same change. The number of skipped tests does not change.
 - One test deleted and another test added in the same change, or a test renamed and emptied. The number of tests does
   not change.
-- A whole Google Test suite disabled with `DISABLED_` in the name of the suite.
+- A Google Test instantiation disabled with `DISABLED_`, for example `INSTANTIATE_TEST_SUITE_P(DISABLED_Slow, ...)`.
+- One disabled suite renamed to another, or one suite switched on and another of the same size switched off. The number
+  of skipped tests does not change.
 - A file that moves into an ignored folder and changes in the same change.
 - A function that moves into test code and changes in the same change.
 - Code without findings that is no longer analyzed. It hides no finding now.

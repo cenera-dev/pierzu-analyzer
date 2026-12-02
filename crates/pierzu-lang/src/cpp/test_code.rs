@@ -204,18 +204,21 @@ pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
     called_macro(node).is_some_and(|(name, _)| TEST_MACROS.contains(&&source[name.byte_range()]))
 }
 
-/// The test name of a Google Test macro function (`TEST(Suite, Name) { ... }`): its second argument.
-pub(super) fn google_test_name<'tree>(node: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+/// The suite and the test name of a Google Test macro function (`TEST(Suite, Name) { ... }`): its first two arguments.
+pub(super) fn google_test_names<'tree>(
+    node: Node<'tree>,
+    source: &str,
+) -> Option<[Node<'tree>; 2]> {
     let (name, declarator) = called_macro(node)?;
     if !GOOGLE_TEST_MACROS.contains(&&source[name.byte_range()]) {
         return None;
     }
     let parameters = declarator.child_by_field_name("parameters")?;
     let mut cursor = parameters.walk();
-    parameters
+    let mut arguments = parameters
         .named_children(&mut cursor)
-        .filter(|argument| argument.kind() != "comment")
-        .nth(1)
+        .filter(|argument| argument.kind() != "comment");
+    Some([arguments.next()?, arguments.next()?])
 }
 
 /// The name and declarator of a function definition that reads as a macro call: `NAME(...) { ... }`.

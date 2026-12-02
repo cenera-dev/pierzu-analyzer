@@ -485,7 +485,8 @@ shapes_test.cpp:8: Warning skipped_tests shapes_test.cpp: a test skips itself wi
 **Patterns (all Warning):**
 
 - Rust: a test with `#[ignore]`; a commented-out `// #[test]` or `// #[tokio::test]`.
-- C++: a Google Test name that starts with `DISABLED_`; `GTEST_SKIP()`; a Catch2 test with the tag `[.]` or
+- C++: a Google Test whose test name or suite name starts with `DISABLED_` (for a disabled suite, the finding names
+  the test `Suite.Name`, one finding for each test of the suite); `GTEST_SKIP()`; a Catch2 test with the tag `[.]` or
   `[!hide]`; `doctest::skip()`; a commented-out `// TEST(`, `// TEST_F(`, `// TEST_P(`, `// TEST_CASE(` or
   `// BOOST_AUTO_TEST_CASE(`.
 
