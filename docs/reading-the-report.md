@@ -1,9 +1,11 @@
 # Reading the report
 
-This page explains the output of `pierzu check`. Pierzu writes the report in one of two formats:
+This page explains the output of `pierzu check`. Pierzu writes the report in one of three formats:
 
 - text (the default), for people,
-- JSON (`--format json`), for scripts, CI and agents.
+- JSON (`--format json`), for scripts, CI and agents,
+- SARIF 2.1.0 (`--format sarif`), for GitHub code scanning. See
+  [Continuous integration](continuous-integration.md#show-the-findings-in-github-code-scanning).
 
 Pierzu writes the report on standard output. It writes warnings and errors on standard error.
 

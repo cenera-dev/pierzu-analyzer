@@ -1293,6 +1293,31 @@ fn the_json_report_lists_what_needs_a_human() {
 }
 
 #[test]
+fn the_sarif_report_has_the_new_findings_and_what_needs_a_human() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write(
+        "a.rs",
+        &format!("#[allow(dead_code)]\n{}", function("f", COMPLEX)),
+    );
+    let output = sandbox.check(&["--changed-since", "main", "--format", "sarif"]);
+    assert_eq!(output.status.code(), Some(3));
+    let log: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(log["version"], "2.1.0");
+    let rules: Vec<&str> = log["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|result| result["ruleId"].as_str().unwrap())
+        .collect();
+    assert!(rules.contains(&"cyclomatic_complexity"), "{rules:?}");
+    assert!(rules.contains(&"needs_human/lint_suppression"), "{rules:?}");
+    let whole = sandbox.check(&["--format", "sarif"]);
+    assert_eq!(whole.status.code(), Some(0));
+    let log: serde_json::Value = serde_json::from_slice(&whole.stdout).unwrap();
+    assert!(!log["runs"][0]["results"].as_array().unwrap().is_empty());
+}
+
+#[test]
 fn the_text_format_can_be_asked_for() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
     let output = sandbox.check(&["--changed-since", "main", "--format", "text"]);

@@ -28,17 +28,26 @@ pub struct NeedsHuman {
     pub message: String,
 }
 
+/// `new`, `was 12` or `more than before`.
+pub(crate) fn what_changed(regression: &Regression) -> String {
+    match (regression.status(), regression.base_value()) {
+        (Status::New, _) => "new".to_owned(),
+        (Status::Worse, Some(value)) => format!("was {value}"),
+        (Status::Worse, None) => "more than before".to_owned(),
+    }
+}
+
 /// One line per regression, as in the report of a whole project with what it was at the end, then the totals.
 pub fn comparison_text(report: &ComparedReport) -> String {
     let mut out = String::new();
     for regression in report.regressions {
         let finding = regression.finding();
-        let before = match (regression.status(), regression.base_value()) {
-            (Status::New, _) => "new".to_owned(),
-            (Status::Worse, Some(value)) => format!("was {value}"),
-            (Status::Worse, None) => "more than before".to_owned(),
-        };
-        let _ = writeln!(out, "{}, {before}", finding_line(finding));
+        let _ = writeln!(
+            out,
+            "{}, {}",
+            finding_line(finding),
+            what_changed(regression)
+        );
         if let Some(hint) = finding.hint() {
             let _ = writeln!(out, "  hint: {hint}");
         }

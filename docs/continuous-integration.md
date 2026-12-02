@@ -52,6 +52,82 @@ What each step does:
 
 [Reading the report](reading-the-report.md#json-report) explains the fields.
 
+## Show the findings in GitHub code scanning
+
+GitHub code scanning reads SARIF. Pierzu writes it with `--format sarif`. Add this job to the workflow:
+
+```yaml
+  pierzu-sarif:
+    name: Pierzu code scanning
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Pierzu
+        run: cargo install --locked --git https://github.com/xurdegarpal/pierzu-analyzer pierzu-cli
+
+      - name: Write the SARIF report
+        run: pierzu check . --format sarif > pierzu.sarif
+
+      - name: Upload the report
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: pierzu.sarif
+          category: pierzu
+```
+
+A public repository does not need `actions: read`. A private repository needs it.
+
+GitHub shows each finding as an alert on its file and line. The message of the alert ends with the hint of the finding.
+Severity `Info` becomes `note`, `Warning` becomes `warning`, and `Error` becomes `error`. GitHub takes at most 25,000
+results in one report. When there are more, Pierzu keeps the most severe and writes a warning to the error output.
+
+### Show only what a pull request makes new
+
+With `--changed-since`, the SARIF report has only the new and worse findings. Each change that needs a person is an
+`error` of its own rule, for example `needs_human/pierzu_ignore`.
+
+Run this report only on pull requests, and give it its own category. GitHub replaces all the alerts of a category with
+each upload. Thus a report of a change in the category `pierzu` closes the alerts of the full report.
+
+Add `pull_request:` to the `on:` list of the workflow, then add this job:
+
+```yaml
+  pierzu-changes:
+    name: Pierzu changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Pierzu
+        run: cargo install --locked --git https://github.com/xurdegarpal/pierzu-analyzer pierzu-cli
+
+      - name: Write the SARIF report of the change
+        run: pierzu check . --changed-since origin/${{ github.base_ref }} --format sarif > pierzu.sarif
+
+      - name: Upload the report
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: pierzu.sarif
+          category: pierzu-changes
+```
+
+The check step gives exit code `1` for a new or worse finding that fails, and `3` for a change that needs a person. Then
+the job fails. `if: always()` makes the job upload the report also then.
+
 ## Fail the job when the health is low
 
 Add `--min-health` with a score from 1 to 100:

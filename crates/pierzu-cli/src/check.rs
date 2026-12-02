@@ -4,7 +4,10 @@ use crate::{print, tell};
 use clap::ValueEnum;
 use pierzu_core::{AnalyzedFile, BEST_SCORE, Finding, Health};
 use pierzu_lang::project_root;
-use pierzu_report::{Analysis, comparison_json, comparison_text, json, text};
+use pierzu_report::{
+    Analysis, SARIF_RESULT_LIMIT, comparison_json, comparison_sarif, comparison_text, json, sarif,
+    text,
+};
 use std::path::PathBuf;
 
 #[derive(clap::Args)]
@@ -28,6 +31,7 @@ pub struct Args {
 enum Format {
     Text,
     Json,
+    Sarif,
 }
 
 pub enum Outcome {
@@ -47,6 +51,10 @@ pub fn run(args: &Args) -> Result<Outcome, String> {
         Format::Text => Ok(comparison_text(report)),
         Format::Json => {
             comparison_json(report).map_err(|error| format!("cannot write JSON: {error}"))
+        }
+        Format::Sarif => {
+            warn_above_sarif_limit(report.regressions.len() + report.needs_human.len());
+            comparison_sarif(report).map_err(|error| format!("cannot write SARIF: {error}"))
         }
     })?;
     let score = match args.min_health {
@@ -80,8 +88,20 @@ fn whole_report(args: &Args) -> Result<(String, Health), String> {
     let report = match args.format {
         Format::Text => text(&analysis),
         Format::Json => json(&analysis).map_err(|error| format!("cannot write JSON: {error}"))?,
+        Format::Sarif => {
+            warn_above_sarif_limit(analysis.findings.len());
+            sarif(&analysis).map_err(|error| format!("cannot write SARIF: {error}"))?
+        }
     };
     Ok((report, health))
+}
+
+fn warn_above_sarif_limit(results: usize) {
+    if results > SARIF_RESULT_LIMIT {
+        eprintln!(
+            "pierzu: warning: {results} results; the SARIF report has the {SARIF_RESULT_LIMIT} most severe, the most that GitHub code scanning takes"
+        );
+    }
 }
 
 /// `score` is the health of the analyzed code, when it is known.

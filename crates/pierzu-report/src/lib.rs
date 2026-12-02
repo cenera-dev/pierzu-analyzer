@@ -1,11 +1,13 @@
-//! Reporters: turn an analysis result into text for people or JSON for tools.
+//! Reporters: turn an analysis result into text for people, or JSON or SARIF for tools.
 
 mod comparison;
 mod json;
+mod sarif;
 mod text;
 
 pub use comparison::{ComparedReport, NeedsHuman, comparison_text};
 pub use json::{comparison_json, json};
+pub use sarif::{SARIF_RESULT_LIMIT, comparison_sarif, sarif};
 pub use text::text;
 
 use pierzu_core::{Finding, Health, Severity};
@@ -21,6 +23,13 @@ pub struct Analysis<'a> {
     pub health: &'a Health,
     /// How many findings inline suppressions removed.
     pub suppressed: usize,
+}
+
+/// Every report for tools is pretty-printed JSON that ends with a line end.
+fn pretty_json(value: &impl serde::Serialize) -> serde_json::Result<String> {
+    let mut text = serde_json::to_string_pretty(value)?;
+    text.push('\n');
+    Ok(text)
 }
 
 fn counted(count: usize, noun: &str) -> String {

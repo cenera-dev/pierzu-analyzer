@@ -147,9 +147,7 @@ pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
         findings: regressions.iter().map(ComparedFinding::from).collect(),
         needs_human: report.needs_human,
     };
-    let mut text = serde_json::to_string_pretty(&output)?;
-    text.push('\n');
-    Ok(text)
+    crate::pretty_json(&output)
 }
 
 /// Pretty-printed JSON ending in a newline; no timestamps or machine paths, so the same code always gives the
@@ -172,9 +170,7 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
         files: analysis.health.files.iter().map(JsonFile::from).collect(),
         skipped: analysis.skipped,
     };
-    let mut text = serde_json::to_string_pretty(&output)?;
-    text.push('\n');
-    Ok(text)
+    crate::pretty_json(&output)
 }
 
 #[cfg(test)]

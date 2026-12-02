@@ -167,7 +167,7 @@ Arguments:
   <PATH>  A folder or a single file
 
 Options:
-      --format <FORMAT>            [default: text] [possible values: text, json]
+      --format <FORMAT>            [default: text] [possible values: text, json, sarif]
       --min-health <SCORE>         Exit with code 1 when the health of the analyzed code (of the whole project with --changed-since) is below this score, 1 to 100
       --changed-since <REFERENCE>  Report only what the working tree makes new or worse since the last commit in common with this branch, tag or full commit id: exit code 1 when there is something, 3 when a change needs a person (more suppressions, fewer tests, another pierzu.toml). Runs git: only for repositories you trust
   -h, --help                       Print help
