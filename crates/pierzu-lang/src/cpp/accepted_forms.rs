@@ -1,4 +1,4 @@
-//! Small valid forms where one word confuses the grammar, which reads everything around it as it is.
+//! Small valid forms that confuse the grammar, which reads everything around them as it is.
 
 use crate::walk::{descendants, has_parent_of_kind};
 use tree_sitter::Node;
@@ -18,19 +18,30 @@ const BUILTIN_TYPE_WORDS: &[&str] = &[
 ];
 
 pub(super) fn is_accepted_form(error: Node, around: Node, source: &str) -> bool {
-    if is_in_type_of_typeid(around, source) {
-        return true;
+    is_in_type_of_typeid(around, source)
+        || if error.is_missing() {
+            is_accepted_missing_word(error, around)
+        } else {
+            has_accepted_shape(error, around) || has_accepted_text(error, around, source)
+        }
+}
+
+fn is_accepted_missing_word(missing: Node, around: Node) -> bool {
+    match missing.kind() {
+        "identifier" => is_class_instantiation(around),
+        "field_identifier" => is_unnamed_bit_field(missing, around),
+        _ => false,
     }
-    if error.is_missing() {
-        return match error.kind() {
-            "identifier" => is_class_instantiation(around),
-            "field_identifier" => is_unnamed_bit_field(error, around),
-            _ => false,
-        };
-    }
+}
+
+fn has_accepted_shape(error: Node, around: Node) -> bool {
     is_initialized_bit_field(error, around)
         || is_using_pack(error, around)
         || is_pack_of_braced_values(error, around)
+}
+
+fn has_accepted_text(error: Node, around: Node, source: &str) -> bool {
+    is_declaration_in_arguments(error, around, source)
         || is_operator_name_in_call(error, around, source)
         || is_scope_after_typename(error, around, source)
 }
@@ -85,6 +96,49 @@ fn is_pack_of_braced_values(error: Node, list: Node) -> bool {
         && children_kinds(error) == ["..."]
         && is_previous_code(error, "initializer_list")
         && next_code(error).is_some_and(|next| matches!(next.kind(), "," | "}" | ")"))
+}
+
+/// `TEXT_OF(bool flag)`: a declaration as the argument of what can be a macro. Only words, so no code can hide in the
+/// error. A name must stand next to them: a type alone, as in `f(int)`, is more often a call written wrong.
+fn is_declaration_in_arguments(error: Node, around: Node, source: &str) -> bool {
+    if !is_in_arguments_of_possible_macro(around, source) {
+        return false;
+    }
+    let children = children_kinds(error).len();
+    let has_name = children > 1
+        || previous_code(error).is_some_and(is_word)
+        || next_code(error).is_some_and(is_word);
+    children > 0
+        && has_name
+        && descendants(error).all(|node| {
+            node.child_count() > 0 || is_word(node) || matches!(node.kind(), "::" | "comment")
+        })
+}
+
+/// `around` is the argument list of a call by a plain name, or an expression in it.
+fn is_in_arguments_of_possible_macro(around: Node, source: &str) -> bool {
+    let arguments = if around.kind() == "binary_expression" {
+        around.parent()
+    } else {
+        Some(around)
+    };
+    // `typeid` takes a type, not a declaration, and is never a macro.
+    arguments
+        .filter(|arguments| arguments.kind() == "argument_list")
+        .and_then(|arguments| arguments.parent())
+        .and_then(|call| call.child_by_field_name("function"))
+        .is_some_and(|name| name.kind() == "identifier" && &source[name.byte_range()] != "typeid")
+}
+
+fn is_word(node: Node) -> bool {
+    matches!(
+        node.kind(),
+        "identifier"
+            | "type_identifier"
+            | "namespace_identifier"
+            | "qualified_identifier"
+            | "primitive_type"
+    )
 }
 
 /// What the tree shows as a call has something between the name and the arguments.
@@ -183,10 +237,13 @@ fn is_next_code(node: Node, kind: &str) -> bool {
     next_code(node).is_some_and(|next| next.kind() == kind)
 }
 
-fn is_previous_code(node: Node, kind: &str) -> bool {
+fn previous_code(node: Node) -> Option<Node> {
     std::iter::successors(node.prev_sibling(), Node::prev_sibling)
         .find(|sibling| sibling.kind() != "comment")
-        .is_some_and(|previous| previous.kind() == kind)
+}
+
+fn is_previous_code(node: Node, kind: &str) -> bool {
+    previous_code(node).is_some_and(|previous| previous.kind() == kind)
 }
 
 pub(super) fn children_kinds<'tree>(node: Node<'tree>) -> Vec<&'tree str> {
@@ -306,6 +363,33 @@ mod tests {
             ],
             true,
         );
+    }
+
+    #[test]
+    fn a_declaration_as_the_argument_of_a_macro_is_not_a_parse_error() {
+        let with_macro = |code: &str| format!("#define TEXT_OF(...) #__VA_ARGS__\n{code}");
+        let accepted = [
+            "const char* a = TEXT_OF(bool flag);",
+            "const char* a = TEXT_OF(f(int count));",
+            "const char* a = TEXT_OF(f(unsigned long count));",
+            "const char* a = TEXT_OF(f(Name value));",
+            "const char* a = TEXT_OF(f(n::Name value));",
+            "const char* a = TEXT_OF(f(const Name& value));",
+            "const char* a = TEXT_OF(f(Name* value, int other));",
+            "int h() { return sizeof(TEXT_OF(bool flag)); }",
+        ]
+        .map(with_macro);
+        assert_errors(&accepted.each_ref().map(String::as_str), false);
+        let rejected = [
+            "const char* a = TEXT_OF(if (a) { abort(); });",
+            "const char* a = TEXT_OF(name @ other);",
+            "const char* a = TEXT_OF(f(int /* count */));",
+            "const char* a = TEXT_OF({Name value});",
+            "int g() { return obj.f(Name value); }",
+            "int g() { return typeid(Name value); }",
+        ]
+        .map(with_macro);
+        assert_errors(&rejected.each_ref().map(String::as_str), true);
     }
 
     #[test]
