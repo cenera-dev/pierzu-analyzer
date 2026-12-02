@@ -30,6 +30,7 @@ pub(super) fn is_accepted_form(error: Node, around: Node, source: &str) -> bool 
     }
     is_initialized_bit_field(error, around)
         || is_using_pack(error, around)
+        || is_pack_of_braced_values(error, around)
         || is_operator_name_in_call(error, around, source)
         || is_scope_after_typename(error, around, source)
 }
@@ -76,6 +77,14 @@ fn is_using_pack(error: Node, using: Node) -> bool {
         && children_kinds(error) == ["..."]
         && is_previous_code(error, "qualified_identifier")
         && is_next_code(error, ";")
+}
+
+/// `items{{p}...}`, `f({p}...)`: the `...` after a value in braces.
+fn is_pack_of_braced_values(error: Node, list: Node) -> bool {
+    matches!(list.kind(), "initializer_list" | "argument_list")
+        && children_kinds(error) == ["..."]
+        && is_previous_code(error, "initializer_list")
+        && next_code(error).is_some_and(|next| matches!(next.kind(), "," | "}" | ")"))
 }
 
 /// What the tree shows as a call has something between the name and the arguments.
@@ -275,6 +284,25 @@ mod tests {
             &[
                 "struct O : T { using T::x ... ...; };",
                 "struct O : T { using ...; };",
+            ],
+            true,
+        );
+    }
+
+    #[test]
+    fn a_pack_of_values_in_braces_is_not_a_parse_error() {
+        let member = "struct Item { int value; };\ntemplate <class... P> struct Holder {\n  \
+                      Holder(P... p) : items{{p}...} {}\n  Item items[sizeof...(P)];\n};";
+        let local = "struct Item { int value; };\ntemplate <class... P> int count(P... p) {\n  \
+                     Item items[]{{p}..., {0}};\n  return sizeof items;\n}";
+        let commented = local.replace("{p}..., {0}", "{p} /* each */ ...");
+        let call = "struct Item { int value; };\nint f(Item a, Item b) { return a.value + b.value; }\n\
+                    template <class... P> int h(P... p) { return f({p}...); }";
+        assert_errors(&[member, local, &commented, call], false);
+        assert_errors(
+            &[
+                "int f() { int a[]{{1}... ...}; return 0; }",
+                "int f() { int a[]{...}; return 0; }",
             ],
             true,
         );
