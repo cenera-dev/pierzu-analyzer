@@ -69,6 +69,8 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a pointer to a member of a template with `<`, `<<` or braces in its arguments: `int V<1 << 2, int S::*>::*member`
 - a macro before an explicit instantiation with `extern`: `MYLIB_API extern template class S<int>;`. `ignored_macros` does
   not change it. Pierzu can then miss the next function.
+- a cast to `decltype(...)` in an expression other than a value or a calculation such as `decltype(n)(n) + 1`. Examples:
+  `decltype(s)(s).size()`, `decltype(n)()`, `decltype(n){n}`, `decltype(n)(n) ? a : b`
 - an enumerator directly after a preprocessor line in an enum: `#undef X` and then `COUNT` on the next line
 - a `#define` without a value, or an empty `#pragma`, with a space at its end. Delete the space.
 - a preprocessor line with `/*` in a string or in a `//` comment: `#define FILES "src/*.h"`

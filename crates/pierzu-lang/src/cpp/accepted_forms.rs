@@ -60,6 +60,25 @@ fn has_accepted_shape(error: Node, around: Node) -> bool {
     is_initialized_bit_field(error, around)
         || is_using_pack(error, around)
         || is_pack_of_braced_values(error, around)
+        || is_cast_to_decltype(error)
+}
+
+/// `decltype(S::m)(value)`: the type is read as an error before the value in parentheses, which is the leftmost
+/// operand of what follows, as in `decltype(S::m)(value) + 1`.
+fn is_cast_to_decltype(error: Node) -> bool {
+    let first_operand = || {
+        std::iter::successors(next_code(error), |value| {
+            if value.kind() == "binary_expression" {
+                value.child(0)
+            } else {
+                None
+            }
+        })
+        .last()
+    };
+    children_kinds(error) == ["decltype"]
+        && error.child(0).is_some_and(|child| child.is_named())
+        && first_operand().is_some_and(|value| value.kind() == "parenthesized_expression")
 }
 
 fn has_accepted_text(error: Node, around: Node, source: &str) -> bool {
@@ -382,6 +401,25 @@ mod tests {
             &[
                 "int f() { int a[]{{1}... ...}; return 0; }",
                 "int f() { int a[]{...}; return 0; }",
+            ],
+            true,
+        );
+    }
+
+    #[test]
+    fn a_cast_to_a_decltype_is_not_a_parse_error() {
+        assert_errors(
+            &["struct Holder { long number; };\nlong make(int n) {\n  \
+               auto a = decltype(Holder::number)(n);\n  long b = decltype(Holder::number)(n) + 1 + 2;\n  \
+               Holder h{.number = decltype(Holder::number)(n)};\n  \
+               return a + b + h.number + decltype(a) /* cast */ (2);\n}"],
+            false,
+        );
+        assert_errors(
+            &[
+                "struct Holder { long number; };\nlong make() { return decltype(Holder::number); }",
+                "long make(long n) { return decltype(n) + (n); }",
+                "long make(long n) { return decltype(n) * (n) + 1; }",
             ],
             true,
         );
