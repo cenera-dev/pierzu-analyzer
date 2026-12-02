@@ -3,6 +3,7 @@
 use super::file_pairs;
 use super::unit_text::{self, TextHash};
 use crate::{AnalyzedFile, RepoPath, Unit, UnitKind};
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
 /// A place in the change.
@@ -32,7 +33,7 @@ pub fn became_test_code(
         })
         .collect();
     let hashes = |files: &[AnalyzedFile]| -> Vec<Vec<TextHash>> {
-        files.iter().map(unit_text::code_hashes).collect()
+        files.par_iter().map(unit_text::code_hashes).collect()
     };
     let (base_hashes, change_hashes) = (hashes(base), hashes(change));
     let mut moved = moved_functions([base, change], [&base_hashes, &change_hashes], had_findings);
