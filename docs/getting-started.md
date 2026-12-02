@@ -130,8 +130,9 @@ File paths in the report are always relative to the root of the git repository. 
 | Code | Meaning |
 |---|---|
 | `0` | Pierzu did the check, and the health is not below `--min-health`. Without that option, the findings do not change the exit code. |
-| `1` | The health is below `--min-health`. |
+| `1` | The health is below `--min-health`. With `--changed-since`, also: the change adds or makes worse a finding with severity `Warning` or `Error`. |
 | `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, or no files to analyze. |
+| `3` | Only with `--changed-since`: a change needs a person. See [Checking a change](checking-a-change.md). |
 
 Examples of exit code `2`:
 
@@ -166,9 +167,10 @@ Arguments:
   <PATH>  A folder or a single file
 
 Options:
-      --format <FORMAT>     [default: text] [possible values: text, json]
-      --min-health <SCORE>  Exit with code 1 when the health of the analyzed code is below this score, 1 to 100
-  -h, --help                Print help
+      --format <FORMAT>            [default: text] [possible values: text, json]
+      --min-health <SCORE>         Exit with code 1 when the health of the analyzed code (of the whole project with --changed-since) is below this score, 1 to 100
+      --changed-since <REFERENCE>  Report only what the working tree makes new or worse since the last commit in common with this branch, tag or full commit id: exit code 1 when there is something, 3 when a change needs a person (more suppressions, fewer tests, another pierzu.toml). Runs git: only for repositories you trust
+  -h, --help                       Print help
 ```
 
 This output is from Windows, so the program name is `pierzu.exe`. On Linux and macOS, it is `pierzu`.
@@ -176,5 +178,6 @@ This output is from Windows, so the program name is `pierzu.exe`. On Linux and m
 ## Next steps
 
 - [Reading the report](reading-the-report.md)
+- [Checking a change](checking-a-change.md)
 - [Known limits](known-limits.md)
 - [Continuous integration](continuous-integration.md)

@@ -73,9 +73,28 @@ correct.
 Code that Pierzu cannot read does not lower the health. Look for `unreadable_code` and for the warnings about files that
 Pierzu cannot read.
 
+## Check your own branch before you merge
+
+Use this only for branches of people that you trust. Get the full history, because Pierzu needs the commit in common:
+
+```yaml
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the change
+        run: pierzu check . --changed-since origin/main
+```
+
+The job fails with exit code `1` when the branch adds a finding. It fails with exit code `3` when a change needs a person,
+for example a new `pierzu-ignore` comment. A reviewer then reads the lines with `needs a human` and decides.
+[Checking a change](checking-a-change.md) shows the output.
+
 ## When the job fails
 
 Pierzu gives exit code `1` when the health is below `--min-health`.
+
+With `--changed-since`, Pierzu gives exit code `1` for a new or worse finding and `3` for a change that needs a person.
 
 Pierzu gives exit code `2` when it cannot do the check, for example for a bad `pierzu.toml`. Read the message that
 starts with `pierzu:`. For a bad argument, for example `--min-health 0`, the message starts with `error:`.

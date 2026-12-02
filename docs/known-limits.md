@@ -12,12 +12,29 @@ Pierzu did not measure part of the file. Thus the health score can be too high.
 
 Do not use Pierzu to decide if a pull request can be merged:
 
-- Without `--min-health`, the findings do not change the exit code.
+- Without `--min-health` or `--changed-since`, the findings do not change the exit code.
 - Code that Pierzu cannot read does not lower the health score. A file with such code can have a health of 100.
 - The pull request can change `pierzu.toml` and switch metrics off.
 
 Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/baseline.json`. Delete the file. If your CI used exit code
 `1`, it does not fail now. Use `--min-health`.
+
+## Checking a change
+
+`--changed-since` helps a reviewer. These changes are not shown:
+
+- A change that switches off a lint for the whole crate in `Cargo.toml`, or a check in `.clang-tidy`.
+- Rust tests that a `macro_rules!` macro writes, and the cases of `rstest` or `test_case`.
+- A test switched off with a `cfg` condition other than `cfg(any())`.
+- One test switched off and another test switched on in the same change. The number of skipped tests does not change.
+- One test deleted and another test added in the same change, or a test renamed and emptied. The number of tests does
+  not change.
+- A whole Google Test suite disabled with `DISABLED_` in the name of the suite.
+- A file that moves into an ignored folder and changes in the same change.
+- A function that moves into test code and changes in the same change.
+- Code without findings that is no longer analyzed. It hides no finding now.
+
+In a repository that uses Git LFS, a file in LFS gives exit code `2`. List it in `ignore` in `pierzu.toml`.
 
 ## Projects that you do not trust
 

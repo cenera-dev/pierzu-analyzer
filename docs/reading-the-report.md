@@ -249,6 +249,28 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `lines_of_code` | The lines of production code: lines with code, without blank lines, comments and test code. |
 | `score` | The health of the file, 1 to 100. |
 
+## The JSON report of a change
+
+With `--changed-since`, the JSON report has other fields. [Checking a change](checking-a-change.md#the-json-report) shows
+an example. `summary` and `files` are not in it.
+
+| Field | Meaning |
+|---|---|
+| `comparison.reference` | The reference that you gave, for example `main`. |
+| `comparison.base` | The full id of the commit in common. |
+| `comparison.new` | The number of findings that the change adds. |
+| `comparison.worse` | The number of findings that the change makes worse. |
+| `comparison.failing` | The number of those findings with severity `Warning` or `Error`. They give exit code `1`. |
+| `comparison.information` | The number of those findings with severity `Info`. |
+| `findings[].status` | `"new"` or `"worse"`. |
+| `findings[].base_value` | The value before the change, or `null` for a new finding or when there is no single value. |
+| `needs_human[].kind` | What the change does, for example `pierzu_ignore`. [Checking a change](checking-a-change.md#changes-that-a-person-must-look-at) lists the kinds. |
+| `needs_human[].file` | The path relative to the repository root. |
+| `needs_human[].line` | The line, starting at 1. It is `0` for the whole file. |
+| `needs_human[].message` | The same message as in the text report. |
+
+The other fields of `findings[]` are the same as in the full report.
+
 ## Use the JSON report in a script
 
 Example: show the findings with severity `Error`. This example uses `jq`:

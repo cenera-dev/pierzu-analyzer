@@ -1,0 +1,227 @@
+# Checking a change
+
+This page shows how to check only what your change makes new or worse. Use it before you merge a branch.
+
+Example: your project has old findings. You do not want to fix them now. You want to know if your branch adds a new problem.
+
+## Check your branch
+
+Go to the folder of the repository. Type this command:
+
+```sh
+pierzu check . --changed-since main
+```
+
+Pierzu finds the last commit that your branch and `main` have in common. Pierzu analyzes the code of that commit and the code
+in your working tree. Then it shows only the findings that are new or worse.
+
+When your change adds no problem, the output is one line:
+
+```text
+0 findings new or worse than main (1955a0ec20)
+```
+
+The exit code is `0`. The text in parentheses is the start of the id of the commit in common.
+
+## Find what your change made worse
+
+Example: you add a country to `shipping_cost`. The function gets more `if` statements.
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+src/orders.rs:1: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 15 (threshold 15), new
+src/orders.rs:1: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
+2 findings new or worse than main (1955a0ec20)
+```
+
+The exit code is `1`. Each line is a finding, as in the full report. The word at the end tells what changed:
+
+| End of the line | Meaning |
+|---|---|
+| `new` | The code before your change did not have this finding. |
+| `was 12` | The finding was there before, with the value 12. Now the value is higher. |
+| `more than before` | The finding was there before. Your change adds more of the same, for example more clones. |
+
+Pierzu does not show old findings that your change did not touch. A function that you only move or rename keeps its old
+findings, and they are not new.
+
+To fix the problem, make the function simpler. Then do the check again.
+
+## Changes that a person must look at
+
+Some changes can hide a problem instead of fixing it. Pierzu shows them, and the exit code is `3`.
+
+Example: you put a `pierzu-ignore` comment on `shipping_cost` and you skip a test:
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+src/orders.rs:2: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
+src/orders.rs:34: Warning skipped_tests orders: test `heavy_costs_more` is skipped, new
+src/orders.rs:1: needs a human: a `pierzu-ignore` comment more: `pierzu-ignore cognitive_complexity: one table of prices`
+src/orders.rs:34: needs a human: a test more is skipped: `heavy_costs_more`
+2 findings new or worse than main (1955a0ec20)
+2 changes that a person has to look at
+```
+
+A line with `needs a human` is not an error. It tells a reviewer where to look. The reviewer decides if the change is
+correct.
+
+Pierzu shows these changes:
+
+| Kind in JSON | What the change does |
+|---|---|
+| `pierzu_ignore` | It adds a `pierzu-ignore` comment. |
+| `lint_suppression` | It switches off a lint or a compiler warning, for example `#[allow(dead_code)]` or `#pragma warning(disable: 4996)`. |
+| `skipped_test` | It skips one more test, for example with `#[ignore]` or `DISABLED_`. |
+| `removed_test` | It removes a test, or switches a test off with `#[cfg(any())]` or `#if 0`. |
+| `configuration` | It adds, deletes or changes `pierzu.toml`. |
+| `no_longer_analyzed` | A file with findings is still in the project, but Pierzu does not analyze it now. Example: you add it to `.gitignore`, mark it `@generated`, give it an extension that Pierzu does not read, or move it into a folder that `pierzu.toml` ignores. |
+| `became_test_code` | Code with findings moves into test code, for example into `tests/` or into a `#[cfg(test)]` module. Most metrics do not measure test code. |
+
+Pierzu counts. A change that moves a `pierzu-ignore` comment or a test to a different file is not shown. A test that
+you rename is not shown.
+
+### A change to `pierzu.toml`
+
+Example: you raise a threshold.
+
+```toml
+[metrics.cyclomatic_complexity]
+warn = 30
+```
+
+```text
+pierzu.toml: needs a human: it is new; it counts from the next comparison, once it is on the reference
+```
+
+Pierzu uses the `pierzu.toml` of the commit in common for both sides. Thus your new threshold does not hide a finding of
+your own change. The new threshold counts after you merge it.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | The change adds no finding that fails, and no change needs a person. |
+| `1` | The change adds or makes worse a finding with severity `Warning` or `Error`. |
+| `2` | Pierzu could not do the comparison. Read the message that starts with `pierzu:`. |
+| `3` | A change needs a person. Pierzu gives `3` also when there are findings, because a reviewer must look first. |
+
+Findings with severity `Info` are shown, but they do not fail:
+
+```text
+1 more only for information
+```
+
+### Exit code 2
+
+Examples:
+
+```sh
+pierzu check . --changed-since nothing
+```
+
+```text
+pierzu: "nothing" is not a commit of this repository; write HEAD, a branch, a tag or a full id, and ~2 or ^1 for a parent
+```
+
+Pierzu also gives `2` in these cases:
+
+- The folder is not in a git repository.
+- The repository is a shallow clone. Get the full history, for example with `git fetch --unshallow`.
+- There are unmerged files. Resolve the conflicts first.
+- A file is in Git LFS. Pierzu cannot compare it. List it in `ignore` in `pierzu.toml`, and merge that change first.
+- Pierzu cannot read a file of the commit in common.
+
+## What Pierzu compares
+
+- The change is everything in your working tree: commits on your branch, staged files, files that are not staged, and new
+  files that git does not ignore.
+- The reference can be `HEAD`, a branch, a remote branch such as `origin/main`, a tag, or a full commit id. Add `~1` or `^2`
+  for a parent.
+- Pierzu reads the files of the commit in common from what git stores. It does not change your working tree or your
+  repository.
+- Line ends do not change the result. A file with CRLF and the same file with LF are equal.
+
+## Check one folder
+
+Give a folder instead of `.`:
+
+```sh
+pierzu check src/orders --changed-since main
+```
+
+Pierzu still analyzes the whole project, because a clone can be in two folders. It shows only the findings and the
+changes in `src/orders`.
+
+## Fail on low health too
+
+Add `--min-health`:
+
+```sh
+pierzu check . --changed-since main --min-health 80
+```
+
+With `--changed-since`, the health is the health of the whole project after your change. Exit code `3` has priority over
+`1`.
+
+## The JSON report
+
+Add `--format json`:
+
+```sh
+pierzu check . --changed-since main --format json
+```
+
+```json
+{
+  "version": 9,
+  "tool_version": "0.1.0",
+  "comparison": {
+    "reference": "main",
+    "base": "1955a0ec20932c9ec31b0ec65a5261226486e6de",
+    "new": 2,
+    "worse": 0,
+    "failing": 2,
+    "information": 0
+  },
+  "findings": [
+    {
+      "metric": "cyclomatic_complexity",
+      "metric_version": 1,
+      "file": "src/orders.rs",
+      "line": 2,
+      "unit": "orders::shipping_cost",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e",
+      "status": "new",
+      "base_value": null
+    }
+  ],
+  "needs_human": [
+    {
+      "kind": "pierzu_ignore",
+      "file": "src/orders.rs",
+      "line": 1,
+      "message": "a `pierzu-ignore` comment more: `pierzu-ignore cognitive_complexity: one table of prices`"
+    }
+  ]
+}
+```
+
+This example shows 1 of the 2 findings and 1 of the 2 changes. [Reading the report](reading-the-report.md#the-json-report-of-a-change)
+explains the fields.
+
+## Before you use it
+
+- Pierzu runs `git` in the repository. Use `--changed-since` only in repositories that you trust.
+- `--changed-since` helps a reviewer. It does not replace the reviewer. [Known limits](known-limits.md#checking-a-change)
+  lists the changes that Pierzu does not see.
