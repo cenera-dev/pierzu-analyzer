@@ -19,7 +19,8 @@ pub struct ComparedReport<'a> {
 /// A change that a person has to look at.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct NeedsHuman {
-    /// `pierzu_ignore`, `configuration`, `removed_test`, `skipped_test` or `lint_suppression`.
+    /// `pierzu_ignore`, `configuration`, `removed_test`, `skipped_test`, `lint_suppression`, `no_longer_analyzed` or
+    /// `became_test_code`.
     pub kind: &'static str,
     pub file: String,
     /// 1-based; 0 for the whole file.

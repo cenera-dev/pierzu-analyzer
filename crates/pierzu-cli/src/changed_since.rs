@@ -2,8 +2,9 @@
 
 use crate::analysis::{Analyzed, analyze_project};
 use crate::marks::marks;
+use crate::no_longer_analyzed::no_longer_analyzed;
 use pierzu_config::Config;
-use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, RepoPath, compare_shown};
+use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Export, Index, NotFiles, Repository};
 use pierzu_lang::{language_for_path, project_root};
@@ -51,10 +52,13 @@ pub fn compare_with(
     check_lfs(base.files(), change.files())?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
     check_has_code(path, &shown, [&base, &change], is_shown)?;
-    let regressions = compare_shown(&base.code(), &change.code(), |finding| {
-        is_shown(finding.file())
-    });
-    let needs_human = changes_for_a_human(export.path(), &root, [&base, &change], is_shown)?;
+    let regressions = compare_shown(&base.code(), &change.code(), |one| is_shown(one.file()));
+    let needs_human = changes_for_a_human(
+        [export.path(), &root],
+        [&base, &change],
+        (&export.ids, &index),
+        is_shown,
+    )?;
     let report = ComparedReport {
         needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
@@ -125,14 +129,59 @@ fn check_has_code(
     ))
 }
 
+/// Production code with findings in the base that is test code now.
+fn made_test_code(
+    [base, change]: [&Side; 2],
+    (in_units, in_files): (&HashSet<(&RepoPath, &str)>, &HashSet<&RepoPath>),
+    is_shown: impl Fn(&RepoPath) -> bool,
+) -> Vec<NeedsHuman> {
+    let had_findings = |file: &RepoPath, unit: Option<&str>| {
+        unit.map_or(in_files.contains(file), |unit| {
+            in_units.contains(&(file, unit))
+        })
+    };
+    pierzu_core::became_test_code(base.files(), change.files(), had_findings)
+        .into_iter()
+        .filter(|place| is_shown(&place.file))
+        .map(|place| NeedsHuman {
+            kind: "became_test_code",
+            file: place.file.as_str().to_owned(),
+            line: place.line,
+            message: format!(
+                "{} was production code and is test code now, which most metrics leave out",
+                place.what
+            ),
+        })
+        .collect()
+}
+
 /// Those of the configuration, and those in the files shown.
 fn changes_for_a_human(
-    base_root: &Path,
-    root: &Path,
+    [base_root, root]: [&Path; 2],
     [base, change]: [&Side; 2],
+    (base_ids, index): (&HashMap<String, String>, &Index),
     is_shown: impl Fn(&RepoPath) -> bool,
 ) -> Result<Vec<NeedsHuman>, String> {
     let mut needs_human = configuration_change(base_root, root)?;
+    let findings = &base.analyzed.findings;
+    let in_units: HashSet<(&RepoPath, &str)> = findings
+        .iter()
+        .map(|one| (one.file(), one.unit()))
+        .collect();
+    let in_files: HashSet<&RepoPath> = findings.iter().map(Finding::file).collect();
+    // A file or a function without findings hides none when it is no longer analyzed.
+    let is_reported = |path: &RepoPath| is_shown(path) && in_files.contains(path);
+    needs_human.extend(no_longer_analyzed(
+        [base_root, root],
+        [base.files(), change.files()],
+        (base_ids, index),
+        is_reported,
+    ));
+    needs_human.extend(made_test_code(
+        [base, change],
+        (&in_units, &in_files),
+        &is_shown,
+    ));
     let (mut before, after) = (marks(base.files()), marks(change.files()));
     // Where the parser reads less than in the base, the tests it no longer reads are not gone: the unreadable code fails.
     let reads_less = |file: &RepoPath| {

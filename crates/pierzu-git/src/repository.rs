@@ -2,7 +2,7 @@ use crate::TemporaryFolder;
 use crate::command::{Git, GitError};
 use crate::export_path::can_be_written;
 use crate::reference::Reference;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
@@ -51,6 +51,8 @@ impl NotFiles {
 pub struct Export {
     folder: TemporaryFolder,
     pub not_files: NotFiles,
+    /// The id of the content of each file of the commit, by path.
+    pub ids: HashMap<String, String>,
 }
 
 impl Export {
@@ -64,17 +66,39 @@ impl Export {
 #[derive(Debug)]
 pub struct Index {
     pub not_files: NotFiles,
+    /// Its files, from the root, with `/`.
+    pub files: Vec<IndexFile>,
     pub has_conflicts: bool,
 }
 
+#[derive(Debug)]
+pub struct IndexFile {
+    pub path: String,
+    /// The id of its content, as in a commit.
+    pub id: String,
+}
+
+/// A line of `ls-tree` (`<mode> <type> <id>`) or of `ls-files --stage` (`<mode> <id> <stage>`).
 struct Entry<'output> {
     mode: &'output [u8],
-    /// The id of the content in a commit, the stage in an index.
-    last: &'output [u8],
+    second_field: &'output [u8],
+    third_field: &'output [u8],
     path: &'output [u8],
 }
 
-impl Entry<'_> {
+impl<'output> Entry<'output> {
+    fn content_id_in_commit(&self) -> &'output [u8] {
+        self.third_field
+    }
+
+    fn content_id_in_index(&self) -> &'output [u8] {
+        self.second_field
+    }
+
+    fn stage_in_index(&self) -> &'output [u8] {
+        self.third_field
+    }
+
     fn is_file(&self) -> bool {
         self.mode != SUBMODULE && self.mode != SYMBOLIC_LINK
     }
@@ -171,7 +195,7 @@ impl Repository {
                 if !can_be_written(path) {
                     return Err(GitError::Path(path.to_owned()));
                 }
-                files.push((path, utf8(entry.last)?));
+                files.push((path, utf8(entry.content_id_in_commit())?));
             }
         }
         let ids: String = files.iter().map(|(_, id)| format!("{id}\n")).collect();
@@ -193,8 +217,13 @@ impl Repository {
             })?;
         }
         std::fs::create_dir(folder.path().join(".git")).map_err(GitError::TemporaryFiles)?;
+        let ids = entries.iter().filter(|entry| entry.is_file()).map(|entry| {
+            let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+            (text(entry.path), text(entry.content_id_in_commit()))
+        });
         Ok(Export {
             folder,
+            ids: ids.collect(),
             not_files: NotFiles::of(&entries),
         })
     }
@@ -204,7 +233,15 @@ impl Repository {
         let entries = entries(&output)?;
         Ok(Index {
             not_files: NotFiles::of(&entries),
-            has_conflicts: entries.iter().any(|entry| entry.last != b"0"),
+            files: entries
+                .iter()
+                .filter(|entry| entry.is_file())
+                .map(|entry| IndexFile {
+                    path: String::from_utf8_lossy(entry.path).into_owned(),
+                    id: String::from_utf8_lossy(entry.content_id_in_index()).into_owned(),
+                })
+                .collect(),
+            has_conflicts: entries.iter().any(|entry| entry.stage_in_index() != b"0"),
         })
     }
 
@@ -220,12 +257,15 @@ fn entries(output: &[u8]) -> Result<Vec<Entry<'_>>, GitError> {
     while !rest.is_empty() {
         let (line, after) = split_at_byte(rest, 0).ok_or_else(|| unexpected("ls", rest))?;
         let (about, path) = split_at_byte(line, b'\t').ok_or_else(|| unexpected("ls", line))?;
-        let (mode, _) = split_at_byte(about, b' ').ok_or_else(|| unexpected("ls", line))?;
-        let last = about
-            .rsplit(|&byte| byte == b' ')
-            .next()
-            .unwrap_or_default();
-        entries.push(Entry { mode, last, path });
+        let mut fields = about.split(|&byte| byte == b' ');
+        let mut next = || fields.next().ok_or_else(|| unexpected("ls", line));
+        let (mode, second_field, third_field) = (next()?, next()?, next()?);
+        entries.push(Entry {
+            mode,
+            second_field,
+            third_field,
+            path,
+        });
         rest = after;
     }
     Ok(entries)

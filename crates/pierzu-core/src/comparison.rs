@@ -1,5 +1,6 @@
 //! What a change makes new or worse, from the analysis of the code before it (the base) and after it.
 
+mod became_test_code;
 mod block_counts;
 mod clone_groups;
 mod file_pairs;
@@ -8,6 +9,7 @@ mod similarity;
 mod unit_pairs;
 mod unit_text;
 
+pub use became_test_code::{MadeTestCode, became_test_code};
 pub use block_counts::BlockCounts;
 pub use needs_human::{Mark, MarkKind, needs_human};
 

@@ -7,5 +7,5 @@ mod repository;
 mod temporary_folder;
 
 pub use command::GitError;
-pub use repository::{Commit, Export, Index, NotFiles, Repository};
+pub use repository::{Commit, Export, Index, IndexFile, NotFiles, Repository};
 pub use temporary_folder::TemporaryFolder;

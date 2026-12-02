@@ -1,6 +1,6 @@
 //! The text of units, to see whether two are the same.
 
-use crate::{AnalyzedFile, UnitKind};
+use crate::{AnalyzedFile, Unit, UnitKind};
 use sha1::{Digest, Sha1};
 use std::ops::Range;
 use tree_sitter::{Node, Tree};
@@ -11,13 +11,23 @@ pub(super) type TextHash = [u8; 20];
 
 /// The hashes of the units of `file`, in their order.
 pub(super) fn hashes(file: &AnalyzedFile) -> Vec<TextHash> {
+    hashes_of(file, |unit| unit.bytes.clone())
+}
+
+/// As `hashes`, but of the code alone: without the attributes and comments above it.
+pub(super) fn code_hashes(file: &AnalyzedFile) -> Vec<TextHash> {
+    hashes_of(file, |unit| unit.node_bytes.clone())
+}
+
+fn hashes_of(file: &AnalyzedFile, bytes: impl Fn(&Unit) -> Range<usize>) -> Vec<TextHash> {
     let source = file.parsed().source();
     let pieces = pieces(file.parsed().tree(), source.len());
     file.units()
         .iter()
         .map(|unit| {
-            let from = pieces.partition_point(|piece| piece.start < unit.bytes.start);
-            let to = pieces.partition_point(|piece| piece.start < unit.bytes.end);
+            let bytes = bytes(unit);
+            let from = pieces.partition_point(|piece| piece.start < bytes.start);
+            let to = pieces.partition_point(|piece| piece.start < bytes.end);
             let mut hasher = Sha1::new();
             // A file with one function has the text of that function.
             hasher.update([u8::from(unit.kind == UnitKind::File)]);

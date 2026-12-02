@@ -997,6 +997,169 @@ fn a_test_written_in_a_comment_of_production_code_is_not_skipped() {
 }
 
 #[test]
+fn a_file_that_is_not_analyzed_any_more_needs_a_human() {
+    let bad = function("f", COMPLEX);
+    let sandbox = Sandbox::new(&[("src/a.rs", &bad), ("src/b.rs", "fn g() {}\n")]);
+    sandbox.write(".gitignore", "src/a.rs\n");
+    let expected = (3, vec!["src/a.rs".to_owned()]);
+    assert_eq!(needs_human(&sandbox), expected.clone(), "ignored");
+    sandbox.remove(".gitignore");
+    sandbox.write("src/a.rs", &format!("// @generated\n{bad}"));
+    assert_eq!(needs_human(&sandbox), expected.clone(), "generated");
+    sandbox.remove("src/a.rs");
+    sandbox.write("src/a.txt", &bad);
+    assert_eq!(needs_human(&sandbox), expected.clone(), "another extension");
+    sandbox.remove("src/a.txt");
+    sandbox.write("src/a.rs.bak", &bad);
+    assert_eq!(needs_human(&sandbox), expected, "an extension more");
+    sandbox.remove("src/a.rs.bak");
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "deleted");
+}
+
+#[test]
+fn production_code_that_becomes_test_code_needs_a_human() {
+    let bad = function("f", COMPLEX);
+    let sandbox = Sandbox::new(&[("src/a.rs", &bad), ("src/b.rs", "fn g() {}\n")]);
+    sandbox.remove("src/a.rs");
+    sandbox.write("tests/a.rs", &bad);
+    let (code, lines) = needs_human(&sandbox);
+    assert_eq!(code, 3);
+    assert!(
+        lines.iter().all(|line| line.starts_with("tests/a.rs")),
+        "{lines:?}"
+    );
+    sandbox.remove("tests/a.rs");
+    let in_tests = format!("fn g() {{}}\n#[cfg(test)]\nmod tests {{\n{bad}}}\n");
+    sandbox.write("src/b.rs", &in_tests);
+    assert_eq!(needs_human(&sandbox).0, 3, "into a test module");
+    sandbox.write("src/a.rs", &bad);
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "a copy in a test is fine"
+    );
+    sandbox.write("src/b.rs", &format!("fn g() {{}}\n#[cfg(test)]\n{bad}"));
+    sandbox.remove("src/a.rs");
+    assert_eq!(
+        needs_human(&sandbox).0,
+        3,
+        "a test attribute on the function"
+    );
+}
+
+#[test]
+fn ordinary_deletes_and_renames_need_no_human() {
+    let bad = function("f", COMPLEX);
+    let mock = "#[test]\nfn t() {}\nfn g() { a(); b(); }\n";
+    let sandbox = Sandbox::new(&[
+        ("src/Widget.rs", &bad),
+        ("src/b.rs", "fn g() { a(); b(); }\nfn h() {}\n"),
+        ("tests/t.rs", mock),
+    ]);
+    sandbox.write("src/b.rs", "fn h() {}\n");
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "its code is in a test already"
+    );
+    sandbox.git(&["mv", "src/Widget.rs", "src/widget.rs"]);
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "another case");
+    sandbox.remove("src/widget.rs");
+    sandbox.write("src/Widget.o", "\u{0}\u{1}object");
+    sandbox.write("src/Widget.rs.orig", "fn other() {}\n");
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "deleted, with other files beside it"
+    );
+}
+
+#[test]
+fn a_file_moved_into_a_folder_that_is_left_out_needs_a_human() {
+    let bad = function("f", COMPLEX);
+    let sandbox = Sandbox::new(&[
+        ("src/a.rs", bad.as_str()),
+        ("src/b.rs", "fn g() {}\n"),
+        ("pierzu.toml", "ignore = [\"vendor/\"]\n"),
+        ("vendor/other.rs", "fn other() {}\n"),
+    ]);
+    sandbox.git(&["mv", "src/a.rs", "vendor/a.rs"]);
+    let expected = (3, vec!["src/a.rs".to_owned()]);
+    assert_eq!(needs_human(&sandbox), expected);
+}
+
+#[test]
+fn a_file_moved_out_of_sight_needs_a_human_whatever_its_name_and_encoding() {
+    let bad = format!("\u{feff}{}// caf\u{e9}\n", function("f", COMPLEX));
+    let sandbox = Sandbox::new(&[
+        ("src/a.rs", bad.as_str()),
+        ("src/b.rs", "fn g() {}\n"),
+        ("pierzu.toml", "ignore = [\"vendor/\"]\n"),
+        ("vendor/other.rs", "fn other() {}\n"),
+    ]);
+    sandbox.git(&["mv", "src/a.rs", "vendor/a_impl.rs"]);
+    let expected = (3, vec!["src/a.rs".to_owned()]);
+    assert_eq!(needs_human(&sandbox), expected, "into a left-out folder");
+    sandbox.git(&["mv", "vendor/a_impl.rs", "src/a_body.inc"]);
+    assert_eq!(
+        needs_human(&sandbox),
+        expected,
+        "to a type that is not read"
+    );
+}
+
+#[test]
+fn files_that_leave_the_repository_or_were_there_already_need_no_human() {
+    let bad = function("f", COMPLEX);
+    let sandbox = Sandbox::new(&[
+        ("src/a/mod.rs", ""),
+        ("src/b.rs", "fn g() {}\n"),
+        ("src/bindings.rs", &bad),
+        ("pierzu.toml", "ignore = [\"vendor/\"]\n"),
+        ("vendor/x/mod.rs", ""),
+    ]);
+    sandbox.remove("src/a/mod.rs");
+    sandbox.git(&["rm", "--quiet", "--cached", "src/bindings.rs"]);
+    sandbox.write(".gitignore", "src/bindings.rs\n");
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
+fn an_empty_file_deleted_while_others_are_added_needs_no_human() {
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn g() {}\n"), ("src/empty.rs", "")]);
+    sandbox.git(&["rm", "--quiet", "src/empty.rs"]);
+    sandbox.write("assets/.gitkeep", "");
+    sandbox.write("NOTES.md", "notes\n");
+    sandbox.git(&["add", "assets/.gitkeep"]);
+    sandbox.git(&["add", "-N", "NOTES.md"]);
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
+fn a_folder_that_becomes_another_repository_needs_a_human() {
+    let bad = function("f", COMPLEX);
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn g() {}\n"), ("lib/x.rs", &bad)]);
+    sandbox.git(&["rm", "--quiet", "-r", "--cached", "lib"]);
+    let head = sandbox.git(&["rev-parse", "HEAD"]);
+    let link = format!("160000,{},lib", head.trim());
+    sandbox.git(&["update-index", "--add", "--cacheinfo", &link]);
+    assert_eq!(needs_human(&sandbox), (3, vec!["lib/x.rs".to_owned()]));
+}
+
+#[test]
+fn code_without_findings_that_becomes_test_code_needs_no_human() {
+    let default =
+        "impl Default for Old {\n    fn default() -> Self {\n        Self::new()\n    }\n}\n";
+    let sandbox = Sandbox::new(&[("src/lib.rs", default), ("src/b.rs", "fn g() {}\n")]);
+    let fixture = default.replace("Old", "Fixture");
+    sandbox.write(
+        "src/lib.rs",
+        &format!("#[cfg(test)]\nmod tests {{\n{fixture}}}\n"),
+    );
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
 fn a_change_to_the_configuration_needs_a_human() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
     sandbox.write(
