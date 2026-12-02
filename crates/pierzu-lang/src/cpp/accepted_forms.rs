@@ -139,20 +139,61 @@ fn is_pack_of_braced_values(error: Node, list: Node) -> bool {
         && next_code(error).is_some_and(|next| matches!(next.kind(), "," | "}" | ")"))
 }
 
-/// `TEXT_OF(bool flag)`: a declaration as the argument of what can be a macro. Only words, so no code can hide in the
-/// error. A name must stand next to them: a type alone, as in `f(int)`, is more often a call written wrong.
+/// `TEXT_OF(bool flag)`, `va_arg(list, int)`: a declaration, or a type next to a name, among the arguments of what can
+/// be a macro. Only words and commas between them, so no code can hide in the error. A type alone, as in `f(int)` or
+/// `f(int, int)`, is more often a call written wrong.
 fn is_declaration_in_arguments(error: Node, around: Node, source: &str) -> bool {
     if !is_in_arguments_of_possible_macro(around, source) {
         return false;
     }
-    let children = children_kinds(error).len();
-    let has_name = children > 1
-        || previous_code(error).is_some_and(is_word)
-        || next_code(error).is_some_and(is_word);
-    children > 0
-        && has_name
-        && descendants(error).all(|node| {
-            node.child_count() > 0 || is_word(node) || matches!(node.kind(), "::" | "comment")
+    let children = code_children(error);
+    let neighbours = [previous_code(error), next_code(error)];
+    // A comma deeper down, in an error inside the error, could stand between code.
+    let has_only_words = children.iter().all(|child| {
+        child.kind() == ","
+            || std::iter::once(*child)
+                .chain(descendants(*child))
+                .all(is_part_of_words)
+    });
+    !children.is_empty()
+        && has_name(&children, &neighbours)
+        && has_commas_only_between_words(&children, &neighbours)
+        && has_only_words
+}
+
+fn is_part_of_words(node: Node) -> bool {
+    is_word_or_group(node) || matches!(node.kind(), "::" | "comment")
+}
+
+fn is_word_or_group(node: Node) -> bool {
+    node.child_count() > 0 || is_word(node)
+}
+
+/// Without commas, more than one child or a word next to them: `bool flag`; with commas, a name that goes with a
+/// type: `list, int`.
+fn has_name(children: &[Node], neighbours: &[Option<Node>; 2]) -> bool {
+    let has_word_next = neighbours.iter().flatten().any(|node| is_word(*node));
+    if !children.iter().any(|child| child.kind() == ",") {
+        return children.len() > 1 || has_word_next;
+    }
+    let is_name = |node: &Node| node.kind() == "identifier";
+    let words = children.iter().filter(|child| is_word(**child)).count();
+    neighbours.iter().flatten().any(is_name)
+        || children.iter().any(is_name) && (words > 1 || has_word_next)
+}
+
+/// Each `,` stands between two words or groups of them: `f(a,, b)`, `f(int,)` and `f(std::, int)` stay errors.
+fn has_commas_only_between_words(children: &[Node], neighbours: &[Option<Node>; 2]) -> bool {
+    children
+        .iter()
+        .enumerate()
+        .filter(|(_, child)| child.kind() == ",")
+        .all(|(at, _)| {
+            let before = at
+                .checked_sub(1)
+                .map_or(neighbours[0], |before| Some(children[before]));
+            let after = children.get(at + 1).copied().or(neighbours[1]);
+            before.is_some_and(is_word_or_group) && after.is_some_and(is_word_or_group)
         })
 }
 
@@ -288,10 +329,16 @@ fn is_previous_code(node: Node, kind: &str) -> bool {
 }
 
 pub(super) fn children_kinds<'tree>(node: Node<'tree>) -> Vec<&'tree str> {
+    code_children(node)
+        .iter()
+        .map(|child| child.kind())
+        .collect()
+}
+
+fn code_children(node: Node) -> Vec<Node> {
     let mut cursor = node.walk();
     node.children(&mut cursor)
-        .map(|child| child.kind())
-        .filter(|kind| *kind != "comment")
+        .filter(|child| child.kind() != "comment")
         .collect()
 }
 
@@ -401,6 +448,30 @@ mod tests {
             &[
                 "int f() { int a[]{{1}... ...}; return 0; }",
                 "int f() { int a[]{...}; return 0; }",
+            ],
+            true,
+        );
+    }
+
+    #[test]
+    fn a_type_among_the_arguments_of_a_macro_is_not_a_parse_error() {
+        assert_errors(
+            &["#include <cstdarg>\n#include <cstdint>\n\
+               #define NEW_ARRAY(category, type, count) new type[count]\n\
+               #define SIZE_OF(type, count) (sizeof(type) * count)\n\
+               std::uint8_t* make(int n) { return NEW_ARRAY(Font, uint8_t, n); }\n\
+               int sum(int count, ...) {\n  va_list args;\n  va_start(args, count);\n  \
+               int total = va_arg(args, int);\n  va_end(args);\n  return total;\n}\n\
+               unsigned long size(int n) { return SIZE_OF(unsigned long, n); }"],
+            false,
+        );
+        assert_errors(
+            &[
+                "int g() { return f(int, int); }",
+                "int g() { return f(int, 3); }",
+                "int g() { return f(int,); }",
+                "int g(int x) { return f(x,, x); }",
+                "int g() { return f(, int); }",
             ],
             true,
         );
