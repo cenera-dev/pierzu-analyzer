@@ -124,6 +124,14 @@ macro after `extern template`.
 `/*` or `//` in the header name of a module import (`import <a/*b.h>;`) starts a comment for `ignored_macros`. Pierzu
 does not change the listed names that come after it, until the comment ends.
 
+A `/* ... */` comment in a `#define` of more than one line, for example `/* NOLINTNEXTLINE(...) */ \`, makes the
+parser end the macro at the comment. Pierzu then reads the rest of the macro as code and can give `unreadable_code`. Move
+the comment out of the macro, or put it after the macro.
+
+Pierzu reads a call by a plain name with a type or a declaration in its arguments as a macro call, for example
+`NEW_ARRAY(Font, uint8_t, n)`. Thus Pierzu does not give `unreadable_code` for such a call in code that does not compile,
+for example `compute(x, int)`. The compiler reports it.
+
 A file with code that the parser cannot read can have a health of 100. Look at the line `measured ... of the code lines`
 and for `unreadable_code` before you trust the score.
 
