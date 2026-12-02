@@ -1,7 +1,10 @@
 use super::accepted_forms::has_unread_callee;
 use super::names::{Names, parameter_list};
-use crate::walk::{has_parent_of_kind, if_construct_kind, next_outside_subtree};
-use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
+use super::units::outermost_template;
+use crate::walk::{descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree};
+use crate::{
+    BooleanOperator, ConstDeclaration, Construct, ConstructKind, Placeholder, Syntax, TokenRole,
+};
 use tree_sitter::Node;
 
 pub(super) struct CppSyntax;
@@ -172,6 +175,25 @@ impl Syntax for CppSyntax {
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "compound_statement"
     }
+
+    fn const_declaration(&self, function: Node, source: &str) -> Option<ConstDeclaration> {
+        let body = function.child_by_field_name("body")?;
+        let mut declaration = ConstDeclaration {
+            written: String::new(),
+            without_const: String::new(),
+        };
+        let tokens = descendants(outermost_template(function))
+            .take_while(|node| node.start_byte() < body.start_byte())
+            .filter(|node| node.child_count() == 0 && node.kind() != "comment");
+        for token in tokens {
+            let text = &source[token.byte_range()];
+            push_token(&mut declaration.written, text);
+            if token.kind() != "const" {
+                push_token(&mut declaration.without_const, text);
+            }
+        }
+        Some(declaration)
+    }
 }
 
 /// A `case` with a value belongs to the nearest `switch` around it, wherever it sits in that switch's body.
@@ -190,6 +212,13 @@ fn has_valued_case(switch: Node) -> bool {
         more = enters || next_outside_subtree(&mut cursor, body);
     }
     false
+}
+
+fn push_token(text: &mut String, token: &str) {
+    if !text.is_empty() {
+        text.push(' ');
+    }
+    text.push_str(token);
 }
 
 /// `(void)`: one unnamed parameter of type `void`.

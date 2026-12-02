@@ -320,6 +320,28 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 
 The finding points at the opening `{` of the copied block.
 
+**C++ const overloads:** C++ often needs a const and a non-const version of one function. They can have the same
+body:
+
+```cpp
+class Shelf {
+public:
+    const int& item(std::size_t index) const {
+        // ... checks ...
+        return items_[index];
+    }
+    int& item(std::size_t index) {
+        // ... the same checks ...
+        return items_[index];
+    }
+};
+```
+
+Pierzu does not report this group, or the copied blocks inside the two bodies. The two functions are in the same
+file, they have the same name, and their declarations are different only in `const`. Pierzu reports the copies when
+the declarations are different in more than `const` (for example, a parameter type), or when the two functions are
+in different files.
+
 **Defaults:** `warn = 2` (every group). No `error` threshold.
 
 ### renamed_clones
@@ -371,6 +393,8 @@ src/rules.rs:55: Info renamed_clones rules::sum_weights: renamed clone of src/ru
 
 - Pierzu keeps keywords, primitive types (`u32`, `int`), `true`, `false`, `nullptr` and macro names (`println!`).
 - A group that `exact_clones` already reports is not reported again.
+- C++: `exact_clones` does not report the const and the non-const overload of one function. When a third function
+  is a renamed copy of them, Pierzu reports the three functions as one renamed group.
 - A renamed clone is an `Info`, not a `Warning`. Small idioms (a loop that sums, a check that returns early) often
   look the same after Pierzu replaces the names. Read the group and decide if the code is a real copy. An `Info`
   does not lower the health score.

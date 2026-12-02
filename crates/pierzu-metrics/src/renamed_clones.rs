@@ -1,10 +1,12 @@
 //! Renamed clones: blocks with the same tokens once names and literals are replaced by what they are. A group
 //! holding two or more exact copies is not reported, even with renamed members (conservative): exact clone
-//! detection reports those copies.
+//! detection reports those copies. The bodies of a const and a non-const overload don't count as exact copies,
+//! since exact clone detection skips them; a group needs a renamed member to be reported.
 
 use crate::clones::{self, Comparison, Fragment, THRESHOLDS};
 use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Severity};
 use pierzu_lang::Stream;
+use std::collections::HashMap;
 
 pub struct RenamedClones;
 
@@ -39,19 +41,25 @@ impl Metric for RenamedClones {
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
         clones::report(self, ctx, RENAMED, |fragments, members| {
-            !has_exact_copies(fragments, members)
+            is_renamed_group(fragments, members)
         })
     }
 }
 
-/// Whether two of `members` are exact copies of each other.
-fn has_exact_copies(fragments: &[Fragment], members: &[usize]) -> bool {
-    let mut hashes: Vec<_> = members
-        .iter()
-        .map(|&member| fragments[member].hash(Stream::Exact))
-        .collect();
-    hashes.sort_unstable();
-    hashes.windows(2).any(|pair| pair[0] == pair[1])
+/// Whether the group has a renamed member and no two exact copies that exact clone detection reports (the bodies
+/// of a const and a non-const overload are not reported there).
+fn is_renamed_group(fragments: &[Fragment], members: &[usize]) -> bool {
+    let mut copies: HashMap<&[u8; 20], Vec<usize>> = HashMap::new();
+    for &member in members {
+        copies
+            .entry(fragments[member].hash(Stream::Exact))
+            .or_default()
+            .push(member);
+    }
+    copies.len() > 1
+        && !copies
+            .values()
+            .any(|copies| copies.len() >= 2 && !clones::copies_const_overloads(fragments, copies))
 }
 
 #[cfg(test)]

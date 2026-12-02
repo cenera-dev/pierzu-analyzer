@@ -34,3 +34,6 @@ Rust (`.rs`) and C++ (`.cpp`) fixtures. `positive/` must produce the findings in
   member of one outer group (`exact_clones_nested_clone_reports_outer_only`). When the outer bodies differ, the
   inner clone is reported (`exact_clones_inner_block_clone_only`).
 - A clone whose other member is test code is not a group (`edge/exact_clones_edge_clone_with_test_member.*`).
+- C++: the const and the non-const overload of one function (same qualified name without `#2`, declarations that
+  differ only in `const`) are not a group (`negative/exact_clones_negative_const_overloads.cpp`). Overloads whose
+  declarations differ in more than `const` are still reported (`positive/exact_clones_overloads_with_other_parameters.cpp`).

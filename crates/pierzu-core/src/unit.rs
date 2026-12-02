@@ -74,7 +74,7 @@ pub fn number_duplicate_names(units: &mut [Unit]) {
 }
 
 /// The name that [`number_duplicate_names`] got: the number says only where a unit is among those with its name.
-pub(crate) fn without_number(name: &str) -> &str {
+pub fn without_number(name: &str) -> &str {
     match name.rsplit_once('#') {
         Some((name, number)) if number.parse::<usize>().is_ok() => name,
         _ => name,

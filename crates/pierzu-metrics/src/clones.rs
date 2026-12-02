@@ -4,9 +4,11 @@
 use crate::threshold::{self, Measured};
 use pierzu_core::{
     AnalyzedFile, BlockCounts, Ctx, Finding, Location, Metric, ParsedFile, Severity, Thresholds,
-    Unit,
+    Unit, without_number,
 };
-use pierzu_lang::{CodeLines, Language, Stream, Token, file_tokens, language_named};
+use pierzu_lang::{
+    CodeLines, ConstDeclaration, Language, Stream, Token, file_tokens, language_named,
+};
 use rayon::prelude::*;
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
@@ -29,6 +31,7 @@ pub(crate) struct Fragment<'a> {
     unit: &'a Unit,
     /// The line of its `{`.
     line: usize,
+    start_byte: usize,
     /// The nearest candidate it lies in.
     parent: Option<usize>,
     /// Hashes of the streams, not the streams: nested blocks would hold their tokens again for each level.
@@ -46,6 +49,18 @@ impl Fragment<'_> {
 
     fn language(&self) -> &'static str {
         self.file.parsed().language()
+    }
+
+    /// The declaration of the function whose whole body the fragment is, in a language with const overloads.
+    fn const_declaration(&self) -> Option<ConstDeclaration> {
+        let function = self.file.node(self.unit);
+        let body = function.child_by_field_name("body")?;
+        if body.start_byte() != self.start_byte {
+            return None;
+        }
+        language_named(self.language())?
+            .syntax()
+            .const_declaration(function, self.file.parsed().source())
     }
 }
 
@@ -129,6 +144,7 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
                     file,
                     unit: &file.units()[owner],
                     line: node.start_position().row + 1,
+                    start_byte: node.start_byte(),
                     parent,
                     exact_hash: hash(tokens, Stream::Exact),
                     normalized_hash: hash(tokens, Stream::Normalized),
@@ -229,6 +245,48 @@ fn is_implied(
             containers.dedup();
             containers.len() == members.len()
         })
+}
+
+/// Whether the members lie in the identical bodies of overloads of one name, in one file, whose declarations
+/// differ only in `const`: the const and the non-const version of one function, which C++ needs both of.
+pub(crate) fn copies_const_overloads(fragments: &[Fragment], members: &[usize]) -> bool {
+    let bodies: Vec<usize> = members
+        .iter()
+        .map(|&member| function_body(fragments, member))
+        .collect();
+    let first = &fragments[bodies[0]];
+    let same_function = |&body: &usize| {
+        let fragment = &fragments[body];
+        std::ptr::eq(fragment.file, first.file)
+            && without_number(&fragment.unit.name) == without_number(&first.unit.name)
+            && fragment.exact_hash == first.exact_hash
+    };
+    if !bodies.iter().all(same_function) {
+        return false;
+    }
+    let Some(declarations) = bodies
+        .iter()
+        .map(|&body| fragments[body].const_declaration())
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let mut written: Vec<&str> = declarations.iter().map(|d| d.written.as_str()).collect();
+    written.sort_unstable();
+    written.dedup();
+    written.len() == bodies.len()
+        && declarations
+            .iter()
+            .all(|declaration| declaration.without_const == declarations[0].without_const)
+}
+
+/// The outermost candidate around `member` in the same function: the function's body when it is a candidate.
+fn function_body(fragments: &[Fragment], member: usize) -> usize {
+    let unit = fragments[member].unit;
+    ancestors(fragments, member)
+        .take_while(|&ancestor| std::ptr::eq(fragments[ancestor].unit, unit))
+        .last()
+        .unwrap_or(member)
 }
 
 fn ancestors<'f>(fragments: &'f [Fragment], index: usize) -> impl Iterator<Item = usize> + 'f {

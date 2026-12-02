@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use pierzu_core::{AnalyzedFile, Finding, Metric, Registry, RepoPath, Unit, UnitKind, run_metrics};
-use pierzu_lang::{Language, Rust, language_for_path, parse_file, parse_source};
+use pierzu_lang::{Cpp, Language, Rust, language_for_path, parse_file, parse_source};
 use std::path::Path;
 
 /// `fixtures/<metric>/<fixture>` ready for the engine, with its language.
@@ -63,12 +63,31 @@ pub(crate) const CLONE_BLOCK: &str = r#"{
         println!("{}", total);
     }"#;
 
-/// The findings of `metric` run by the engine on `source` as the Rust file `a.rs`, which must parse without errors.
-pub(crate) fn rust_findings(metric: impl Metric + 'static, source: &str) -> Vec<Finding> {
-    let parsed = parse_source(&Rust, "a.rs".into(), source.to_string()).unwrap();
-    assert!(!parsed.has_parse_errors(), "{source}");
-    let files = [Rust.analyze(RepoPath::new("a.rs").unwrap(), parsed)];
+/// The findings of `metric` run by the engine on the `language` `files` (`(path, source)`), which must parse
+/// without errors.
+fn findings(
+    language: &dyn Language,
+    metric: impl Metric + 'static,
+    files: &[(&str, &str)],
+) -> Vec<Finding> {
+    let files: Vec<_> = files
+        .iter()
+        .map(|&(path, source)| {
+            let parsed = parse_source(language, path.into(), source.to_string()).unwrap();
+            assert!(!parsed.has_parse_errors(), "{source}");
+            language.analyze(RepoPath::new(path).unwrap(), parsed)
+        })
+        .collect();
     let mut registry = Registry::new();
     registry.register(Box::new(metric));
     run_metrics(&registry, &files)
+}
+
+pub(crate) fn cpp_findings(metric: impl Metric + 'static, files: &[(&str, &str)]) -> Vec<Finding> {
+    findings(&Cpp, metric, files)
+}
+
+/// The findings of `metric` on `source` as the Rust file `a.rs`.
+pub(crate) fn rust_findings(metric: impl Metric + 'static, source: &str) -> Vec<Finding> {
+    findings(&Rust, metric, &[("a.rs", source)])
 }

@@ -99,8 +99,22 @@ pub trait Syntax: Send + Sync {
     /// `...` is one (a Rust C-variadic is not counted). `source` is the file's text.
     fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>>;
 
+    /// The declaration of `function` (everything before its body, a `template <...>` header too), in a language
+    /// where a function can have a const and a non-const overload (C++). `None` in other languages.
+    fn const_declaration(&self, _function: Node, _source: &str) -> Option<ConstDeclaration> {
+        None
+    }
+
     /// A block of statements: Rust `block`, C++ `compound_statement`. Clone detection compares these fragments.
     fn is_block(&self, node: Node) -> bool;
+}
+
+/// A function declaration as tokens joined by spaces, written and without its `const` qualifiers: two overloads
+/// that differ only in `const` have different `written` and the same `without_const`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConstDeclaration {
+    pub written: String,
+    pub without_const: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -30,4 +30,4 @@ pub use suppression::{
     BUILT_IN_METRICS, MetricIds, SUPPRESSION_MARKER, Suppressed, SuppressionComment,
     apply_suppressions,
 };
-pub use unit::{Unit, UnitKind, mark_test_units, number_duplicate_names};
+pub use unit::{Unit, UnitKind, mark_test_units, number_duplicate_names, without_number};
