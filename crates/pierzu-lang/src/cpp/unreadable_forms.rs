@@ -1,5 +1,7 @@
 //! Valid code that the grammar cannot read, but reads right when a part of it is blank space.
 
+mod directive_lines;
+
 use super::lexer::{Lexer, Token, without_splices_at_end};
 use pierzu_core::ParsedFile;
 use std::ops::Range;
@@ -16,7 +18,7 @@ pub(super) fn unreadable_forms(file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
     let mut forms = if errors.is_empty() {
         Vec::new()
     } else {
-        code.extern_c_guards()
+        code.directive_forms(&errors)
     };
     let mut errors = errors.into_iter().peekable();
     let mut reach = 0;
@@ -32,54 +34,6 @@ pub(super) fn unreadable_forms(file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
         }
     }
     forms
-}
-
-/// The lines of a source, to find the line of a byte and read a preprocessor line.
-struct Lines<'a> {
-    source: &'a str,
-    starts: Vec<usize>,
-}
-
-impl<'a> Lines<'a> {
-    fn new(source: &'a str) -> Self {
-        let breaks = source.match_indices('\n').map(|(at, _)| at + 1);
-        Self {
-            source,
-            starts: std::iter::once(0).chain(breaks).collect(),
-        }
-    }
-
-    fn of(&self, byte: usize) -> usize {
-        self.starts.partition_point(|&start| start <= byte) - 1
-    }
-
-    /// The directive on line `at` without spaces and comments, or none when the line is not one or a comment stays open.
-    fn directive(&self, at: usize) -> Option<String> {
-        let start = *self.starts.get(at)?;
-        let end = self
-            .starts
-            .get(at + 1)
-            .copied()
-            .unwrap_or(self.source.len());
-        let mut text = self.source[start..end].trim();
-        if !text.starts_with('#') {
-            return None;
-        }
-        let mut code = String::new();
-        loop {
-            let line_comment = text.find("//");
-            match text.find("/*") {
-                Some(comment) if line_comment.is_none_or(|line| comment < line) => {
-                    code.push_str(&text[..comment]);
-                    let after = &text[comment + 2..];
-                    text = &after[after.find("*/")? + 2..];
-                }
-                _ => break,
-            }
-        }
-        code.push_str(text.split("//").next().unwrap_or_default());
-        Some(code.split_whitespace().collect())
-    }
 }
 
 /// Words that can stand before the `::` of `::S`, and are no part of its name.
@@ -231,59 +185,6 @@ impl<'a> Code<'a> {
             return Some(at + 2..at + 3);
         }
         self.is_empty_default(at).then_some(at..at + 3)
-    }
-
-    /// The guard of a C header, whose `extern "C" {` and `}` stand in two `#ifdef __cplusplus` blocks, which the grammar
-    /// reads as a block that never ends: both lines as one form, where the braces between them balance, the innermost
-    /// first. The braces are tokens, so a brace in a comment or a string is none; the directive lines are read as text.
-    fn extern_c_guards(&self) -> Vec<Vec<Range<usize>>> {
-        let lines = Lines::new(self.source);
-        let is_guarded = |first: usize, last: usize| self.is_guarded_line(&lines, first, last);
-        let mut open: Vec<Option<Range<usize>>> = Vec::new();
-        let mut guards = Vec::new();
-        for at in 0..self.tokens.len() {
-            if self.is(at, '{') {
-                let opener = self
-                    .extern_c_opener(at)
-                    .filter(|tokens| is_guarded(*tokens.start(), *tokens.end()));
-                open.push(opener.map(|tokens| self.span(tokens)));
-            } else if self.is(at, '}')
-                && let Some(opener) = open.pop()
-                && let Some(opener) = opener.filter(|_| is_guarded(at, at))
-            {
-                guards.push(vec![opener, self.span(at..=at)]);
-            }
-        }
-        guards
-    }
-
-    /// The tokens from `first` to `last` are a line of their own between `#ifdef __cplusplus` and `#endif`.
-    fn is_guarded_line(&self, lines: &Lines, first: usize, last: usize) -> bool {
-        let line_of = |token: usize| lines.of(self.tokens[token].1.start);
-        let line = line_of(first);
-        let directive = |at: Option<usize>| at.and_then(|at| lines.directive(at));
-        let opens = directive(line.checked_sub(1)).is_some_and(|text| {
-            matches!(
-                text.as_str(),
-                "#ifdef__cplusplus" | "#ifdefined(__cplusplus)" | "#ifdefined__cplusplus"
-            )
-        });
-        let closes = directive(Some(line + 1)).is_some_and(|text| text.starts_with("#endif"));
-        let ends_line = lines.of(self.tokens[last].1.end) == line;
-        let before = first.checked_sub(1).is_none_or(|at| line_of(at) < line);
-        let after = self
-            .tokens
-            .get(last + 1)
-            .is_none_or(|_| line_of(last + 1) > line);
-        opens && closes && ends_line && before && after
-    }
-
-    /// `extern "C" {` ending at the brace at `brace`: its tokens.
-    fn extern_c_opener(&self, brace: usize) -> Option<std::ops::RangeInclusive<usize>> {
-        let start = brace.checked_sub(2)?;
-        let is_c = matches!(self.tokens[start + 1].0, Token::Other)
-            && &self.source[self.tokens[start + 1].1.clone()] == "\"C\"";
-        (self.is_word(start, &["extern"]) && is_c).then_some(start..=brace)
     }
 
     /// The bytes from the first to the last of `tokens`.
@@ -727,6 +628,94 @@ mod tests {
         let source = "struct S {};\ntemplate <class T> struct V {};\nextern int V<int S::*>::*q;";
         let blanked = "struct S {};\ntemplate <class T> struct V {};\nextern int _____________*q;";
         assert_read(source, blanked);
+    }
+
+    #[test]
+    fn a_namespace_opened_in_two_branches_is_read() {
+        let inline = "#ifdef __cpp_exceptions\nnamespace sella::inline with_exceptions {\n#else\n\
+                      namespace sella::inline without_exceptions {\n#endif\n\
+                      struct Allocator { int size() const { return 1; } };\nint g() { return 2; }\n\
+                      }  // namespace sella::inline with_exceptions\nint h() { return 3; }\n";
+        let plain = "#if defined(USE_FAST)\nnamespace fast {\n#else\nnamespace slow {\n#endif\n\
+                     int g() { return 2; }\n}  // namespace\nint h() { return 3; }\n";
+        for (source, blanked_lines, names) in [
+            (
+                inline,
+                &[
+                    "#ifdef __cpp_exceptions",
+                    "#else",
+                    "namespace sella::inline without_exceptions {",
+                    "#endif",
+                ],
+                &[
+                    "sella::with_exceptions::Allocator::size",
+                    "sella::with_exceptions::g",
+                    "h",
+                ][..],
+            ),
+            (
+                plain,
+                &[
+                    "#if defined(USE_FAST)",
+                    "#else",
+                    "namespace slow {",
+                    "#endif",
+                ],
+                &["fast::g", "h"],
+            ),
+        ] {
+            let file = parse(source);
+            assert!(!file.has_parse_errors(), "{source}");
+            let blanked = blanked_lines.iter().fold(source.to_owned(), |text, line| {
+                text.replacen(
+                    &format!("{line}\n"),
+                    &format!("{}\n", " ".repeat(line.len())),
+                    1,
+                )
+            });
+            assert_eq!(file.source(), blanked);
+            assert_eq!(names_of(source), names, "{source}");
+        }
+    }
+
+    #[test]
+    fn namespaces_opened_in_two_branches_twice_are_read() {
+        let pair = |name: &str| {
+            format!(
+                "#ifdef A\nnamespace a {{\n#else\nnamespace b {{\n#endif\nint {name}() {{ return 1; }}\n}}\n"
+            )
+        };
+        let source = format!("{}{}int h() {{ return 3; }}\n", pair("g"), pair("k"));
+        assert!(!parse(&source).has_parse_errors());
+        assert_eq!(names_of(&source), ["a::g", "a::k", "h"]);
+    }
+
+    #[test]
+    fn a_namespace_after_if_0_is_not_paired() {
+        let source = "#if 0\nnamespace old_api {\n#else\nnamespace api {\n#endif\n\
+                      int g() { return 1; }\n}\nint h() { return 3; }\n";
+        assert_eq!(parse(source).source(), source);
+    }
+
+    #[test]
+    fn namespaces_that_close_in_their_branches_stay() {
+        for source in [
+            "#ifdef A\nnamespace a {\nint g() { return 1; }\n}\n#else\nnamespace b {\n\
+             int g() { return 2; }\n}\n#endif\nint h() { return 3; }\n",
+            "#ifdef A\nnamespace a {\n#else\nnamespace b {\n#endif\nint g() { return 1; }\n\
+             #ifdef A\n}\n#else\n}\n#endif\nint h() { return 3; }\n",
+            "#ifdef A\nnamespace x {\n#else\nnamespace y { namespace z {\n#endif\nint g() { return 1; }\n\
+             #ifdef A\n}\n#else\n} }\n#endif\nint h() { return 3; }\n",
+        ] {
+            assert_eq!(parse(source).source(), source);
+        }
+    }
+
+    fn names_of(source: &str) -> Vec<String> {
+        Cpp.function_units(&parse(source))
+            .into_iter()
+            .map(|unit| unit.name)
+            .collect()
     }
 
     #[test]
