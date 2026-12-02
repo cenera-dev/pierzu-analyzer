@@ -398,7 +398,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "pierzu-cli"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "clap",
  "insta",
@@ -413,7 +413,7 @@ dependencies = [
 
 [[package]]
 name = "pierzu-config"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "pierzu-core",
  "pierzu-lang",
@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "pierzu-core"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "rayon",
  "sha1",
@@ -434,14 +434,14 @@ dependencies = [
 
 [[package]]
 name = "pierzu-git"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "pierzu-harness"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "pierzu-config",
  "pierzu-core",
@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "pierzu-lang"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "ignore",
  "insta",
@@ -470,7 +470,7 @@ dependencies = [
 
 [[package]]
 name = "pierzu-metrics"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "pierzu-core",
  "pierzu-lang",
@@ -481,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "pierzu-report"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "insta",
  "pierzu-core",
