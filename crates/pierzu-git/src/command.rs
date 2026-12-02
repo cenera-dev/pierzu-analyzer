@@ -33,7 +33,7 @@ pub enum GitError {
     #[error("git {command} failed: {message}")]
     Failed { command: String, message: String },
     #[error(
-        "{0:?} is not a commit of this repository; write HEAD, a branch, a tag or a full id, and ~2 or ^1 for a parent"
+        "cannot compare with {0:?}: it names no commit of this repository; write HEAD, a branch, a tag or a full commit id (a short id does not work), with ~2 or ^1 for a parent"
     )]
     UnknownCommit(String),
     #[error("{0:?} has more than one meaning here; write a full name, such as refs/heads/main")]
@@ -44,6 +44,8 @@ pub enum GitError {
     Shallow,
     #[error("{0:?} and HEAD have no commit in common")]
     NoMergeBase(String),
+    #[error("HEAD has no commit yet: commit first, then compare")]
+    NoCommitYet,
     #[error("a path that is not UTF-8: {0}")]
     NotUtf8(String),
     #[error("{0:?} cannot be written on this system")]

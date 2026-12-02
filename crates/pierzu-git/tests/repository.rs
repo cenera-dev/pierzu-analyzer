@@ -515,7 +515,13 @@ fn hooks_and_monitors_of_the_repository_do_not_run() {
 #[test]
 fn a_repository_without_commits_has_no_base() {
     let sandbox = Sandbox::empty();
-    assert!(sandbox.repository().merge_base("HEAD").is_err());
+    for reference in ["HEAD", "main", "not a name"] {
+        let error = sandbox.repository().merge_base(reference).unwrap_err();
+        assert!(
+            matches!(error, GitError::NoCommitYet),
+            "{reference}: {error}"
+        );
+    }
 }
 
 #[test]

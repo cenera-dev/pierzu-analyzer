@@ -128,6 +128,9 @@ impl Repository {
         if shallow != b"false\n" {
             return Err(GitError::Shallow);
         }
+        if self.resolved("HEAD^{commit}")?.is_none() {
+            return Err(GitError::NoCommitYet);
+        }
         let parts = Reference::new(reference).ok_or_else(unknown)?;
         let start = self.id(&parts, reference)?.ok_or_else(unknown)?;
         let commit = self

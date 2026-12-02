@@ -150,12 +150,13 @@ pierzu check . --changed-since nothing
 ```
 
 ```text
-pierzu: "nothing" is not a commit of this repository; write HEAD, a branch, a tag or a full id, and ~2 or ^1 for a parent
+pierzu: cannot compare with "nothing": it names no commit of this repository; write HEAD, a branch, a tag or a full commit id (a short id does not work), with ~2 or ^1 for a parent
 ```
 
 Pierzu also gives `2` in these cases:
 
 - The folder is not in a git repository.
+- The repository has no commit yet. Commit first, then compare.
 - The repository is a shallow clone. Get the full history, for example with `git fetch --unshallow`.
 - There are unmerged files. Resolve the conflicts first.
 - A file is in Git LFS. Pierzu cannot compare it. List it in `ignore` in `pierzu.toml`, and merge that change first.

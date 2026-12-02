@@ -327,7 +327,7 @@ fn what_cannot_be_compared_is_an_error() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
     for reference in ["no-such-branch", "", "HEAD@{0}", "--all"] {
         let output = sandbox.check(&[&format!("--changed-since={reference}")]);
-        assert_error(&output, "is not a commit of this repository");
+        assert_error(&output, "cannot compare with");
     }
     let path = pierzu_in(
         sandbox.path(),
@@ -343,10 +343,12 @@ fn what_cannot_be_compared_is_an_error() {
     );
 
     let empty = Sandbox::empty();
-    assert_error(
-        &empty.check(&["--changed-since", "HEAD"]),
-        "is not a commit",
-    );
+    for reference in ["HEAD", "main"] {
+        assert_error(
+            &empty.check(&["--changed-since", reference]),
+            "HEAD has no commit yet",
+        );
+    }
 }
 
 #[test]
