@@ -612,6 +612,17 @@ fn a_suppressed_member_still_counts() {
 }
 
 #[test]
+fn a_group_whose_new_member_is_suppressed_is_not_reported() {
+    let copy = |name: &str| format!("fn {name}() {{ copied(1); }}\n");
+    let base = Project::new(&[("a.rs", &copy("a")), ("b.rs", "")]);
+    let mut change = Project::new(&[("a.rs", &copy("a")), ("b.rs", &copy("b"))]);
+    change
+        .findings
+        .retain(|finding| finding.file().as_str() != "b.rs");
+    assert!(compare(&base.analysis(), &change.analysis()).is_empty());
+}
+
+#[test]
 fn a_group_that_no_change_touched_is_not_new() {
     let copy = |name: &str| format!("fn {name}() {{ copied(1); }}\n");
     let (a, b) = (copy("a"), copy("b"));

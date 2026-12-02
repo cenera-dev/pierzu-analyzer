@@ -78,6 +78,16 @@ impl<'a> Regression<'a> {
 
 /// The regressions of `change`, in the engine's order.
 pub fn compare<'a>(base: &ComparedCode, change: &ComparedCode<'a>) -> Vec<Regression<'a>> {
+    compare_shown(base, change, |_| true)
+}
+
+/// Like [`compare`], but only those on findings that `is_shown` accepts. A clone group is there when a member that the
+/// change wrote is.
+pub fn compare_shown<'a>(
+    base: &ComparedCode,
+    change: &ComparedCode<'a>,
+    is_shown: impl Fn(&Finding) -> bool,
+) -> Vec<Regression<'a>> {
     let files = file_pairs::pair(base.files, change.files);
     let units = UnitPairs::new(base.files, change.files, &files, change.findings);
     let before = FindingsByUnit::new(base, |finding| {
@@ -100,7 +110,8 @@ pub fn compare<'a>(base: &ComparedCode, change: &ComparedCode<'a>) -> Vec<Regres
         };
         regressions.extend(increases(found, known));
     }
-    regressions.extend(clone_groups::regressions(base, change, &units));
+    regressions.retain(|regression| is_shown(regression.finding));
+    regressions.extend(clone_groups::regressions(base, change, &units, &is_shown));
     regressions.sort_by(|a, b| sort_key(a.finding).cmp(&sort_key(b.finding)));
     regressions
 }

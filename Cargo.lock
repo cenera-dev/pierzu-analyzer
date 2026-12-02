@@ -404,6 +404,7 @@ dependencies = [
  "insta",
  "pierzu-config",
  "pierzu-core",
+ "pierzu-git",
  "pierzu-lang",
  "pierzu-metrics",
  "pierzu-report",

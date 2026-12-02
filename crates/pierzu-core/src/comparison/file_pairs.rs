@@ -2,6 +2,7 @@
 
 use super::similarity::{lines, similarity_from};
 use crate::AnalyzedFile;
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
@@ -20,7 +21,7 @@ pub(super) fn pair(base: &[AnalyzedFile], change: &[AnalyzedFile]) -> Vec<Option
         origins: change.iter().map(same_path).collect(),
     };
     pairing.pair_equal(|file| file.path().as_str().to_lowercase());
-    pairing.pair_equal(|file| file.parsed().source());
+    pairing.pair_equal(with_plain_line_ends);
     pairing.pair_similar();
     pairing.origins
 }
@@ -90,6 +91,15 @@ impl<'a> Pairing<'a> {
                 self.origins[file] = Some(origin);
             }
         }
+    }
+}
+
+fn with_plain_line_ends(file: &AnalyzedFile) -> Cow<'_, str> {
+    let source = file.parsed().source();
+    if source.contains('\r') {
+        Cow::Owned(source.replace("\r\n", "\n"))
+    } else {
+        Cow::Borrowed(source)
     }
 }
 

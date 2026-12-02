@@ -1,6 +1,7 @@
 //! Command-line interface: commands and exit codes.
 
 mod analysis;
+mod changed_since;
 mod check;
 
 use check::Outcome;
@@ -8,7 +9,8 @@ use clap::{Parser, Subcommand};
 use std::io::{ErrorKind, Write};
 use std::process::ExitCode;
 
-const HEALTH_BELOW_MINIMUM: u8 = 1;
+/// The health is below the minimum, or the change has something new or worse.
+const CHECK_FAILED: u8 = 1;
 /// Exit code for a tool error (bad arguments, a path that can't be analyzed). Clap uses it for
 /// usage errors too.
 const TOOL_ERROR: u8 = 2;
@@ -36,7 +38,7 @@ fn main() -> ExitCode {
     };
     match result {
         Ok(Outcome::Passed) => ExitCode::SUCCESS,
-        Ok(Outcome::HealthBelowMinimum) => ExitCode::from(HEALTH_BELOW_MINIMUM),
+        Ok(Outcome::Failed) => ExitCode::from(CHECK_FAILED),
         Err(error) => {
             tell(&error);
             ExitCode::from(TOOL_ERROR)

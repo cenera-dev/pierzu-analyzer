@@ -416,8 +416,9 @@ struct Compared<'a> {
     words: Vec<u64>,
 }
 
+/// Git stores many files with other line ends than those of the working tree.
 fn are_equal(base: &AnalyzedFile, change: &AnalyzedFile) -> bool {
-    base.parsed().source() == change.parsed().source() && base.units().len() == change.units().len()
+    base.has_same_text(change) && base.units().len() == change.units().len()
 }
 
 /// The name of `unit` without that of its file, so that a renamed file does not rename its units, and without the number

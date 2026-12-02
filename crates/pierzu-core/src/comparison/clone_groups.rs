@@ -37,6 +37,7 @@ pub(super) fn regressions<'a>(
     base: &ComparedCode,
     change: &ComparedCode<'a>,
     units: &UnitPairs,
+    is_shown: &impl Fn(&Finding) -> bool,
 ) -> Vec<Regression<'a>> {
     let before = groups(base, |finding| units.base_unit(finding));
     let mut by_unit: HashMap<UnitId, Vec<&Group>> = HashMap::new();
@@ -57,7 +58,7 @@ pub(super) fn regressions<'a>(
             if !has_more || was_edited_together(&group, &by_unit, units) {
                 return None;
             }
-            let finding = shown_member(&group, units)?;
+            let finding = shown_member(&group, units, is_shown)?;
             let known = before.get(&key).filter(|known| known.size < group.size);
             Some(match known {
                 Some(known) => Regression::worse(finding, known.size),
@@ -97,13 +98,21 @@ fn was_edited_together(
     })
 }
 
-/// A member that the change added, or else one that it edited.
-fn shown_member<'a>(group: &Group<'a>, units: &UnitPairs) -> Option<&'a Finding> {
-    let rank = |finding: &&&Finding| match units.change_unit(finding).map(|unit| units.origin(unit))
-    {
-        None | Some(Origin::None) => 0,
-        Some(Origin::Changed(_)) => 1,
-        Some(Origin::SameText(_)) => 2,
-    };
-    group.members.iter().min_by_key(rank).copied()
+/// A member that the change added, or else one that it edited: a group without either is not reported.
+fn shown_member<'a>(
+    group: &Group<'a>,
+    units: &UnitPairs,
+    is_shown: &impl Fn(&Finding) -> bool,
+) -> Option<&'a Finding> {
+    let is_added = |finding: &Finding| origin(units, finding) == Origin::None;
+    let is_edited = |finding: &Finding| matches!(origin(units, finding), Origin::Changed(_));
+    let shown = || group.members.iter().copied().filter(|one| is_shown(one));
+    let added = shown().find(|finding| is_added(finding));
+    added.or_else(|| shown().find(|finding| is_edited(finding)))
+}
+
+fn origin(units: &UnitPairs, finding: &Finding) -> Origin {
+    units
+        .change_unit(finding)
+        .map_or(Origin::None, |unit| units.origin(unit))
 }

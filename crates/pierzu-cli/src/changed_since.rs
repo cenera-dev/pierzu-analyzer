@@ -1,0 +1,270 @@
+//! `--changed-since`: what the working tree makes new or worse against the last commit in common with a reference.
+
+use crate::analysis::{Analyzed, analyze_project};
+use pierzu_config::Config;
+use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, RepoPath, compare_shown};
+use pierzu_git::{Export, NotFiles, Repository};
+use pierzu_lang::{language_for_path, project_root};
+use pierzu_metrics::block_counts;
+use pierzu_report::ComparedReport;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// What an analysis reads besides the source files.
+const PROJECT_FILES: [&str; 4] = ["pierzu.toml", ".gitignore", "Cargo.toml", "CACHEDIR.TAG"];
+const LFS_POINTER: &str = "version https://git-lfs.github.com/spec/";
+
+pub struct Comparison {
+    pub report: String,
+    pub is_worse: bool,
+    pub has_files: bool,
+}
+
+/// `render` writes the report.
+pub fn compare_with(
+    path: &Path,
+    reference: &str,
+    render: impl FnOnce(&ComparedReport) -> Result<String, String>,
+) -> Result<Comparison, String> {
+    let root = project_root(path);
+    let real_root = real(&root)?;
+    let shown = path_in_project(path, &real_root)?;
+    let repository = open(&root, &real_root)?;
+    let index = repository.index().map_err(|error| error.to_string())?;
+    if index.has_conflicts {
+        return Err("there are unmerged files; resolve the conflicts first".to_owned());
+    }
+    let commit = repository
+        .merge_base(reference)
+        .map_err(|error| error.to_string())?;
+    check_temporary_folder(&real_root)?;
+    let export = repository
+        .export(&commit, is_read)
+        .map_err(|error| error.to_string())?;
+    let config = configuration(&export, commit.id())?;
+    let base = Side::new(export.path(), &config, |_| true, |_| false)?;
+    let others = OtherCode::new(&root, &index.not_files, base.files());
+    let is_compared = |file: &AnalyzedFile| !others.has(file.path());
+    let is_left_out = |error: &str| others.has_error(error);
+    let change = Side::new(&root, &config, is_compared, is_left_out)?;
+    check_lfs(base.files(), change.files())?;
+    let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
+    let mut both = base.files().iter().chain(change.files());
+    if !shown.as_os_str().is_empty() && !both.any(|file| is_shown(file.path())) {
+        let path = path.display();
+        return Err(format!(
+            "{path}: no Rust or C++ files to compare, in the base or now (an ignored folder has none)"
+        ));
+    }
+    let regressions = compare_shown(&base.code(), &change.code(), |finding| {
+        is_shown(finding.file())
+    });
+    let report = ComparedReport {
+        reference,
+        base: commit.id(),
+        regressions: &regressions,
+    };
+    Ok(Comparison {
+        report: render(&report)?,
+        is_worse: regressions.iter().any(|regression| regression.fails()),
+        has_files: !change.files().is_empty(),
+    })
+}
+
+struct Side {
+    analyzed: Analyzed,
+    blocks: BlockCounts,
+}
+
+impl Side {
+    /// Only the files that `is_compared` accepts. A file that cannot be read leaves the comparison in doubt, unless it is
+    /// one that `is_left_out` says is not compared.
+    fn new(
+        root: &Path,
+        config: &Config,
+        is_compared: impl Fn(&AnalyzedFile) -> bool,
+        is_left_out: impl Fn(&str) -> bool,
+    ) -> Result<Self, String> {
+        let analyzed = analyze_project(root, config, is_compared)?;
+        let mut errors = analyzed.loaded.errors.iter();
+        if let Some(error) = errors.find(|error| !is_left_out(error)) {
+            return Err(error.clone());
+        }
+        Ok(Self {
+            blocks: block_counts(&analyzed.loaded.files),
+            analyzed,
+        })
+    }
+
+    fn files(&self) -> &[AnalyzedFile] {
+        &self.analyzed.loaded.files
+    }
+
+    fn code(&self) -> ComparedCode<'_> {
+        ComparedCode {
+            files: self.files(),
+            findings: &self.analyzed.findings,
+            blocks: &self.blocks,
+        }
+    }
+}
+
+fn real(path: &Path) -> Result<PathBuf, String> {
+    path.canonicalize()
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// The real path, because the same one can be written in many ways (another case, a link), with the names that the files
+/// have on the disk. A path that the change deleted can only be written as the base has it.
+fn path_in_project(path: &Path, real_root: &Path) -> Result<PathBuf, String> {
+    let as_written = || {
+        let parent = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty());
+        let parent = real(parent.unwrap_or(Path::new(".")))?;
+        Ok::<_, String>(parent.join(path.file_name().unwrap_or_default()))
+    };
+    let path = if path.exists() {
+        real(path)?
+    } else {
+        as_written()?
+    };
+    let inside = path.strip_prefix(real_root).map(Path::to_path_buf);
+    inside.map_err(|_| format!("{}: it is outside the project", path.display()))
+}
+
+/// The repository of the project, which Git and Pierzu must find at the same place.
+fn open(root: &Path, real_root: &Path) -> Result<Repository, String> {
+    let repository = Repository::open(root).map_err(|error| error.to_string())?;
+    if real(repository.root())? == real_root {
+        return Ok(repository);
+    }
+    Err(format!(
+        "the root of the repository is {}, but that of the project is {}",
+        repository.root().display(),
+        root.display()
+    ))
+}
+
+/// The base is written there: inside the project it would be a part of the change.
+fn check_temporary_folder(real_root: &Path) -> Result<(), String> {
+    let temporary = std::env::temp_dir();
+    if !real(&temporary)?.starts_with(real_root) {
+        return Ok(());
+    }
+    Err(format!(
+        "the temporary folder {} is inside the project; set TMPDIR (TEMP on Windows) to another one",
+        temporary.display()
+    ))
+}
+
+fn configuration(export: &Export, base: &str) -> Result<Config, String> {
+    Config::load(export.path(), &pierzu_metrics::all()).map_err(|error| {
+        let folder = export.path().display().to_string();
+        let error = error.replace(&folder, "");
+        let error = error.trim_start_matches(['/', '\\']);
+        format!("{error} (in the base, the commit {base}: correct it there first)")
+    })
+}
+
+fn is_read(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    PROJECT_FILES.contains(&name) || language_for_path(Path::new(path)).is_some()
+}
+
+/// What is in the folder of the project but is not its code: links, which some systems check out as a file with the
+/// target in it, and the files of other repositories.
+struct OtherCode<'a> {
+    root: &'a Path,
+    links: HashSet<String>,
+    submodules: HashSet<String>,
+    folders_with_base_code: HashSet<&'a Path>,
+    known: RefCell<HashMap<PathBuf, bool>>,
+}
+
+impl<'a> OtherCode<'a> {
+    fn new(root: &'a Path, not_files: &NotFiles, base: &'a [AnalyzedFile]) -> Self {
+        let paths = base.iter().map(|file| Path::new(file.path().as_str()));
+        Self {
+            root,
+            links: not_files
+                .links
+                .iter()
+                .map(|path| as_on_disk(path))
+                .collect(),
+            submodules: not_files
+                .submodules
+                .iter()
+                .map(|path| as_on_disk(path))
+                .collect(),
+            folders_with_base_code: paths.flat_map(|path| path.ancestors().skip(1)).collect(),
+            known: RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// Whether an error of the analysis is about a file that is not compared: it starts with its path.
+    fn has_error(&self, error: &str) -> bool {
+        let path = error.split(": ").next().map(Path::new);
+        let inside = path.and_then(|path| path.strip_prefix(self.root).ok());
+        let file = inside.and_then(|path| RepoPath::new(path).ok());
+        file.is_some_and(|file| self.has(&file))
+    }
+
+    fn has(&self, file: &RepoPath) -> bool {
+        let is_link = !self.links.is_empty() && self.links.contains(&as_on_disk(file.as_str()));
+        is_link || {
+            let folders = Path::new(file.as_str()).ancestors().skip(1);
+            let mut folders = folders.filter(|folder| !folder.as_os_str().is_empty());
+            folders.any(|folder| self.is_known_other_repository(folder))
+        }
+    }
+
+    /// The answer for a folder is asked for each file below it.
+    fn is_known_other_repository(&self, folder: &Path) -> bool {
+        if let Some(&known) = self.known.borrow().get(folder) {
+            return known;
+        }
+        let answer = self.is_other_repository(folder);
+        self.known.borrow_mut().insert(folder.to_path_buf(), answer);
+        answer
+    }
+
+    /// A folder with code in the base is of the project whatever is in it, or else `git init` would hide a change.
+    fn is_other_repository(&self, folder: &Path) -> bool {
+        let is_submodule = || {
+            let path = folder.to_str().map(as_on_disk);
+            !self.submodules.is_empty() && path.is_some_and(|path| self.submodules.contains(&path))
+        };
+        let is_nested = || {
+            !self.folders_with_base_code.contains(folder)
+                && self.root.join(folder).join(".git").exists()
+        };
+        is_submodule() || is_nested()
+    }
+}
+
+/// Two paths that Git writes with another case are one where the disk does not tell them apart.
+fn as_on_disk(path: &str) -> String {
+    if cfg!(any(windows, target_os = "macos")) {
+        path.to_lowercase()
+    } else {
+        path.to_owned()
+    }
+}
+
+/// The base of a file in Git LFS is not in Git.
+fn check_lfs(base: &[AnalyzedFile], change: &[AnalyzedFile]) -> Result<(), String> {
+    let is_unknown = |file: &&AnalyzedFile| {
+        let after = || AnalyzedFile::position(change, file.path());
+        file.parsed().source().starts_with(LFS_POINTER)
+            && after().is_some_and(|at| !file.has_same_text(&change[at]))
+    };
+    match base.iter().find(is_unknown) {
+        None => Ok(()),
+        Some(file) => Err(format!(
+            "{}: it is in Git LFS, so there is nothing to compare it with; list it in `ignore` in pierzu.toml, on the base first",
+            file.path()
+        )),
+    }
+}

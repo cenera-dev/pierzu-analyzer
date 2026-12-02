@@ -2,7 +2,7 @@
 
 use crate::tell;
 use pierzu_config::Config;
-use pierzu_core::{Finding, MetricIds, apply_suppressions, run_metrics};
+use pierzu_core::{AnalyzedFile, Finding, MetricIds, apply_suppressions, run_metrics};
 use pierzu_lang::Loaded;
 use std::path::Path;
 
@@ -18,19 +18,31 @@ pub struct Analyzed {
 /// can't look like a clean run.
 pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let project_root = pierzu_lang::project_root(path);
-    let metrics = pierzu_metrics::all();
-    let config = Config::load(&project_root, &metrics)?;
-    let loaded = pierzu_lang::load(path, &config.ignore, &config.parsing)
-        .map_err(|error| error.to_string())?;
-    for error in &loaded.errors {
+    let config = Config::load(&project_root, &pierzu_metrics::all())?;
+    let analyzed = analyze_project(path, &config, |_| true)?;
+    for error in &analyzed.loaded.errors {
         tell(&format!("warning: {error}"));
     }
-    if loaded.files.is_empty() {
+    if analyzed.loaded.files.is_empty() {
         return Err(format!(
             "{}: no Rust or C++ files to analyze",
             path.display()
         ));
     }
+    Ok(analyzed)
+}
+
+/// Only the files that `is_analyzed` accepts: the others are still found and parsed, so that the order of the files
+/// and their names do not depend on it.
+pub fn analyze_project(
+    path: &Path,
+    config: &Config,
+    is_analyzed: impl Fn(&AnalyzedFile) -> bool,
+) -> Result<Analyzed, String> {
+    let metrics = pierzu_metrics::all();
+    let mut loaded = pierzu_lang::load(path, &config.ignore, &config.parsing)
+        .map_err(|error| error.to_string())?;
+    loaded.files.retain(is_analyzed);
     let known: Vec<&'static str> = metrics.iter().map(|metric| metric.id()).collect();
     let registry = config.registry(metrics);
     let metric_ids = MetricIds::new(known, registry.ids());

@@ -1,0 +1,840 @@
+//! `pierzu check --changed-since` on real repositories, outside the folder of this one.
+
+// Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
+#![cfg(test)]
+
+use pierzu_git::TemporaryFolder;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// Runs in a folder without the variables of a hook, which point Git at the repository of the developer.
+fn command(program: &str, folder: &Path) -> Command {
+    let mut command = Command::new(program);
+    for (variable, _) in std::env::vars_os() {
+        if variable.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(variable);
+        }
+    }
+    command
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("LC_ALL", "C")
+        .env("GIT_CEILING_DIRECTORIES", std::env::temp_dir())
+        .current_dir(folder);
+    command
+}
+
+fn git_in(folder: &Path, args: &[&str]) -> String {
+    let output = command("git", folder)
+        .args(["-c", "protocol.file.allow=always"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+fn pierzu_in(folder: &Path, args: &[&str]) -> Output {
+    let program = env!("CARGO_BIN_EXE_pierzu");
+    command(program, folder).args(args).output().unwrap()
+}
+
+struct Sandbox {
+    folder: TemporaryFolder,
+}
+
+impl Sandbox {
+    fn empty() -> Self {
+        let folder = TemporaryFolder::new().unwrap();
+        let sandbox = Self { folder };
+        sandbox.git(&["init", "--quiet", "--initial-branch=main"]);
+        for (key, value) in [
+            ("user.name", "Test"),
+            ("user.email", "test@example.com"),
+            ("core.autocrlf", "false"),
+            ("commit.gpgsign", "false"),
+        ] {
+            sandbox.git(&["config", key, value]);
+        }
+        sandbox
+    }
+
+    fn new(files: &[(&str, &str)]) -> Self {
+        let sandbox = Self::empty();
+        for (path, text) in files {
+            sandbox.write(path, text);
+        }
+        sandbox.commit();
+        sandbox
+    }
+
+    fn path(&self) -> &Path {
+        self.folder.path()
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        let full = self.path().join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    }
+
+    fn remove(&self, path: &str) {
+        std::fs::remove_file(self.path().join(path)).unwrap();
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        git_in(self.path(), args)
+    }
+
+    fn commit(&self) {
+        self.git(&["add", "--all"]);
+        self.git(&["commit", "--quiet", "--allow-empty", "-m", "change"]);
+    }
+
+    fn check(&self, args: &[&str]) -> Output {
+        let arguments = [&["check", "."], args].concat();
+        pierzu_in(self.path(), &arguments)
+    }
+
+    /// The report of `--changed-since main`, without its last line, and the exit code.
+    fn changed(&self) -> (i32, Vec<String>) {
+        results(&self.check(&["--changed-since", "main"]))
+    }
+}
+
+fn results(output: &Output) -> (i32, Vec<String>) {
+    let text = String::from_utf8(output.stdout.clone()).unwrap();
+    let lines = text.lines().filter(|line| line.contains(": "));
+    let places = lines.map(|line| {
+        let words: Vec<&str> = line.split(' ').collect();
+        let what = line.rsplit(", ").next().unwrap();
+        format!("{} {} {what}", words[0].trim_end_matches(':'), words[2])
+    });
+    (output.status.code().unwrap(), places.collect())
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8(output.stderr.clone()).unwrap()
+}
+
+#[track_caller]
+fn assert_error(output: &Output, words: &str) {
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(stderr(output).contains(words), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+}
+
+/// Its cyclomatic complexity is `branches` + 1.
+fn function(name: &str, branches: usize) -> String {
+    let lines = (0..branches).map(|n| format!("    if a > {n} {{ go{n}(); }}\n"));
+    format!("fn {name}(a: u8) {{\n{}}}\n", lines.collect::<String>())
+}
+
+const COMPLEX: usize = 10;
+
+fn contents(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(next) = folders.pop() {
+        for entry in std::fs::read_dir(next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn new_and_worse_findings_fail() {
+    let sandbox = Sandbox::new(&[("a.rs", &function("f", COMPLEX))]);
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.write("a.rs", &function("f", COMPLEX + 2));
+    let worse = "a.rs:1 cyclomatic_complexity was 11".to_owned();
+    assert_eq!(sandbox.changed(), (1, vec![worse]));
+    sandbox.write("a.rs", &function("f", COMPLEX - 1));
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.write("b.rs", &function("g", COMPLEX));
+    let new = "b.rs:1 cyclomatic_complexity new".to_owned();
+    assert_eq!(sandbox.changed(), (1, vec![new]));
+}
+
+#[test]
+fn the_report_says_what_it_was_and_with_what_it_is_compared() {
+    let sandbox = Sandbox::new(&[("a.rs", &function("f", COMPLEX))]);
+    let base = sandbox.git(&["rev-parse", "HEAD"]);
+    sandbox.write("a.rs", &function("f", COMPLEX + 2));
+    sandbox.write("b.rs", "fn g(x: Option<u8>) { x.expect(\"it\"); }\n");
+    let output = sandbox.check(&["--changed-since", "main"]);
+    let expected = format!(
+        "a.rs:1: Warning cyclomatic_complexity a::f: cyclomatic complexity 13 (threshold 10), was 11\n\
+         b.rs:1: Info panicking_shortcuts b::g: `.expect(..)` call, new\n\
+         1 finding new or worse than main ({})\n\
+         1 more only for information\n",
+        &base[..10]
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    let message = text.lines().nth(1).unwrap_or_default();
+    let got_message = message.split(": ").nth(2).unwrap_or_default();
+    let wanted_message = expected.lines().nth(1).unwrap().split(": ").nth(2).unwrap();
+    assert_eq!(
+        text.replace(got_message, ""),
+        expected.replace(wanted_message, "")
+    );
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn only_information_does_not_fail() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write("a.rs", "fn f(x: Option<u8>) { x.expect(\"it\"); }\n");
+    let new = "a.rs:1 panicking_shortcuts new".to_owned();
+    assert_eq!(sandbox.changed(), (0, vec![new]));
+}
+
+#[test]
+fn staged_unstaged_untracked_and_committed_work_is_the_change() {
+    let worse = || vec!["a.rs:1 cyclomatic_complexity new".to_owned()];
+    let sandbox = Sandbox::new(&[("a.rs", "fn f(a: u8) {}\n")]);
+    sandbox.write("a.rs", &function("f", COMPLEX));
+    assert_eq!(sandbox.changed(), (1, worse()), "unstaged");
+    sandbox.git(&["add", "a.rs"]);
+    assert_eq!(sandbox.changed(), (1, worse()), "staged");
+    sandbox.git(&["checkout", "--quiet", "-b", "feature"]);
+    sandbox.commit();
+    assert_eq!(sandbox.changed(), (1, worse()), "committed");
+    sandbox.git(&["checkout", "--quiet", "--detach"]);
+    assert_eq!(sandbox.changed(), (1, worse()), "detached");
+    sandbox.git(&["checkout", "--quiet", "main"]);
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.git(&["rm", "--quiet", "--cached", "a.rs"]);
+    sandbox.write("a.rs", &function("f", COMPLEX));
+    assert_eq!(sandbox.changed(), (1, worse()), "not in the index");
+    sandbox.write(".gitignore", "a.rs\n");
+    assert_eq!(sandbox.changed(), (0, vec![]), "ignored");
+}
+
+#[test]
+fn old_problems_are_not_reported_after_moves_and_renames() {
+    let text = format!("{}{}", function("f", COMPLEX), function("g", 1));
+    let sandbox = Sandbox::new(&[("src/a b.rs", &text), ("src/ñ.rs", "fn k() {}\n")]);
+    sandbox.remove("src/a b.rs");
+    sandbox.write("src/deep/c.rs", &text);
+    assert_eq!(sandbox.changed(), (0, vec![]), "renamed file");
+    sandbox.write("src/deep/c.rs", &function("g", 1));
+    sandbox.write(
+        "src/ñ.rs",
+        &format!("fn k() {{}}\n{}", function("f", COMPLEX)),
+    );
+    assert_eq!(sandbox.changed(), (0, vec![]), "moved function");
+}
+
+#[test]
+fn line_ends_change_nothing() {
+    let text = function("f", COMPLEX);
+    let sandbox = Sandbox::new(&[("a.rs", &text)]);
+    sandbox.write("a.rs", &text.replace('\n', "\r\n"));
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.remove("a.rs");
+    sandbox.write("b.rs", &text.replace('\n', "\r\n"));
+    assert_eq!(sandbox.changed(), (0, vec![]), "also in a renamed file");
+    sandbox.git(&["checkout", "--quiet", "--", "a.rs"]);
+    sandbox.remove("b.rs");
+    for autocrlf in ["true", "input", "false"] {
+        sandbox.git(&["config", "core.autocrlf", autocrlf]);
+        sandbox.remove("a.rs");
+        sandbox.git(&["checkout", "--quiet", "--", "a.rs"]);
+        assert_eq!(sandbox.changed(), (0, vec![]), "{autocrlf}");
+    }
+}
+
+#[test]
+fn the_configuration_of_the_base_counts_on_both_sides() {
+    let limit = |warn: u32| format!("[metrics.cyclomatic_complexity]\nwarn = {warn}\nerror = 90\n");
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", &limit(4))]);
+    sandbox.write("pierzu.toml", &limit(50));
+    sandbox.write("a.rs", &function("f", 5));
+    let new = vec!["a.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(sandbox.changed(), (1, new), "a weaker limit hides nothing");
+    sandbox.write("a.rs", &function("f", 1));
+    sandbox.write("pierzu.toml", "this is not valid");
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    let sandbox = Sandbox::new(&[
+        ("a.rs", "fn f() {}\n"),
+        ("lib/a.rs", ""),
+        ("pierzu.toml", "ignore = [\"lib/\"]\n"),
+    ]);
+    sandbox.write("lib/a.rs", &function("f", COMPLEX));
+    assert_eq!(sandbox.changed(), (0, vec![]), "ignored in the base");
+}
+
+#[test]
+fn the_path_chooses_what_is_shown() {
+    let sandbox = Sandbox::new(&[("a/a.rs", "fn k() {}\n"), ("b/b.rs", "fn k() {}\n")]);
+    sandbox.write("a/a.rs", &function("f", COMPLEX));
+    let check = |path: &str| {
+        let arguments = ["check", path, "--changed-since", "main"];
+        results(&pierzu_in(sandbox.path(), &arguments))
+    };
+    let new = vec!["a/a.rs:1 cyclomatic_complexity new".to_owned()];
+    for path in [".", "a", "a/a.rs", "./a", "b/../a"] {
+        assert_eq!(check(path), (1, new.clone()), "{path}");
+    }
+    for path in ["b", "b/b.rs"] {
+        assert_eq!(check(path), (0, vec![]), "{path}");
+    }
+    let inside = pierzu_in(
+        &sandbox.path().join("a"),
+        &["check", ".", "--changed-since", "main"],
+    );
+    assert_eq!(results(&inside), (1, new));
+    sandbox.write("b/b.rs", &function("f", COMPLEX));
+    sandbox.write("a/a.rs", "fn k() {}\n");
+    sandbox.commit();
+    sandbox.git(&["branch", "base"]);
+    sandbox.write("a/a.rs", &function("f", COMPLEX));
+    sandbox.write("b/b.rs", "fn k() {}\n");
+    let moved = pierzu_in(sandbox.path(), &["check", "a", "--changed-since", "base"]);
+    assert_eq!(
+        results(&moved),
+        (0, vec![]),
+        "it comes from the other folder"
+    );
+}
+
+#[test]
+fn what_cannot_be_compared_is_an_error() {
+    let outside = TemporaryFolder::new().unwrap();
+    std::fs::write(outside.path().join("a.rs"), "fn f() {}\n").unwrap();
+    let output = pierzu_in(outside.path(), &["check", ".", "--changed-since", "main"]);
+    assert_error(&output, "not a git repository");
+
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    for reference in ["no-such-branch", "", "HEAD@{0}", "--all"] {
+        let output = sandbox.check(&[&format!("--changed-since={reference}")]);
+        assert_error(&output, "is not a commit of this repository");
+    }
+    let path = pierzu_in(
+        sandbox.path(),
+        &["check", "missing", "--changed-since", "main"],
+    );
+    assert_error(&path, "missing");
+    let json = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    assert_error(&json, "--format");
+    sandbox.git(&["checkout", "--quiet", "--orphan", "unrelated"]);
+    sandbox.write("b.rs", "fn g() {}\n");
+    sandbox.commit();
+    assert_error(
+        &sandbox.check(&["--changed-since", "main"]),
+        "no commit in common",
+    );
+
+    let empty = Sandbox::empty();
+    assert_error(
+        &empty.check(&["--changed-since", "HEAD"]),
+        "is not a commit",
+    );
+}
+
+#[test]
+fn unmerged_files_are_an_error() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.git(&["checkout", "--quiet", "-b", "feature"]);
+    sandbox.write("a.rs", "fn g() {}\n");
+    sandbox.commit();
+    sandbox.git(&["checkout", "--quiet", "main"]);
+    sandbox.write("a.rs", "fn h() {}\n");
+    sandbox.commit();
+    let merge = command("git", sandbox.path())
+        .args(["merge", "feature"])
+        .output()
+        .unwrap();
+    assert!(!merge.status.success());
+    assert_error(&sandbox.check(&["--changed-since", "main"]), "unmerged");
+}
+
+#[test]
+fn a_shallow_clone_is_an_error() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.commit();
+    let parent = TemporaryFolder::new().unwrap();
+    let url = format!("file://{}", sandbox.path().display());
+    git_in(
+        parent.path(),
+        &["clone", "--quiet", "--depth=1", &url, "clone"],
+    );
+    let clone = parent.path().join("clone");
+    let output = pierzu_in(&clone, &["check", ".", "--changed-since", "main"]);
+    assert_error(&output, "shallow");
+}
+
+#[test]
+fn a_file_in_lfs_that_changed_is_an_error() {
+    let pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 12\n";
+    let sandbox = Sandbox::new(&[("a.rs", pointer), ("b.rs", "fn f() {}\n")]);
+    assert_eq!(sandbox.changed(), (0, vec![]), "not downloaded");
+    sandbox.write("a.rs", &pointer.replace('\n', "\r\n"));
+    assert_eq!(
+        sandbox.changed(),
+        (0, vec![]),
+        "not downloaded, other line ends"
+    );
+    sandbox.write("a.rs", "fn f() {}\n");
+    assert_error(
+        &sandbox.check(&["--changed-since", "main"]),
+        "a.rs: it is in Git LFS",
+    );
+}
+
+#[test]
+fn submodules_and_links_are_left_out() {
+    let library = Sandbox::new(&[("lib.rs", &function("f", COMPLEX))]);
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let url = library.path().to_str().unwrap();
+    sandbox.git(&["submodule", "--quiet", "add", url, "deps/library"]);
+    assert_eq!(
+        sandbox.changed(),
+        (0, vec![]),
+        "a submodule that the change adds"
+    );
+    sandbox.commit();
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.write("deps/other.rs", &function("g", COMPLEX));
+    let new = vec!["deps/other.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(sandbox.changed(), (1, new), "beside it");
+
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("target.txt", "a.rs")]);
+    let blob = sandbox.git(&["hash-object", "-w", "target.txt"]);
+    let entry = format!("120000,{blob},link.rs");
+    sandbox.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    sandbox.write("link.rs", "a.rs");
+    assert_eq!(
+        sandbox.changed(),
+        (0, vec![]),
+        "a link that is checked out as a file"
+    );
+}
+
+#[test]
+fn a_worktree_is_compared_like_the_repository() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let parent = TemporaryFolder::new().unwrap();
+    let worktree = parent.path().join("tree");
+    sandbox.git(&["worktree", "add", "--quiet", worktree.to_str().unwrap()]);
+    std::fs::write(worktree.join("a.rs"), function("f", COMPLEX)).unwrap();
+    let output = pierzu_in(&worktree, &["check", ".", "--changed-since", "main"]);
+    let new = vec!["a.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(results(&output), (1, new));
+}
+
+#[test]
+fn a_project_without_source_files_is_compared_like_any_other() {
+    let sandbox = Sandbox::new(&[("readme.md", "text\n")]);
+    assert_eq!(sandbox.changed(), (0, vec![]), "none at all");
+    sandbox.write("a.rs", &function("f", COMPLEX));
+    let new = vec!["a.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(sandbox.changed(), (1, new), "the first file");
+    sandbox.commit();
+    sandbox.remove("a.rs");
+    assert_eq!(sandbox.changed(), (0, vec![]), "the last file");
+}
+
+#[test]
+fn unit_names_and_build_output_are_the_same_on_both_sides() {
+    let sandbox = Sandbox::new(&[
+        ("crates/x/Cargo.toml", "[package]\nname = \"x\"\n"),
+        ("crates/x/src/lib.rs", &function("f", COMPLEX)),
+        (
+            "out/CACHEDIR.TAG",
+            "Signature: 8a477f597d28d172789f06886806bc55",
+        ),
+        ("out/a.rs", &function("g", COMPLEX)),
+        (".gitignore", "ignored/\n"),
+    ]);
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.write("crates/x/src/lib.rs", &function("f", COMPLEX + 1));
+    sandbox.write("out/a.rs", &function("g", COMPLEX + 1));
+    let worse = vec!["crates/x/src/lib.rs:1 cyclomatic_complexity was 11".to_owned()];
+    assert_eq!(sandbox.changed(), (1, worse));
+}
+
+#[test]
+fn code_that_the_base_does_not_analyze_excuses_nothing() {
+    let tag = "Signature: 8a477f597d28d172789f06886806bc55";
+    for (marker, text) in [(".gitignore", "out/\n"), ("out/CACHEDIR.TAG", tag)] {
+        let sandbox = Sandbox::empty();
+        sandbox.write(marker, text);
+        sandbox.write("out/a.rs", &function("f", COMPLEX));
+        sandbox.write("b.rs", "fn k() {}\n");
+        sandbox.git(&["add", "--force", "--all", "."]);
+        sandbox.git(&["commit", "--quiet", "-m", "base"]);
+        sandbox.remove("out/a.rs");
+        sandbox.write("b.rs", &function("f", COMPLEX));
+        let new = vec!["b.rs:1 cyclomatic_complexity new".to_owned()];
+        assert_eq!(sandbox.changed(), (1, new), "{marker}");
+    }
+}
+
+#[test]
+fn a_crate_is_a_crate_on_both_sides() {
+    let file = |tail: &str| format!("#![allow(dead_code)]\n#![allow(unused)]\nfn f() {{}}\n{tail}");
+    let sandbox = Sandbox::new(&[
+        ("crates/x/Cargo.toml", "[package]\nname = \"x\"\n"),
+        ("crates/x/src/lib.rs", &file("")),
+        (
+            "crates/x/tests/it.rs",
+            &format!("{}mod m;\n", function("helper", COMPLEX)),
+        ),
+    ]);
+    sandbox.write("crates/x/src/lib.rs", &file("fn g() {}\n"));
+    sandbox.write(
+        "crates/x/tests/it.rs",
+        &format!("{}mod n;\n", function("helper", COMPLEX)),
+    );
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_an_error() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("b.rs", "fn g() {}\n")]);
+    let path = sandbox.path().join("b.rs");
+    let _locked = lock(&path);
+    if std::fs::read(&path).is_ok() {
+        return; // A user for whom no file is locked.
+    }
+    assert_error(&sandbox.check(&["--changed-since", "main"]), "b.rs");
+}
+
+#[cfg(windows)]
+fn lock(path: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).share_mode(0).open(path).unwrap()
+}
+
+#[cfg(unix)]
+fn lock(path: &Path) -> std::fs::File {
+    use std::os::unix::fs::PermissionsExt;
+    let file = std::fs::File::open(path).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0)).unwrap();
+    file
+}
+
+#[test]
+fn a_file_that_cannot_be_read_in_another_repository_is_left_out() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let nested = sandbox.path().join("deps/lib");
+    std::fs::create_dir_all(&nested).unwrap();
+    git_in(&nested, &["init", "--quiet"]);
+    std::fs::write(nested.join("x.rs"), "fn x() {}\n").unwrap();
+    let _locked = lock(&nested.join("x.rs"));
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+fn a_repository_whose_files_are_elsewhere_is_an_error() {
+    let outer = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let inner = outer.path().join("inner");
+    std::fs::create_dir(&inner).unwrap();
+    git_in(&inner, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(&inner, &["config", "core.worktree", "../.."]);
+    let output = pierzu_in(&inner, &["check", ".", "--changed-since", "main"]);
+    assert_error(&output, "the root of the repository");
+}
+
+#[test]
+#[cfg(unix)]
+fn a_link_to_the_repository_is_the_repository() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write("a.rs", &function("f", COMPLEX));
+    let parent = TemporaryFolder::new().unwrap();
+    let link = parent.path().join("link");
+    std::os::unix::fs::symlink(sandbox.path(), &link).unwrap();
+    let path = link.to_str().unwrap();
+    let output = pierzu_in(parent.path(), &["check", path, "--changed-since", "main"]);
+    let new = vec!["a.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(results(&output), (1, new));
+}
+
+#[test]
+fn more_unreadable_code_fails_and_has_no_value() {
+    let broken = "fn f() {}\nfn ( {\n";
+    let sandbox = Sandbox::new(&[("a.rs", broken)]);
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    sandbox.write("a.rs", &format!("{broken}\nfn ) {{\n"));
+    let worse = vec!["a.rs:2 unreadable_code more than before".to_owned()];
+    assert_eq!(sandbox.changed(), (1, worse));
+}
+
+#[test]
+fn the_path_can_be_written_in_another_way() {
+    let sandbox = Sandbox::new(&[("Engine/a.rs", "fn k() {}\n")]);
+    sandbox.write("Engine/a.rs", &function("f", COMPLEX));
+    let new = vec!["Engine/a.rs:1 cyclomatic_complexity new".to_owned()];
+    let check = |path: &str| {
+        let arguments = ["check", path, "--changed-since", "main"];
+        pierzu_in(sandbox.path(), &arguments)
+    };
+    for path in ["engine", "ENGINE/A.rs"] {
+        if sandbox.path().join(path).exists() {
+            assert_eq!(results(&check(path)), (1, new.clone()), "{path}");
+        } else {
+            assert_error(&check(path), path);
+        }
+    }
+    let absolute = sandbox.path().join("Engine");
+    assert_eq!(results(&check(absolute.to_str().unwrap())), (1, new));
+}
+
+#[test]
+fn a_path_without_code_is_an_error() {
+    let sandbox = Sandbox::new(&[
+        ("src/a.rs", "fn f() {}\n"),
+        ("docs/a.md", "text\n"),
+        ("readme.md", ""),
+    ]);
+    let check = |path: &str| pierzu_in(sandbox.path(), &["check", path, "--changed-since", "main"]);
+    let deleted = Sandbox::new(&[("engine/a.rs", "fn f() {}\n"), ("b.rs", "fn g() {}\n")]);
+    deleted.git(&["rm", "-r", "--quiet", "engine"]);
+    let output = pierzu_in(
+        deleted.path(),
+        &["check", "engine", "--changed-since", "main"],
+    );
+    assert_eq!(
+        results(&output),
+        (0, vec![]),
+        "a folder that the change deleted"
+    );
+    for path in ["docs", "readme.md"] {
+        assert_error(&check(path), "no Rust or C++ files");
+    }
+    sandbox.write("src/b.rs", "fn g() {}\n");
+    sandbox.remove("src/a.rs");
+    sandbox.remove("src/b.rs");
+    assert_eq!(
+        results(&check("src")),
+        (0, vec![]),
+        "the last file of the folder is deleted"
+    );
+}
+
+#[test]
+fn other_repositories_in_the_folder_are_left_out() {
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn f() {}\n")]);
+    sandbox.git(&["branch", "other"]);
+    sandbox.git(&["worktree", "add", "--quiet", "tree", "other"]);
+    sandbox.write("tree/src/a.rs", &function("f", COMPLEX));
+    assert_eq!(sandbox.changed(), (0, vec![]), "a worktree");
+    let library = Sandbox::new(&[("lib.rs", &function("f", COMPLEX))]);
+    sandbox.git(&[
+        "clone",
+        "--quiet",
+        library.path().to_str().unwrap(),
+        "deps/library",
+    ]);
+    assert_eq!(sandbox.changed(), (0, vec![]), "a clone");
+    sandbox.write("src/a.rs", &function("f", COMPLEX));
+    sandbox.git(&["init", "--quiet", "src"]);
+    let new = vec!["src/a.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(
+        sandbox.changed(),
+        (1, new),
+        "it hides no code of the project"
+    );
+}
+
+#[test]
+fn a_folder_that_only_the_change_has_can_be_asked_for() {
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn f() {}\n")]);
+    sandbox.write("new/b.rs", &function("g", COMPLEX));
+    let output = pierzu_in(sandbox.path(), &["check", "new", "--changed-since", "main"]);
+    let new = vec!["new/b.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(results(&output), (1, new));
+}
+
+#[test]
+fn a_folder_of_the_base_that_becomes_a_submodule_is_left_out() {
+    let library = Sandbox::new(&[("lib.rs", &function("f", COMPLEX))]);
+    let sandbox = Sandbox::new(&[("lib/a.rs", "fn f() {}\n"), ("b.rs", "fn g() {}\n")]);
+    sandbox.git(&["rm", "-r", "--quiet", "lib"]);
+    let url = library.path().to_str().unwrap();
+    sandbox.git(&["submodule", "--quiet", "add", url, "lib"]);
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+#[cfg(any(windows, target_os = "macos"))]
+fn a_link_is_found_with_the_case_of_the_disk() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("target.txt", "a.rs")]);
+    let blob = sandbox.git(&["hash-object", "-w", "target.txt"]);
+    let entry = format!("120000,{blob},Link.rs");
+    sandbox.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    sandbox.write("link.rs", &function("g", COMPLEX));
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+fn a_submodule_is_found_with_the_case_of_the_disk() {
+    let library = Sandbox::new(&[("lib.rs", &function("f", COMPLEX))]);
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.git(&[
+        "submodule",
+        "--quiet",
+        "add",
+        library.path().to_str().unwrap(),
+        "Deps/library",
+    ]);
+    let (from, to) = (sandbox.path().join("Deps"), sandbox.path().join("between"));
+    std::fs::rename(&from, &to).unwrap();
+    std::fs::rename(&to, sandbox.path().join("deps")).unwrap();
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+fn a_clone_is_shown_where_the_change_wrote_it() {
+    let lines = (0..9).map(|n| format!("    let a{n} = call{n}(x, y, z);\n"));
+    let copy = |name: &str| format!("fn {name}() {{\n{}}}\n", lines.clone().collect::<String>());
+    let sandbox = Sandbox::new(&[
+        ("a/a.rs", "fn k() {}\n"),
+        ("b/b.rs", "fn k() {}\n"),
+        ("c/c.rs", &copy("h")),
+    ]);
+    sandbox.write("a/a.rs", &copy("f"));
+    sandbox.write("b/b.rs", &copy("g"));
+    let check = |path: &str| {
+        results(&pierzu_in(
+            sandbox.path(),
+            &["check", path, "--changed-since", "main"],
+        ))
+    };
+    let at = |place: &str| (1, vec![format!("{place}:1 exact_clones new")]);
+    assert_eq!(check("."), at("a/a.rs"));
+    assert_eq!(check("a"), at("a/a.rs"));
+    assert_eq!(check("b"), at("b/b.rs"));
+    assert_eq!(check("c"), (0, vec![]), "the old one");
+}
+
+#[test]
+fn a_temporary_folder_inside_the_project_is_an_error() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let inside = sandbox.path().join("scratch");
+    std::fs::create_dir(&inside).unwrap();
+    let before = contents(sandbox.path());
+    let other_case = PathBuf::from(inside.to_str().unwrap().to_uppercase());
+    for temporary in [&inside, &other_case] {
+        if !temporary.exists() {
+            continue;
+        }
+        let output = command(env!("CARGO_BIN_EXE_pierzu"), sandbox.path())
+            .envs([
+                ("TMPDIR", temporary),
+                ("TEMP", temporary),
+                ("TMP", temporary),
+            ])
+            .args(["check", ".", "--changed-since", "main"])
+            .output()
+            .unwrap();
+        assert_error(&output, "is inside the project");
+    }
+    assert!(contents(sandbox.path()) == before);
+}
+
+#[test]
+fn a_configuration_of_the_base_that_is_not_valid_is_named() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", "[metrics.old]\n")]);
+    sandbox.remove("pierzu.toml");
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_error(&output, "pierzu: pierzu.toml: unknown metric");
+    assert!(stderr(&output).contains("in the base"), "{output:?}");
+}
+
+#[test]
+fn the_text_format_can_be_asked_for() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let output = sandbox.check(&["--changed-since", "main", "--format", "text"]);
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn the_minimum_health_is_that_of_the_whole_project() {
+    let bad: String = (0..9).map(|n| function(&format!("f{n}"), 40)).collect();
+    let sandbox = Sandbox::new(&[("a.rs", &bad), ("b.rs", "fn k() {}\n")]);
+    let check = |minimum: &str| {
+        let output = sandbox.check(&["--changed-since", "main", "--min-health", minimum]);
+        output.status.code().unwrap()
+    };
+    assert_eq!((check("1"), check("100")), (0, 1));
+    sandbox.write("b.rs", &function("g", COMPLEX));
+    assert_eq!((check("1"), check("100")), (1, 1));
+    sandbox.write("b.rs", "fn k() {}\n");
+    let of_a_file = [
+        "check",
+        "b.rs",
+        "--changed-since",
+        "main",
+        "--min-health",
+        "100",
+    ];
+    assert_eq!(pierzu_in(sandbox.path(), &of_a_file).status.code(), Some(1));
+    sandbox.write("pierzu.toml", "this is not valid");
+    let output = sandbox.check(&["--changed-since", "main", "--min-health", "1"]);
+    assert_error(&output, "pierzu.toml");
+    sandbox.remove("pierzu.toml");
+    sandbox.remove("a.rs");
+    sandbox.remove("b.rs");
+    assert_eq!(check("100"), 0, "nothing is left to analyze");
+}
+
+#[test]
+fn nothing_is_written() {
+    let sandbox = Sandbox::new(&[("a.rs", &function("f", COMPLEX)), ("b.rs", "fn k() {}\n")]);
+    sandbox.write("a.rs", &function("f", COMPLEX + 1));
+    sandbox.write("new.rs", "fn n() {}\n");
+    sandbox.git(&["add", "new.rs"]);
+    sandbox.write("new.rs", "fn other() {}\n");
+    let before = contents(sandbox.path());
+    for reference in ["main", "no-such-branch"] {
+        sandbox.check(&["--changed-since", reference]);
+        assert!(contents(sandbox.path()) == before, "{reference}");
+    }
+}
+
+/// The whole project can always be analyzed: without the option nothing depends on Git.
+#[test]
+fn a_plain_check_is_the_same_with_and_without_changes_and_git() {
+    let files = [("a.rs", function("f", COMPLEX)), ("b.rs", function("g", 2))];
+    let repository = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let plain = TemporaryFolder::new().unwrap();
+    std::fs::create_dir(plain.path().join(".git")).unwrap();
+    for (path, text) in &files {
+        repository.write(path, text);
+        std::fs::write(plain.path().join(path), text).unwrap();
+    }
+    for args in [
+        &["check", "."][..],
+        &["check", ".", "--format", "json"],
+        &["check", ".", "--min-health", "100"],
+        &["check", ".", "--min-health", "1"],
+    ] {
+        let with_git = pierzu_in(repository.path(), args);
+        let without = pierzu_in(plain.path(), args);
+        assert_eq!(with_git, without, "{args:?}");
+        assert!(String::from_utf8_lossy(&with_git.stdout).contains("cyclomatic_complexity"));
+    }
+    let no_git = command(env!("CARGO_BIN_EXE_pierzu"), repository.path())
+        .env("PATH", "")
+        .args(["check", "."])
+        .output()
+        .unwrap();
+    assert_eq!(no_git.status.code(), Some(0), "it runs no git");
+    let without_git = command(env!("CARGO_BIN_EXE_pierzu"), repository.path())
+        .env("PATH", "")
+        .args(["check", ".", "--changed-since", "main"])
+        .output()
+        .unwrap();
+    assert_error(&without_git, "cannot run git");
+}

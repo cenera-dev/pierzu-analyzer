@@ -133,6 +133,13 @@ impl AnalyzedFile {
         CodeRegion::new(unit.bytes.clone(), nested.chain(tests.iter().cloned()))
     }
 
+    /// Whether the two have the same text apart from line ends: Git stores many files with other line ends than those of
+    /// the working tree.
+    pub fn has_same_text(&self, other: &AnalyzedFile) -> bool {
+        let (one, two) = (self.parsed.source(), other.parsed.source());
+        one == two || one.lines().eq(two.lines())
+    }
+
     /// The whole file without its test code.
     pub fn production_code(&self) -> CodeRegion {
         CodeRegion::new(

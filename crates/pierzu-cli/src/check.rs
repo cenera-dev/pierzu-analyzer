@@ -1,8 +1,10 @@
 use crate::analysis::{Analyzed, analyze};
+use crate::changed_since::compare_with;
 use crate::{print, tell};
 use clap::ValueEnum;
 use pierzu_core::{AnalyzedFile, BEST_SCORE, Finding, Health};
-use pierzu_report::{Analysis, json, text};
+use pierzu_lang::project_root;
+use pierzu_report::{Analysis, comparison_text, json, text};
 use std::path::PathBuf;
 
 #[derive(clap::Args)]
@@ -11,9 +13,14 @@ pub struct Args {
     path: PathBuf,
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
-    /// Exit with code 1 when the health of the analyzed code is below this score, 1 to 100.
+    /// Exit with code 1 when the health of the analyzed code (of the whole project with --changed-since) is below this
+    /// score, 1 to 100.
     #[arg(long, value_name = "SCORE", value_parser = clap::value_parser!(u32).range(1..=i64::from(BEST_SCORE)))]
     min_health: Option<u32>,
+    /// Report only what the working tree makes new or worse since the last commit in common with this branch, tag or
+    /// full commit id, and exit with code 1 when there is something. Runs git: only for repositories you trust.
+    #[arg(long, value_name = "REFERENCE")]
+    changed_since: Option<String>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -24,11 +31,35 @@ enum Format {
 
 pub enum Outcome {
     Passed,
-    HealthBelowMinimum,
+    Failed,
 }
 
 /// Prints the report on stdout.
 pub fn run(args: &Args) -> Result<Outcome, String> {
+    let Some(reference) = &args.changed_since else {
+        let (report, health) = whole_report(args)?;
+        print(&report)?;
+        return Ok(outcome(args, Some(health.score)));
+    };
+    if let Format::Json = args.format {
+        return Err("--format json does not work with --changed-since yet".to_owned());
+    }
+    let comparison = compare_with(&args.path, reference, |report| Ok(comparison_text(report)))?;
+    let score = match args.min_health {
+        Some(_) if comparison.has_files => {
+            let root = project_root(&args.path);
+            Some(health(&analyze(&root)?).score)
+        }
+        _ => None,
+    };
+    print(&comparison.report)?;
+    Ok(match outcome(args, score) {
+        Outcome::Passed if comparison.is_worse => Outcome::Failed,
+        outcome => outcome,
+    })
+}
+
+fn whole_report(args: &Args) -> Result<(String, Health), String> {
     let analyzed = analyze(&args.path)?;
     let health = health(&analyzed);
     let analysis = Analysis {
@@ -42,17 +73,20 @@ pub fn run(args: &Args) -> Result<Outcome, String> {
         Format::Text => text(&analysis),
         Format::Json => json(&analysis).map_err(|error| format!("cannot write JSON: {error}"))?,
     };
-    print(&report)?;
-    if let Some(minimum) = args.min_health
-        && health.score < minimum
-    {
-        tell(&format!(
-            "health {}/{BEST_SCORE} is below the minimum {minimum}",
-            health.score
-        ));
-        return Ok(Outcome::HealthBelowMinimum);
+    Ok((report, health))
+}
+
+/// `score` is the health of the analyzed code, when it is known.
+fn outcome(args: &Args, score: Option<u32>) -> Outcome {
+    match (args.min_health, score) {
+        (Some(minimum), Some(score)) if score < minimum => {
+            tell(&format!(
+                "health {score}/{BEST_SCORE} is below the minimum {minimum}"
+            ));
+            Outcome::Failed
+        }
+        _ => Outcome::Passed,
     }
-    Ok(Outcome::Passed)
 }
 
 fn health(analyzed: &Analyzed) -> Health {

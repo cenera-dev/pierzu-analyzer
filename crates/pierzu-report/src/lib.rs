@@ -1,8 +1,10 @@
 //! Reporters: turn an analysis result into text for people or JSON for tools.
 
+mod comparison;
 mod json;
 mod text;
 
+pub use comparison::{ComparedReport, comparison_text};
 pub use json::json;
 pub use text::text;
 
@@ -19,6 +21,11 @@ pub struct Analysis<'a> {
     pub health: &'a Health,
     /// How many findings inline suppressions removed.
     pub suppressed: usize,
+}
+
+fn counted(count: usize, noun: &str) -> String {
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{plural}")
 }
 
 #[derive(Default)]

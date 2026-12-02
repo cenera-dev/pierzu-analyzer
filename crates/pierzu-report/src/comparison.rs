@@ -1,0 +1,58 @@
+use crate::counted;
+use crate::text::finding_line;
+use pierzu_core::{Regression, Status};
+use std::fmt::Write;
+
+const SHORT_ID: usize = 10;
+
+/// What a change makes new or worse. `regressions` are in the engine's order.
+#[derive(Debug, Clone, Copy)]
+pub struct ComparedReport<'a> {
+    /// What the user compares with, and the commit that it has in common with the change.
+    pub reference: &'a str,
+    pub base: &'a str,
+    pub regressions: &'a [Regression<'a>],
+}
+
+/// One line per regression, as in the report of a whole project with what it was at the end, then the totals.
+pub fn comparison_text(report: &ComparedReport) -> String {
+    let mut out = String::new();
+    for regression in report.regressions {
+        let finding = regression.finding();
+        let before = match (regression.status(), regression.base_value()) {
+            (Status::New, _) => "new".to_owned(),
+            (Status::Worse, Some(value)) => format!("was {value}"),
+            (Status::Worse, None) => "more than before".to_owned(),
+        };
+        let _ = writeln!(out, "{}, {before}", finding_line(finding));
+    }
+    let failing = report.regressions.iter().filter(|one| one.fails()).count();
+    let others = report.regressions.len() - failing;
+    let base = report.base.get(..SHORT_ID).unwrap_or(report.base);
+    let _ = writeln!(
+        out,
+        "{} new or worse than {} ({base})",
+        counted(failing, "finding"),
+        report.reference
+    );
+    if others > 0 {
+        let _ = writeln!(out, "{others} more only for information");
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_regression_is_only_the_total() {
+        let report = ComparedReport {
+            reference: "main",
+            base: "0123456789abcdef",
+            regressions: &[],
+        };
+        let expected = "0 findings new or worse than main (0123456789)\n";
+        assert_eq!(comparison_text(&report), expected);
+    }
+}
