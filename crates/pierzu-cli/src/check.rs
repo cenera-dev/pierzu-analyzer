@@ -21,8 +21,9 @@ pub struct Args {
     #[arg(long, value_name = "SCORE", value_parser = clap::value_parser!(u32).range(1..=i64::from(BEST_SCORE)))]
     min_health: Option<u32>,
     /// Report only what the working tree makes new or worse since the last commit in common with this branch, tag or
-    /// full commit id: exit code 1 when there is something, 3 when a change needs a person (more suppressions, fewer
-    /// tests, another pierzu.toml). Runs git: only for repositories you trust.
+    /// full commit id: exit code 1 when there is something, 3 when a change needs a person (a new pierzu-ignore or
+    /// switched-off lint, a skipped or removed test, a changed pierzu.toml, code that is no longer analyzed or became test
+    /// code). Runs git: only for repositories you trust.
     #[arg(long, value_name = "REFERENCE")]
     changed_since: Option<String>,
 }
