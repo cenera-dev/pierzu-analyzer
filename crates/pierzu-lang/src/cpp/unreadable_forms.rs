@@ -634,6 +634,13 @@ mod tests {
     }
 
     #[test]
+    fn a_member_function_pointer_type_in_a_static_assert_is_read() {
+        let source = "#include <type_traits>\nstruct T { int f(long) { return 1; } };\n\
+                      static_assert(std::is_same_v<decltype(&T::f), int (T::*)(long)>);";
+        assert_read(source, &source.replace("(T::*)", "(___*)"));
+    }
+
+    #[test]
     fn a_cast_to_a_pointer_to_member_is_read() {
         let file = parse("auto f() { return static_cast<int (S::*)(int)>(&S::g); }");
         assert!(!file.has_parse_errors());
