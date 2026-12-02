@@ -86,6 +86,19 @@ pub(crate) mod sample {
         )
     }
 
+    pub fn comparison(needs_human: &[NeedsHuman], files_in_git_lfs: usize) -> ComparedReport<'_> {
+        ComparedReport {
+            tool_version: "0.0.0-test",
+            reference: "main",
+            base: "0123456789abcdef",
+            regressions: &[],
+            needs_human,
+            files_in_git_lfs,
+            measured: &ALL_MEASURED,
+            configuration: &NO_CONFIGURATION,
+        }
+    }
+
     pub fn analysis<'a>(findings: &'a [Finding], health: &'a Health) -> Analysis<'a> {
         Analysis {
             tool_version: "0.0.0-test",

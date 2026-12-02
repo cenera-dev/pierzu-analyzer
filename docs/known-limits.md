@@ -37,7 +37,11 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 - A function that moves into test code and changes in the same change.
 - Code without findings that is no longer analyzed. It hides no finding now.
 
-In a repository that uses Git LFS, a file in LFS gives exit code `2`. List it in `ignore` in `pierzu.toml`.
+Pierzu does not compare files in Git LFS. Their code is not in Git. The report tells how many files it did not compare.
+A file that leaves Git LFS in your change is not compared either. Pierzu does not show its problems. After the merge,
+its problems are in the commit in common, and Pierzu does not show them as new. A file in Git LFS that you rename or
+add, and that Git downloaded, has no pointer in the commit in common: Pierzu compares it, and shows its problems as new.
+Only the text and JSON reports give the number of files in Git LFS. The SARIF report does not give it.
 
 ## Projects that you do not trust
 

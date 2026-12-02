@@ -1,13 +1,13 @@
 //! `--changed-since`: what the working tree makes new or worse against the last commit in common with a reference.
 
-use crate::analysis::{Analyzed, analyze_project};
+use crate::analysis::{Analyzed, analyze_loaded, load_project};
 use crate::marks::marks;
 use crate::no_longer_analyzed::no_longer_analyzed;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Commit, Export, Index, NotFiles, Repository};
-use pierzu_lang::{language_for_path, project_root};
+use pierzu_lang::{Loaded, language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
@@ -40,14 +40,11 @@ pub fn compare_with(
     let index = index_without_conflicts(&repository)?;
     let (commit, export) = export_base(&repository, reference, &real_root)?;
     let config = configuration(&export, commit.id())?;
-    let base = Side::new(export.path(), &config, |_| true, |_| false)?;
-    let others = OtherCode::new(&root, &index.not_files, base.files());
-    let is_compared = |file: &AnalyzedFile| !others.has(file.path());
-    let is_left_out = |error: &str| others.has_error(error);
-    let change = Side::new(&root, &config, is_compared, is_left_out)?;
-    check_lfs(base.files(), change.files())?;
+    let (base, change, in_git_lfs) = sides([export.path(), &root], &config, &index.not_files)?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
-    check_has_code(path, &shown, [&base, &change], is_shown)?;
+    let files = [&base, &change].into_iter().flat_map(Side::files);
+    let files = files.map(AnalyzedFile::path).chain(in_git_lfs.paths());
+    check_has_code(path, &shown, files, is_shown)?;
     let regressions = compare_shown(&base.code(), &change.code(), |one| is_shown(one.file()));
     let needs_human = changes_for_a_human(
         [export.path(), &root],
@@ -61,6 +58,7 @@ pub fn compare_with(
         reference,
         base: commit.id(),
         regressions: &regressions,
+        files_in_git_lfs: in_git_lfs.shown_in_change(is_shown),
         measured: &change.analyzed.measured,
         configuration: &change.analyzed.configuration,
     };
@@ -90,6 +88,74 @@ fn export_base(
     Ok((commit, export))
 }
 
+/// The files that are left out of the comparison because they are in Git LFS.
+struct InGitLfs {
+    /// Pointers in the base.
+    base: Vec<RepoPath>,
+    /// Files of the change that are pointers, or whose base is one.
+    change: Vec<RepoPath>,
+}
+
+impl InGitLfs {
+    fn paths(&self) -> impl Iterator<Item = &RepoPath> {
+        self.base.iter().chain(&self.change)
+    }
+
+    fn shown_in_change(&self, is_shown: impl Fn(&RepoPath) -> bool) -> usize {
+        self.change.iter().filter(|file| is_shown(file)).count()
+    }
+}
+
+/// Both sides, without what is not the project's code: other repositories, links, and files in Git LFS, whose code is
+/// not in Git.
+///
+/// A file that is a pointer only in the working tree keeps its base: code with findings that moves into Git LFS is then
+/// a file that is no longer analyzed.
+fn sides(
+    [base_root, root]: [&Path; 2],
+    config: &Config,
+    not_files: &NotFiles,
+) -> Result<(Side, Side, InGitLfs), String> {
+    let base = load_project(base_root, config)?;
+    let change = load_project(root, config)?;
+    let pointers = base.files.iter().filter(|file| is_lfs_pointer(file));
+    let pointers_in_base: Vec<RepoPath> = pointers.map(|file| file.path().clone()).collect();
+    let had_pointer: HashSet<String> = pointers_in_base
+        .iter()
+        .map(|path| as_on_disk(path.as_str()))
+        .collect();
+    let is_in_git_lfs = |file: &AnalyzedFile| {
+        let path = || as_on_disk(file.path().as_str());
+        is_lfs_pointer(file) || (!had_pointer.is_empty() && had_pointer.contains(&path()))
+    };
+    let base = Side::new(base, config, |file| !is_lfs_pointer(file), |_| false)?;
+    let base_code = base.files().iter().map(AnalyzedFile::path);
+    let others = OtherCode::new(root, not_files, base_code.chain(&pointers_in_base));
+    let lfs_files_of_change: Vec<RepoPath> = change
+        .files
+        .iter()
+        .filter(|file| is_in_git_lfs(file) && !others.has(file.path()))
+        .map(|file| file.path().clone())
+        .collect();
+    let left_out_for_lfs: HashSet<&RepoPath> = lfs_files_of_change.iter().collect();
+    let is_compared =
+        |file: &AnalyzedFile| !left_out_for_lfs.contains(file.path()) && !others.has(file.path());
+    let is_left_out = |error: &str| others.has_error(error);
+    let change = Side::new(change, config, is_compared, is_left_out)?;
+    let in_git_lfs = InGitLfs {
+        base: pointers_in_base,
+        change: lfs_files_of_change,
+    };
+    Ok((base, change, in_git_lfs))
+}
+
+/// Git LFS writes a pointer as a few short `key value` lines, with the header first.
+fn is_lfs_pointer(file: &AnalyzedFile) -> bool {
+    const LONGEST_POINTER: usize = 1024;
+    let text = file.parsed().source();
+    text.len() <= LONGEST_POINTER && text.starts_with(LFS_POINTER) && text.contains("\noid ")
+}
+
 struct Side {
     analyzed: Analyzed,
     blocks: BlockCounts,
@@ -99,12 +165,12 @@ impl Side {
     /// Only the files that `is_compared` accepts. A file that cannot be read leaves the comparison in doubt, unless it is
     /// one that `is_left_out` says is not compared.
     fn new(
-        root: &Path,
+        loaded: Loaded,
         config: &Config,
         is_compared: impl Fn(&AnalyzedFile) -> bool,
         is_left_out: impl Fn(&str) -> bool,
     ) -> Result<Self, String> {
-        let analyzed = analyze_project(root, config, is_compared)?;
+        let analyzed = analyze_loaded(loaded, config, is_compared);
         let mut errors = analyzed.loaded.errors.iter();
         if let Some(error) = errors.find(|error| !is_left_out(error)) {
             return Err(error.clone());
@@ -129,14 +195,13 @@ impl Side {
 }
 
 /// A path other than the root without code on either side is a mistake, which must not look like a clean run.
-fn check_has_code(
+fn check_has_code<'a>(
     path: &Path,
     shown: &Path,
-    sides: [&Side; 2],
+    mut files: impl Iterator<Item = &'a RepoPath>,
     is_shown: impl Fn(&RepoPath) -> bool,
 ) -> Result<(), String> {
-    let mut files = sides.into_iter().flat_map(Side::files);
-    if shown.as_os_str().is_empty() || files.any(|file| is_shown(file.path())) {
+    if shown.as_os_str().is_empty() || files.any(is_shown) {
         return Ok(());
     }
     Err(format!(
@@ -377,8 +442,8 @@ struct OtherCode<'a> {
 }
 
 impl<'a> OtherCode<'a> {
-    fn new(root: &'a Path, not_files: &NotFiles, base: &'a [AnalyzedFile]) -> Self {
-        let paths = base.iter().map(|file| Path::new(file.path().as_str()));
+    fn new(root: &'a Path, not_files: &NotFiles, base: impl Iterator<Item = &'a RepoPath>) -> Self {
+        let paths = base.map(|path| Path::new(path.as_str()));
         Self {
             root,
             links: not_files
@@ -443,21 +508,5 @@ fn as_on_disk(path: &str) -> String {
         path.to_lowercase()
     } else {
         path.to_owned()
-    }
-}
-
-/// The base of a file in Git LFS is not in Git.
-fn check_lfs(base: &[AnalyzedFile], change: &[AnalyzedFile]) -> Result<(), String> {
-    let is_unknown = |file: &&AnalyzedFile| {
-        let after = || AnalyzedFile::position(change, file.path());
-        file.parsed().source().starts_with(LFS_POINTER)
-            && after().is_some_and(|at| !file.has_same_text(&change[at]))
-    };
-    match base.iter().find(is_unknown) {
-        None => Ok(()),
-        Some(file) => Err(format!(
-            "{}: it is in Git LFS, so there is nothing to compare it with; list it in `ignore` in pierzu.toml, on the base first",
-            file.path()
-        )),
     }
 }

@@ -296,15 +296,7 @@ mod tests {
                 message: "it is new".to_owned(),
             },
         ];
-        let report = ComparedReport {
-            tool_version: "0.0.0-test",
-            reference: "main",
-            base: "0123456789abcdef",
-            regressions: &[],
-            needs_human: &needs_human,
-            measured: &crate::sample::ALL_MEASURED,
-            configuration: &crate::sample::NO_CONFIGURATION,
-        };
+        let report = crate::sample::comparison(&needs_human, 0);
         let log: serde_json::Value =
             serde_json::from_str(&comparison_sarif(&report).unwrap()).unwrap();
         let run = &log["runs"][0];

@@ -171,7 +171,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 11,
+  "version": 12,
   "tool_version": "0.2.0",
   "summary": {
     "files": 3,
@@ -253,7 +253,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `11` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `12` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
@@ -316,6 +316,7 @@ fields as in `summary`, for the whole project after the change.
 | `comparison.worse` | The number of findings that the change makes worse. |
 | `comparison.failing` | The number of those findings that give exit code `1`: severity `Warning` or `Error`, and more `unreadable_code` outside test files. |
 | `comparison.information` | The number of the other findings, with severity `Info`. They do not fail. |
+| `comparison.files_in_git_lfs` | The number of files in Git LFS that Pierzu did not compare. It is `0` when there are none. |
 | `findings[].status` | `"new"` or `"worse"`. |
 | `findings[].base_value` | The value before the change, or `null` for a new finding or when there is no single value. |
 | `needs_human[].kind` | What the change does, for example `pierzu_ignore`. [Checking a change](checking-a-change.md#changes-that-a-person-must-look-at) lists the kinds. |

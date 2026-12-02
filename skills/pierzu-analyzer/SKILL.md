@@ -68,16 +68,16 @@ ask first.
 
 ## 3. Read the JSON
 
-If `version` is not `11`, tell the user that this skill is for report version 11, and stop.
+If `version` is not `12`, tell the user that this skill is for report version 12, and stop.
 
 - Full report: `summary` (`score`, `files`, `findings`, `errors`, `warnings`, `info`, `suppressed`, `measured`,
   `configuration`), `files[]` (`file`, `score`, `lines_of_code`, `code_lines`, `measured_lines`), `findings[]`,
   `skipped`.
 - `measured`: `lines`, `measured_lines`, `share` (percent, rounded down). `configuration`: `switched_off`,
   `allowed_in_some_files` (metric names), `ignored` (a number of files and folders).
-- Report of a change: `comparison` (`reference`, `base`, `new`, `worse`, `failing`, `information`), `findings[]`
-  with `status` (`new` or `worse`) and `base_value`, `needs_human[]` (`kind`, `file`, `line`, `message`), and
-  `measured` and `configuration` of the whole project after the change.
+- Report of a change: `comparison` (`reference`, `base`, `new`, `worse`, `failing`, `information`,
+  `files_in_git_lfs`), `findings[]` with `status` (`new` or `worse`) and `base_value`, `needs_human[]` (`kind`,
+  `file`, `line`, `message`), and `measured` and `configuration` of the whole project after the change.
 - Each finding: `metric`, `file`, `line`, `unit`, `value`, `threshold`, `severity`, `message`, `hint`.
 
 ## 4. Report
@@ -94,6 +94,7 @@ link.
    - `configuration` is not empty: `pierzu.toml` switches metrics off, allows them in some files, or ignores files.
      Say which. The result does not cover them.
    - `skipped` is not empty: Pierzu could not read those files. The result is not complete.
+   - `comparison.files_in_git_lfs` is above 0: Pierzu did not compare that number of files in Git LFS. Give the number.
    - There are `unreadable_code` findings: Pierzu did not measure that code. For a C++ export macro, the user can list
      it in `ignored_macros` in `pierzu.toml`.
    - A `pierzu.toml` is in the repository: say that it can change thresholds or switch off metrics, and that you did

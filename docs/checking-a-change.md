@@ -164,7 +164,6 @@ Pierzu also gives `2` in these cases:
 - The repository has no commit yet. Commit first, then compare.
 - The repository is a shallow clone. Get the full history, for example with `git fetch --unshallow`.
 - There are unmerged files. Resolve the conflicts first.
-- A file is in Git LFS. Pierzu cannot compare it. List it in `ignore` in `pierzu.toml`, and merge that change first.
 - Pierzu cannot read a file of the commit in common.
 
 ## What Pierzu compares
@@ -176,6 +175,28 @@ Pierzu also gives `2` in these cases:
 - Pierzu reads the files of the commit in common from what git stores. It does not change your working tree or your
   repository.
 - Line ends do not change the result. A file with CRLF and the same file with LF are equal.
+
+### Files in Git LFS
+
+Pierzu does not compare a file in Git LFS. Git stores only a pointer to the file, not its code.
+
+Example: `data/rates.rs` and `data/zones.rs` are in Git LFS. You change `src/orders.rs`:
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+0 findings new or worse than main (09af32037d)
+2 files in Git LFS not compared
+measured 100% of the code lines
+```
+
+The exit code is `0`. Pierzu does not analyze the two files, before or after your change. Pierzu does not show a problem
+in them. The JSON report gives the number in `comparison.files_in_git_lfs`.
+
+Pierzu finds a file in Git LFS by its pointer: in the commit in common, or in your working tree when Git did not download
+the file. If you move a file with findings into Git LFS, Pierzu shows it as `no_longer_analyzed`, and a person must look.
 
 ## Check one folder
 
@@ -209,7 +230,7 @@ pierzu check . --changed-since main --format json
 
 ```json
 {
-  "version": 11,
+  "version": 12,
   "tool_version": "0.2.0",
   "comparison": {
     "reference": "main",
@@ -217,7 +238,8 @@ pierzu check . --changed-since main --format json
     "new": 2,
     "worse": 0,
     "failing": 2,
-    "information": 0
+    "information": 0,
+    "files_in_git_lfs": 0
   },
   "findings": [
     {

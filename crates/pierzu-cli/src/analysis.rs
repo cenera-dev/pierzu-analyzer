@@ -23,7 +23,7 @@ pub struct Analyzed {
 pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let project_root = pierzu_lang::project_root(path);
     let config = Config::load(&project_root, &pierzu_metrics::all())?;
-    let analyzed = analyze_project(path, &config, |_| true)?;
+    let analyzed = analyze_loaded(load_project(path, &config)?, &config, |_| true);
     for error in &analyzed.loaded.errors {
         tell(&format!("warning: {error}"));
     }
@@ -36,16 +36,18 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     Ok(analyzed)
 }
 
+pub fn load_project(path: &Path, config: &Config) -> Result<Loaded, String> {
+    pierzu_lang::load(path, &config.ignore, &config.parsing).map_err(|error| error.to_string())
+}
+
 /// Only the files that `is_analyzed` accepts: the others are still found and parsed, so that the order of the files
 /// and their names do not depend on it.
-pub fn analyze_project(
-    path: &Path,
+pub fn analyze_loaded(
+    mut loaded: Loaded,
     config: &Config,
     is_analyzed: impl Fn(&AnalyzedFile) -> bool,
-) -> Result<Analyzed, String> {
+) -> Analyzed {
     let metrics = pierzu_metrics::all();
-    let mut loaded = pierzu_lang::load(path, &config.ignore, &config.parsing)
-        .map_err(|error| error.to_string())?;
     loaded.files.retain(is_analyzed);
     let known: Vec<&'static str> = metrics.iter().map(|metric| metric.id()).collect();
     let registry = config.registry(metrics);
@@ -57,7 +59,7 @@ pub fn analyze_project(
     let suppressions = apply_suppressions(&loaded.files, findings, &metric_ids);
     let mut findings = suppressions.findings;
     findings.retain(|finding| config.reports(finding));
-    Ok(Analyzed {
+    Analyzed {
         measured: measured(&loaded.files, loaded.unread_lines),
         configuration: ConfigurationEffect {
             switched_off: config.switched_off(),
@@ -67,7 +69,7 @@ pub fn analyze_project(
         loaded,
         findings,
         suppressed: suppressions.suppressed,
-    })
+    }
 }
 
 fn measured(files: &[AnalyzedFile], unread_lines: usize) -> Measured {

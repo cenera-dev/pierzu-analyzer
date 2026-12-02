@@ -104,7 +104,7 @@ impl Sandbox {
 }
 
 fn results(output: &Output) -> (i32, Vec<String>) {
-    let text = String::from_utf8(output.stdout.clone()).unwrap();
+    let text = stdout(output);
     let lines = text
         .lines()
         .filter(|line| line.contains(": ") && !line.starts_with("  hint: "))
@@ -115,6 +115,10 @@ fn results(output: &Output) -> (i32, Vec<String>) {
         format!("{} {} {what}", words[0].trim_end_matches(':'), words[2])
     });
     (output.status.code().unwrap(), places.collect())
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).unwrap()
 }
 
 fn stderr(output: &Output) -> String {
@@ -385,22 +389,108 @@ fn a_shallow_clone_is_an_error() {
     assert_error(&output, "shallow");
 }
 
+const LFS_POINTER: &str = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 12\n";
+
 #[test]
-fn a_file_in_lfs_that_changed_is_an_error() {
-    let pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 12\n";
-    let sandbox = Sandbox::new(&[("a.rs", pointer), ("b.rs", "fn f() {}\n")]);
-    assert_eq!(sandbox.changed(), (0, vec![]), "not downloaded");
-    sandbox.write("a.rs", &pointer.replace('\n', "\r\n"));
+fn files_in_lfs_are_left_out_of_both_sides_and_counted() {
+    let sandbox = Sandbox::new(&[("a.rs", LFS_POINTER), ("b.rs", &function("g", COMPLEX))]);
+    let left_out = |count: &str| {
+        let output = sandbox.check(&["--changed-since", "main"]);
+        let line = format!("{count} in Git LFS not compared\n");
+        assert!(stdout(&output).contains(&line), "{output:?}");
+        results(&output)
+    };
+    assert_eq!(left_out("1 file"), (0, vec![]), "not downloaded");
+    sandbox.write("a.rs", &LFS_POINTER.replace('\n', "\r\n"));
+    assert_eq!(left_out("1 file"), (0, vec![]), "other line ends");
+    sandbox.write("a.rs", &function("f", COMPLEX));
+    assert_eq!(left_out("1 file"), (0, vec![]), "downloaded");
+    sandbox.write("c.rs", LFS_POINTER);
+    assert_eq!(left_out("2 files"), (0, vec![]), "a new one");
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["comparison"]["files_in_git_lfs"], 2);
+    sandbox.remove("c.rs");
+    sandbox.write("b.rs", LFS_POINTER);
     assert_eq!(
-        sandbox.changed(),
-        (0, vec![]),
-        "not downloaded, other line ends"
+        needs_human(&sandbox),
+        (3, vec!["b.rs".to_owned()]),
+        "code with findings moved into LFS is no longer analyzed"
     );
-    sandbox.write("a.rs", "fn f() {}\n");
-    assert_error(
-        &sandbox.check(&["--changed-since", "main"]),
-        "a.rs: it is in Git LFS",
+    left_out("2 files");
+}
+
+#[test]
+fn a_folder_of_files_in_lfs_is_still_code_of_the_project() {
+    let sandbox = Sandbox::new(&[("assets/a.rs", LFS_POINTER), ("b.rs", "fn f() {}\n")]);
+    git_in(&sandbox.path().join("assets"), &["init", "--quiet"]);
+    sandbox.write("assets/new.rs", &function("f", COMPLEX));
+    let new = vec!["assets/new.rs:1 cyclomatic_complexity new".to_owned()];
+    assert_eq!(sandbox.changed(), (1, new), "`git init` hides nothing");
+    std::fs::remove_dir_all(sandbox.path().join("assets")).unwrap();
+    let output = pierzu_in(
+        sandbox.path(),
+        &["check", "assets", "--changed-since", "main"],
     );
+    assert_eq!(output.status.code(), Some(0), "deleted: {output:?}");
+}
+
+#[test]
+fn code_that_starts_like_a_pointer_is_compared() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let header = LFS_POINTER.split_inclusive('\n').next().unwrap();
+    sandbox.write("a.rs", &format!("{header}{}", function("f", COMPLEX)));
+    assert_eq!(
+        sandbox.changed().0,
+        1,
+        "not a pointer without its `oid` line"
+    );
+    let long = format!("{LFS_POINTER}{}", "// padding\n".repeat(100));
+    sandbox.write("a.rs", &format!("{long}{}", function("f", COMPLEX)));
+    assert_eq!(sandbox.changed().0, 1, "too long for a pointer");
+}
+
+#[test]
+fn files_in_lfs_of_another_repository_are_not_counted() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let nested = Sandbox::new(&[("lib.rs", LFS_POINTER)]);
+    let vendor = sandbox.path().join("vendor");
+    std::fs::rename(nested.path(), &vendor).unwrap();
+    let output = sandbox.check(&["--changed-since", "main"]);
+    std::fs::rename(&vendor, nested.path()).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(!stdout(&output).contains("LFS"), "{output:?}");
+}
+
+#[test]
+fn without_files_in_lfs_the_report_does_not_name_it() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert!(!stdout(&output).contains("LFS"), "{output:?}");
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["comparison"]["files_in_git_lfs"], 0);
+}
+
+#[test]
+fn only_files_in_lfs_below_the_path_are_counted() {
+    let sandbox = Sandbox::new(&[
+        ("a/a.rs", LFS_POINTER),
+        ("b/b.rs", LFS_POINTER),
+        ("b/c.rs", "fn f() {}\n"),
+    ]);
+    for folder in ["a", "b"] {
+        let output = pierzu_in(
+            sandbox.path(),
+            &["check", folder, "--changed-since", "main"],
+        );
+        assert_eq!(output.status.code(), Some(0), "{folder}: {output:?}");
+        let text = stdout(&output);
+        assert!(
+            text.contains("1 file in Git LFS not compared\n"),
+            "{output:?}"
+        );
+    }
 }
 
 #[test]
@@ -854,7 +944,7 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
     assert_eq!(output.status.code(), Some(1));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 11);
+    assert_eq!(report["version"], 12);
     let comparison = &report["comparison"];
     assert_eq!(comparison["reference"], "main");
     assert_eq!(comparison["base"], base.as_str());

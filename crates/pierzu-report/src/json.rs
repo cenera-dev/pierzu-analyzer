@@ -3,7 +3,7 @@ use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
 /// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 11;
+const JSON_VERSION: u32 = 12;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -128,6 +128,7 @@ struct Comparison<'a> {
     worse: usize,
     failing: usize,
     information: usize,
+    files_in_git_lfs: usize,
 }
 
 #[derive(Serialize)]
@@ -175,6 +176,7 @@ pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
             worse: count(Status::Worse),
             failing,
             information: regressions.len() - failing,
+            files_in_git_lfs: report.files_in_git_lfs,
         },
         findings: regressions.iter().map(ComparedFinding::from).collect(),
         needs_human: report.needs_human,
@@ -228,17 +230,10 @@ mod tests {
 
     #[test]
     fn a_comparison_has_the_status_and_the_value_in_the_base() {
-        let report = ComparedReport {
-            tool_version: "0.0.0-test",
-            reference: "main",
-            base: "0123456789abcdef",
-            regressions: &[],
-            needs_human: &[],
-            measured: &crate::sample::ALL_MEASURED,
-            configuration: &crate::sample::NO_CONFIGURATION,
-        };
-        let expected = "{\n  \"version\": 11,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
-                        \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0\n  },\n  \
+        let report = sample::comparison(&[], 0);
+        let expected = "{\n  \"version\": 12,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
+                        \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0,\n    \
+                        \"files_in_git_lfs\": 0\n  },\n  \
                         \"findings\": [],\n  \"needs_human\": [],\n  \"measured\": {\n    \"lines\": 210,\n    \
                         \"measured_lines\": 210,\n    \"share\": 100.0\n  },\n  \"configuration\": {\n    \
                         \"switched_off\": [],\n    \"allowed_in_some_files\": [],\n    \"ignored\": 0\n  }\n}\n";

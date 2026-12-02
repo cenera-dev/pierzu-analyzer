@@ -15,6 +15,8 @@ pub struct ComparedReport<'a> {
     pub base: &'a str,
     pub regressions: &'a [Regression<'a>],
     pub needs_human: &'a [NeedsHuman],
+    /// Left out of both sides: their code is not in Git.
+    pub files_in_git_lfs: usize,
     /// Of the whole project after the change.
     pub measured: &'a Measured,
     pub configuration: &'a ConfigurationEffect,
@@ -83,6 +85,10 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         let count = counted(report.needs_human.len(), "change");
         let _ = writeln!(out, "{count} that a person has to look at");
     }
+    if report.files_in_git_lfs > 0 {
+        let count = counted(report.files_in_git_lfs, "file");
+        let _ = writeln!(out, "{count} in Git LFS not compared");
+    }
     write_coverage(&mut out, report.measured, report.configuration);
     out
 }
@@ -90,20 +96,19 @@ pub fn comparison_text(report: &ComparedReport) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sample::comparison;
 
     #[test]
     fn no_regression_is_only_the_total() {
-        let report = ComparedReport {
-            tool_version: "0.0.0-test",
-            reference: "main",
-            base: "0123456789abcdef",
-            regressions: &[],
-            needs_human: &[],
-            measured: &crate::sample::ALL_MEASURED,
-            configuration: &crate::sample::NO_CONFIGURATION,
-        };
         let expected =
             "0 findings new or worse than main (0123456789)\nmeasured 100% of the code lines\n";
-        assert_eq!(comparison_text(&report), expected);
+        assert_eq!(comparison_text(&comparison(&[], 0)), expected);
+    }
+
+    #[test]
+    fn files_in_git_lfs_are_counted_before_the_measured_code() {
+        let expected = "0 findings new or worse than main (0123456789)\n2 files in Git LFS not compared\n\
+                        measured 100% of the code lines\n";
+        assert_eq!(comparison_text(&comparison(&[], 2)), expected);
     }
 }
