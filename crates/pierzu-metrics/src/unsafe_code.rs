@@ -11,6 +11,10 @@ impl Metric for UnsafeCode {
         "unsafe_code"
     }
 
+    fn hint(&self) -> &'static str {
+        "Use a checked conversion or a safe interface. If you must keep it, keep it small and say why in a comment."
+    }
+
     fn version(&self) -> u32 {
         1
     }

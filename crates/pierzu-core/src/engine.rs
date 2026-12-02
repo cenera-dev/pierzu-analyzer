@@ -9,6 +9,10 @@ use rayon::prelude::*;
 /// Reported for code the parser could not read as it is written.
 pub const PARSE_ERROR: &str = "unreadable_code";
 const PARSE_ERROR_VERSION: u32 = 1;
+const PARSE_ERROR_HINT: &str = "Fix the code if it does not compile. For a C++ export macro, list it in `ignored_macros` in \
+                                pierzu.toml. Do not change correct code only for the parser.";
+const SWALLOWED_LINE_HINT: &str =
+    "Delete the space or the backslash at the end of the preprocessor line.";
 
 #[derive(Default)]
 pub struct Registry {
@@ -61,10 +65,15 @@ impl Entry {
     }
 
     fn run(&self, base: Ctx) -> Vec<Finding> {
-        self.metric.run(&Ctx {
+        let findings = self.metric.run(&Ctx {
             config: &self.config,
             ..base
-        })
+        });
+        let hint = self.metric.hint();
+        findings
+            .into_iter()
+            .map(|finding| finding.with_hint(hint))
+            .collect()
     }
 }
 
@@ -183,7 +192,7 @@ fn parse_error_finding(file: &AnalyzedFile) -> Option<Finding> {
         "code the parser cannot read (first at line {line}); Pierzu did not measure all the code around it"
     );
     let basics = unreadable_code(file, file.file_unit()?, line, message);
-    Some(Finding::measured(basics, "", 1.0, None))
+    Some(Finding::measured(basics, "", 1.0, None).with_hint(PARSE_ERROR_HINT))
 }
 
 fn swallowed_lines_findings(file: &AnalyzedFile) -> Vec<Finding> {
@@ -206,7 +215,7 @@ fn swallowed_lines_findings(file: &AnalyzedFile) -> Vec<Finding> {
         .zip(&occurrences)
         .map(|(lines, occurrence)| {
             let basics = unreadable_code(file, file_unit, *lines.start(), message.to_owned());
-            Finding::presence(basics, occurrence)
+            Finding::presence(basics, occurrence).with_hint(SWALLOWED_LINE_HINT)
         })
         .collect()
 }

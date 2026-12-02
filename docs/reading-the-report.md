@@ -145,7 +145,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 9,
+  "version": 10,
   "tool_version": "0.1.0",
   "summary": {
     "files": 3,
@@ -167,7 +167,8 @@ pierzu check . --format json
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 11 (threshold 10)",
-      "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e"
+      "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "panicking_shortcuts",
@@ -179,7 +180,8 @@ pierzu check . --format json
       "threshold": null,
       "severity": "Warning",
       "message": "`.unwrap()` panics on `None` / `Err`",
-      "fingerprint": "50543e9aef8804453ba513d75192ff4be8d2debe"
+      "fingerprint": "50543e9aef8804453ba513d75192ff4be8d2debe",
+      "hint": "Return the error or handle it. Do not stop the program."
     }
   ],
   "files": [
@@ -209,7 +211,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `9` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `10` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
@@ -240,6 +242,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `severity` | `"Info"`, `"Warning"` or `"Error"`. |
 | `message` | The same message as in the text report. |
 | `fingerprint` | An ID of the finding. It does not include the line number, so it stays the same when you add lines above. It changes when you rename the function or move it to a different file, and for clones when the line endings change. |
+| `hint` | One way to fix the finding, for a person or an agent, or `null` when there is none. With `--changed-since`, the text report shows it too, on an indented line under the finding. |
 
 ### `files[]`
 

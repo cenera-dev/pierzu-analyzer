@@ -3,7 +3,7 @@ source: crates/pierzu-cli/tests/check.rs
 expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"\", 1)"
 ---
 {
-  "version": 9,
+  "version": 10,
   "tool_version": "<version>",
   "summary": {
     "files": 21,
@@ -25,7 +25,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "33fcc8127d75f4419121c560276ad5cc1b4a4a87"
+      "fingerprint": "33fcc8127d75f4419121c560276ad5cc1b4a4a87",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -37,7 +38,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "b5290274189f14bbb30a06c5c1f1f7c5b1d8e831"
+      "fingerprint": "b5290274189f14bbb30a06c5c1f1f7c5b1d8e831",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -49,7 +51,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "9ea0ad49235714f88cb724d8e643b4204782e306"
+      "fingerprint": "9ea0ad49235714f88cb724d8e643b4204782e306",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -61,7 +64,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "18cd74ebf340a8a75ef2ebadac3665b5bfbd58ef"
+      "fingerprint": "18cd74ebf340a8a75ef2ebadac3665b5bfbd58ef",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -73,7 +77,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "ca18f7f09a5df7cb8949a40a4b50a366e3ba4e7b"
+      "fingerprint": "ca18f7f09a5df7cb8949a40a4b50a366e3ba4e7b",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -85,7 +90,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "d83cfbfc7d87bf0305f3e9f544a96fd0efb8d804"
+      "fingerprint": "d83cfbfc7d87bf0305f3e9f544a96fd0efb8d804",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cognitive_complexity",
@@ -97,7 +103,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 15 (threshold 15)",
-      "fingerprint": "e4734971fca304dfa67170c0508f580b0db8c836"
+      "fingerprint": "e4734971fca304dfa67170c0508f580b0db8c836",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -109,7 +116,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 22 (threshold 20)",
-      "fingerprint": "d25718b912aebc17dfa0ddc31ea871e89dbb4a01"
+      "fingerprint": "d25718b912aebc17dfa0ddc31ea871e89dbb4a01",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cognitive_complexity",
@@ -121,7 +129,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 16 (threshold 15)",
-      "fingerprint": "21973cb33071b2a0af83bc1be42f65506573b709"
+      "fingerprint": "21973cb33071b2a0af83bc1be42f65506573b709",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -133,7 +142,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 24 (threshold 20)",
-      "fingerprint": "9d795c6e196e916425f144f97c772fe6e905e113"
+      "fingerprint": "9d795c6e196e916425f144f97c772fe6e905e113",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -145,7 +155,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 13 (threshold 10)",
-      "fingerprint": "be7173169c17944afe4ee2129a54fa4ef06917ce"
+      "fingerprint": "be7173169c17944afe4ee2129a54fa4ef06917ce",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -157,7 +168,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 14 (threshold 10)",
-      "fingerprint": "808f978a2c5777a16313c16923125a5e34aa8f84"
+      "fingerprint": "808f978a2c5777a16313c16923125a5e34aa8f84",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cognitive_complexity",
@@ -169,7 +181,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 20 (threshold 15)",
-      "fingerprint": "cf38fd11508b16710fea28c26935e0617171fbf3"
+      "fingerprint": "cf38fd11508b16710fea28c26935e0617171fbf3",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -181,7 +194,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 20 (threshold 20)",
-      "fingerprint": "0527a714bb7b5fc61775d66ebc9c71272251ab7b"
+      "fingerprint": "0527a714bb7b5fc61775d66ebc9c71272251ab7b",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "nesting_depth",
@@ -193,7 +207,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 4.0,
       "severity": "Warning",
       "message": "nesting depth 4 (threshold 4)",
-      "fingerprint": "d3f3d95d2d6c6f3b5598d4ff6c938ff132a8e94f"
+      "fingerprint": "d3f3d95d2d6c6f3b5598d4ff6c938ff132a8e94f",
+      "hint": "Return early for the special cases, or move the inner block into its own function."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -205,7 +220,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 20 (threshold 20)",
-      "fingerprint": "b542303f6a5309c32e5133c8ceb29cd292bec5c7"
+      "fingerprint": "b542303f6a5309c32e5133c8ceb29cd292bec5c7",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -217,7 +233,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "da652809a480e583e14914169f0a95667dd54d98"
+      "fingerprint": "da652809a480e583e14914169f0a95667dd54d98",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -229,7 +246,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "01d09290a9c28c85aee58ba0f6c90bf23b437c78"
+      "fingerprint": "01d09290a9c28c85aee58ba0f6c90bf23b437c78",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -241,7 +259,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "750cf43ad0c04d1b1f4161ac2b4342e148c65470"
+      "fingerprint": "750cf43ad0c04d1b1f4161ac2b4342e148c65470",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
@@ -253,7 +272,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "625089b832c7c2586996c5a6c8c09300b3281b05"
+      "fingerprint": "625089b832c7c2586996c5a6c8c09300b3281b05",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     }
   ],
   "files": [

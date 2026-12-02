@@ -12,6 +12,8 @@ use std::ops::RangeInclusive;
 /// Reported for a `pierzu-ignore` comment that suppresses nothing or names an unknown metric.
 const BAD_SUPPRESSION: &str = "suppression_problem";
 const BAD_SUPPRESSION_VERSION: u32 = 2;
+const MISTAKE_HINT: &str = "Correct the `pierzu-ignore` comment: give a metric name and a reason.";
+const UNUSED_HINT: &str = "Remove the comment, or move it to the finding it is for.";
 
 /// The findings Pierzu reports itself rather than through a metric.
 pub const BUILT_IN_METRICS: [&str; 2] = [PARSE_ERROR, BAD_SUPPRESSION];
@@ -196,6 +198,7 @@ struct Problem {
     key: String,
     severity: Severity,
     message: String,
+    hint: &'static str,
 }
 
 impl Problem {
@@ -231,6 +234,7 @@ impl Problem {
                 "suppresses nothing: no {} finding on the code below",
                 enabled.join(", ")
             ),
+            hint: UNUSED_HINT,
         })
     }
 
@@ -240,6 +244,7 @@ impl Problem {
             key: comment.text.clone(),
             severity: Severity::Warning,
             message,
+            hint: MISTAKE_HINT,
         }
     }
 }
@@ -279,16 +284,19 @@ fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool])
                 line: problem.line,
                 ..file.location(unit)
             };
-            findings.push(Finding::presence(
-                FindingBasics {
-                    metric: BAD_SUPPRESSION,
-                    metric_version: BAD_SUPPRESSION_VERSION,
-                    location,
-                    severity: problem.severity,
-                    message: problem.message,
-                },
-                occurrence,
-            ));
+            findings.push(
+                Finding::presence(
+                    FindingBasics {
+                        metric: BAD_SUPPRESSION,
+                        metric_version: BAD_SUPPRESSION_VERSION,
+                        location,
+                        severity: problem.severity,
+                        message: problem.message,
+                    },
+                    occurrence,
+                )
+                .with_hint(problem.hint),
+            );
         }
     }
     findings

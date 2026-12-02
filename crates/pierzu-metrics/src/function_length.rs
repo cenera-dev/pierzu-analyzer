@@ -17,6 +17,10 @@ impl Metric for FunctionLength {
         "function_length"
     }
 
+    fn hint(&self) -> &'static str {
+        "Split the function into smaller functions that do one task each."
+    }
+
     fn version(&self) -> u32 {
         1
     }

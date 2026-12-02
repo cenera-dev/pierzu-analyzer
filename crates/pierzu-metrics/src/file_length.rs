@@ -16,6 +16,10 @@ impl Metric for FileLength {
         "file_length"
     }
 
+    fn hint(&self) -> &'static str {
+        "Move a group of related functions or types into its own file."
+    }
+
     fn version(&self) -> u32 {
         1
     }

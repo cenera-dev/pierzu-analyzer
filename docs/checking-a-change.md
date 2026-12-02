@@ -33,11 +33,14 @@ pierzu check . --changed-since main
 
 ```text
 src/orders.rs:1: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 15 (threshold 15), new
+  hint: Return early for the special cases, and move nested loops and conditions into their own functions.
 src/orders.rs:1: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
+  hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
 2 findings new or worse than main (1955a0ec20)
 ```
 
-The exit code is `1`. Each line is a finding, as in the full report. The word at the end tells what changed:
+The exit code is `1`. Each finding is one line, as in the full report. The indented line under it, `  hint:`, tells one
+way to fix it. The word at the end of the finding tells what changed:
 
 | End of the line | Meaning |
 |---|---|
@@ -62,7 +65,9 @@ pierzu check . --changed-since main
 
 ```text
 src/orders.rs:2: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
+  hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
 src/orders.rs:34: Warning skipped_tests orders: test `heavy_costs_more` is skipped, new
+  hint: Fix the test or the code under test, then run the test again. Delete a test that has no use.
 src/orders.rs:1: needs a human: a `pierzu-ignore` comment more: `pierzu-ignore cognitive_complexity: one table of prices`
 src/orders.rs:34: needs a human: a test more is skipped: `heavy_costs_more`
 2 findings new or worse than main (1955a0ec20)
@@ -123,6 +128,7 @@ if the change hides a problem there. Example output:
 
 ```text
 src/orders.rs:12: Info unreadable_code orders: code the parser cannot read (first at line 12); Pierzu did not measure all the code around it, new
+  hint: Fix the code if it does not compile. For a C++ export macro, list it in `ignored_macros` in pierzu.toml. Do not change correct code only for the parser.
 ```
 
 Make the code readable, or, for a C++ export macro, list it in `ignored_macros` in `pierzu.toml`. More code that Pierzu
@@ -197,7 +203,7 @@ pierzu check . --changed-since main --format json
 
 ```json
 {
-  "version": 9,
+  "version": 10,
   "tool_version": "0.1.0",
   "comparison": {
     "reference": "main",
@@ -219,6 +225,7 @@ pierzu check . --changed-since main --format json
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
       "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match.",
       "status": "new",
       "base_value": null
     }

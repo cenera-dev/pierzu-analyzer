@@ -172,6 +172,10 @@ mod tests {
     }
 
     impl Metric for Fake {
+        fn hint(&self) -> &'static str {
+            ""
+        }
+
         fn id(&self) -> &'static str {
             self.id
         }

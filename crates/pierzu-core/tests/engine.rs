@@ -53,6 +53,10 @@ struct Probe {
 }
 
 impl Metric for Probe {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }
@@ -137,6 +141,10 @@ struct EveryLine {
 }
 
 impl Metric for EveryLine {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }

@@ -19,6 +19,10 @@ impl Metric for Cyclomatic {
         "cyclomatic_complexity"
     }
 
+    fn hint(&self) -> &'static str {
+        "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    }
+
     fn version(&self) -> u32 {
         1
     }

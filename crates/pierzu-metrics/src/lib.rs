@@ -69,4 +69,16 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), metrics.len());
     }
+
+    #[test]
+    fn every_metric_tells_how_to_fix_its_findings() {
+        for metric in all() {
+            let hint = metric.hint();
+            assert!(
+                hint.ends_with('.') && hint.len() > 20,
+                "{}: {hint:?}",
+                metric.id()
+            );
+        }
+    }
 }

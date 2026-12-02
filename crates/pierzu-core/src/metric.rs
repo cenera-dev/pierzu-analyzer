@@ -34,6 +34,8 @@ impl TestCode {
 pub trait Metric: Send + Sync {
     /// The name that configuration, suppressions and reports use, e.g. `"cyclomatic_complexity"`.
     fn id(&self) -> &'static str;
+    /// One concrete way to fix a finding, for the person or agent that reads the report.
+    fn hint(&self) -> &'static str;
     /// Bumped when the counting rules change, so a reader of reports can tell old values from new ones.
     fn version(&self) -> u32;
     fn scope(&self) -> Scope;

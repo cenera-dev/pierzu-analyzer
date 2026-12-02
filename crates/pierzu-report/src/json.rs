@@ -3,7 +3,7 @@ use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
 /// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 9;
+const JSON_VERSION: u32 = 10;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -57,6 +57,7 @@ struct JsonFinding<'a> {
     severity: &'static str,
     message: &'a str,
     fingerprint: &'a str,
+    hint: Option<&'static str>,
 }
 
 impl<'a> From<&'a Finding> for JsonFinding<'a> {
@@ -72,6 +73,7 @@ impl<'a> From<&'a Finding> for JsonFinding<'a> {
             severity: finding.severity().as_str(),
             message: finding.message(),
             fingerprint: finding.fingerprint(),
+            hint: finding.hint(),
         }
     }
 }
@@ -196,7 +198,7 @@ mod tests {
             regressions: &[],
             needs_human: &[],
         };
-        let expected = "{\n  \"version\": 9,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
+        let expected = "{\n  \"version\": 10,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
                         \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0\n  },\n  \
                         \"findings\": [],\n  \"needs_human\": []\n}\n";
         assert_eq!(comparison_json(&report).unwrap(), expected);

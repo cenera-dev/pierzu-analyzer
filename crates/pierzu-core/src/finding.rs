@@ -57,6 +57,7 @@ pub struct Finding {
     message: String,
     discriminator: String,
     fingerprint: String,
+    hint: &'static str,
 }
 
 /// What two findings of one metric on one unit have to do with each other.
@@ -129,6 +130,7 @@ impl Finding {
             message,
             discriminator: discriminator.to_owned(),
             fingerprint,
+            hint: "",
         }
     }
 
@@ -136,6 +138,14 @@ impl Finding {
     /// in the same unit; get it from [`Occurrence::number`].
     pub fn presence(basics: FindingBasics, occurrence: &Occurrence) -> Self {
         Self::measured(basics, occurrence.key(), 1.0, None)
+    }
+
+    pub fn with_hint(self, hint: &'static str) -> Self {
+        Self { hint, ..self }
+    }
+
+    pub fn hint(&self) -> Option<&'static str> {
+        Some(self.hint).filter(|hint| !hint.is_empty())
     }
 
     /// The [`Metric::id`], e.g. `"cyclomatic_complexity"`.

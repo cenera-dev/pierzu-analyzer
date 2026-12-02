@@ -11,6 +11,10 @@ impl Metric for LintSuppressions {
         "lint_suppressions"
     }
 
+    fn hint(&self) -> &'static str {
+        "Fix the code that the lint reports, then remove the suppression."
+    }
+
     fn version(&self) -> u32 {
         1
     }

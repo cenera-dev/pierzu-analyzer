@@ -12,6 +12,10 @@ impl Metric for SkippedTests {
         "skipped_tests"
     }
 
+    fn hint(&self) -> &'static str {
+        "Fix the test or the code under test, then run the test again. Delete a test that has no use."
+    }
+
     fn version(&self) -> u32 {
         1
     }

@@ -16,6 +16,10 @@ impl Metric for ExactClones {
         "exact_clones"
     }
 
+    fn hint(&self) -> &'static str {
+        "Move the shared code into one function and call it from each place."
+    }
+
     fn version(&self) -> u32 {
         1
     }

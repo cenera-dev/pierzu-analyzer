@@ -50,6 +50,10 @@ fn functions(file: &AnalyzedFile) -> impl Iterator<Item = &Unit> {
 struct Branches;
 
 impl Metric for Branches {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         "branches"
     }
@@ -91,6 +95,10 @@ struct Word {
 }
 
 impl Metric for Word {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }
@@ -130,6 +138,10 @@ impl Metric for Word {
 struct Copies;
 
 impl Metric for Copies {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         "copies"
     }

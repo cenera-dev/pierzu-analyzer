@@ -12,6 +12,10 @@ impl Metric for Stubs {
         "stubs"
     }
 
+    fn hint(&self) -> &'static str {
+        "Write the missing code, or remove the placeholder."
+    }
+
     fn version(&self) -> u32 {
         1
     }

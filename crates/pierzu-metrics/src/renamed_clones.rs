@@ -18,6 +18,10 @@ impl Metric for RenamedClones {
         "renamed_clones"
     }
 
+    fn hint(&self) -> &'static str {
+        "Move the shared code into one function, with the parts that change as parameters."
+    }
+
     fn version(&self) -> u32 {
         1
     }

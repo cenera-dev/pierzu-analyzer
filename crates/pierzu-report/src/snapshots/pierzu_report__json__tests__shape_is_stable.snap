@@ -3,7 +3,7 @@ source: crates/pierzu-report/src/json.rs
 expression: "json(&sample::analysis(&findings, &health)).unwrap()"
 ---
 {
-  "version": 9,
+  "version": 10,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
@@ -25,7 +25,8 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 12 (threshold 10)",
-      "fingerprint": "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca"
+      "fingerprint": "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca",
+      "hint": null
     },
     {
       "metric": "cyclomatic_complexity",
@@ -37,7 +38,8 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
       "threshold": 10.0,
       "severity": "Error",
       "message": "cyclomatic complexity 25 (threshold 10)",
-      "fingerprint": "8115104982da8476411e30d7c0afaa5eb8a85957"
+      "fingerprint": "8115104982da8476411e30d7c0afaa5eb8a85957",
+      "hint": null
     }
   ],
   "files": [

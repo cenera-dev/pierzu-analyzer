@@ -39,6 +39,9 @@ pub fn comparison_text(report: &ComparedReport) -> String {
             (Status::Worse, None) => "more than before".to_owned(),
         };
         let _ = writeln!(out, "{}, {before}", finding_line(finding));
+        if let Some(hint) = finding.hint() {
+            let _ = writeln!(out, "  hint: {hint}");
+        }
     }
     for change in report.needs_human {
         let line = match change.line {

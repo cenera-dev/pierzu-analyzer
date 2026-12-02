@@ -12,6 +12,10 @@ impl Metric for PanickingShortcuts {
         "panicking_shortcuts"
     }
 
+    fn hint(&self) -> &'static str {
+        "Return the error or handle it. Do not stop the program."
+    }
+
     fn version(&self) -> u32 {
         1
     }

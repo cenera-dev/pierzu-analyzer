@@ -16,6 +16,10 @@ impl Metric for ParameterCount {
         "parameter_count"
     }
 
+    fn hint(&self) -> &'static str {
+        "Put the parameters that go together into one struct."
+    }
+
     fn version(&self) -> u32 {
         1
     }

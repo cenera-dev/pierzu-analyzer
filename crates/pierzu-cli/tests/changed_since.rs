@@ -105,7 +105,9 @@ impl Sandbox {
 
 fn results(output: &Output) -> (i32, Vec<String>) {
     let text = String::from_utf8(output.stdout.clone()).unwrap();
-    let lines = text.lines().filter(|line| line.contains(": "));
+    let lines = text
+        .lines()
+        .filter(|line| line.contains(": ") && !line.starts_with("  hint: "));
     let places = lines.map(|line| {
         let words: Vec<&str> = line.split(' ').collect();
         let what = line.rsplit(", ").next().unwrap();
@@ -171,16 +173,18 @@ fn the_report_says_what_it_was_and_with_what_it_is_compared() {
     sandbox.write("b.rs", "fn g(x: Option<u8>) { x.expect(\"it\"); }\n");
     let output = sandbox.check(&["--changed-since", "main"]);
     let expected = format!(
-        "a.rs:1: Warning cyclomatic_complexity a::f: cyclomatic complexity 13 (threshold 10), was 11\n\
-         b.rs:1: Info panicking_shortcuts b::g: `.expect(..)` call, new\n\
+        "a.rs:1: Warning cyclomatic_complexity a::f: cyclomatic complexity 13 (threshold 10), was 11\n  \
+         hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.\n\
+         b.rs:1: Info panicking_shortcuts b::g: `.expect(..)` call, new\n  \
+         hint: Return the error or handle it. Do not stop the program.\n\
          1 finding new or worse than main ({})\n\
          1 more only for information\n",
         &base[..10]
     );
     let text = String::from_utf8(output.stdout).unwrap();
-    let message = text.lines().nth(1).unwrap_or_default();
+    let message = text.lines().nth(2).unwrap_or_default();
     let got_message = message.split(": ").nth(2).unwrap_or_default();
-    let wanted_message = expected.lines().nth(1).unwrap().split(": ").nth(2).unwrap();
+    let wanted_message = expected.lines().nth(2).unwrap().split(": ").nth(2).unwrap();
     assert_eq!(
         text.replace(got_message, ""),
         expected.replace(wanted_message, "")
@@ -846,7 +850,7 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
     assert_eq!(output.status.code(), Some(1));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 9);
+    assert_eq!(report["version"], 10);
     let comparison = &report["comparison"];
     assert_eq!(comparison["reference"], "main");
     assert_eq!(comparison["base"], base.as_str());
