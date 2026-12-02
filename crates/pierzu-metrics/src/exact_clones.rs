@@ -1,7 +1,7 @@
 //! Exact clones: blocks with the same tokens, whitespace and comments aside.
 
 use crate::clones::{self, Comparison, THRESHOLDS};
-use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope};
+use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Severity};
 use pierzu_lang::Stream;
 
 pub struct ExactClones;
@@ -9,6 +9,7 @@ pub struct ExactClones;
 const EXACT: Comparison = Comparison {
     stream: Stream::Exact,
     what: "exact clone",
+    at_warn: Severity::Warning,
 };
 
 impl Metric for ExactClones {

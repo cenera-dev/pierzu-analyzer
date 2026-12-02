@@ -363,16 +363,21 @@ pub fn sum_weights(weights: &[u32]) -> u32 {
 ```
 
 ```text
-src/rules.rs:40: Warning renamed_clones rules::sum_prices: renamed clone of src/rules.rs:55 rules::sum_weights; group size 2 (threshold 2)
-src/rules.rs:55: Warning renamed_clones rules::sum_weights: renamed clone of src/rules.rs:40 rules::sum_prices; group size 2 (threshold 2)
+src/rules.rs:40: Info renamed_clones rules::sum_prices: renamed clone of src/rules.rs:55 rules::sum_weights; group size 2 (threshold 2)
+src/rules.rs:55: Info renamed_clones rules::sum_weights: renamed clone of src/rules.rs:40 rules::sum_prices; group size 2 (threshold 2)
 ```
 
 **Notes:**
 
 - Pierzu keeps keywords, primitive types (`u32`, `int`), `true`, `false`, `nullptr` and macro names (`println!`).
 - A group that `exact_clones` already reports is not reported again.
+- A renamed clone is an `Info`, not a `Warning`. Small idioms (a loop that sums, a check that returns early) often
+  look the same after Pierzu replaces the names. Read the group and decide if the code is a real copy. An `Info`
+  does not lower the health score.
+- `warn` sets the smallest group that Pierzu reports. If you set an `error` threshold, a group of that size or
+  larger is an `Error`.
 
-**Defaults:** `warn = 2` (every group). No `error` threshold.
+**Defaults:** `warn = 2` (every group, as `Info`). No `error` threshold.
 
 ---
 

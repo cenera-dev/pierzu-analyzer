@@ -3,7 +3,7 @@
 //! detection reports those copies.
 
 use crate::clones::{self, Comparison, Fragment, THRESHOLDS};
-use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope};
+use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Severity};
 use pierzu_lang::Stream;
 
 pub struct RenamedClones;
@@ -11,6 +11,7 @@ pub struct RenamedClones;
 const RENAMED: Comparison = Comparison {
     stream: Stream::Normalized,
     what: "renamed clone",
+    at_warn: Severity::Info,
 };
 
 impl Metric for RenamedClones {
@@ -23,7 +24,7 @@ impl Metric for RenamedClones {
     }
 
     fn version(&self) -> u32 {
-        1
+        2
     }
 
     fn scope(&self) -> Scope {
@@ -69,5 +70,25 @@ mod tests {
         assert!(rust_findings(RenamedClones, &source).is_empty());
         let pair = format!("fn f(values: &[i32]) {CLONE_BLOCK}\nfn h(values: &[i32]) {renamed}\n");
         assert_eq!(rust_findings(RenamedClones, &pair).len(), 2);
+    }
+
+    #[test]
+    fn a_renamed_group_is_an_info_and_an_exact_group_a_warning() {
+        let renamed = CLONE_BLOCK.replace("total", "sum");
+        let renamed_pair =
+            format!("fn f(values: &[i32]) {CLONE_BLOCK}\nfn h(values: &[i32]) {renamed}\n");
+        let exact_pair =
+            format!("fn f(values: &[i32]) {CLONE_BLOCK}\nfn g(values: &[i32]) {CLONE_BLOCK}\n");
+        let severities = |findings: Vec<Finding>| -> Vec<Severity> {
+            findings.iter().map(Finding::severity).collect()
+        };
+        assert_eq!(
+            severities(rust_findings(RenamedClones, &renamed_pair)),
+            [Severity::Info; 2]
+        );
+        assert_eq!(
+            severities(rust_findings(ExactClones, &exact_pair)),
+            [Severity::Warning; 2]
+        );
     }
 }

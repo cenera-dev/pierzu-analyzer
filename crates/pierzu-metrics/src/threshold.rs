@@ -1,6 +1,8 @@
 //! What value metrics share: comparing a measured value with the configured thresholds.
 
-use pierzu_core::{AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, Unit, UnitKind};
+use pierzu_core::{
+    AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, Severity, Unit, UnitKind,
+};
 use pierzu_lang::{Language, language_named};
 
 /// The finding of a per-unit metric that measures functions only: `measure` gives the function's value.
@@ -75,9 +77,25 @@ impl<'a> Measured<'a> {
 /// The finding for a measured value that reaches a threshold, described as `"<what> <value> (threshold
 /// <threshold>)"`. Values beyond `u32::MAX` count as `u32::MAX`.
 pub(crate) fn finding(metric: &dyn Metric, ctx: &Ctx, measured: Measured) -> Vec<Finding> {
+    finding_at_warn(metric, ctx, measured, Severity::Warning)
+}
+
+/// Like [`finding`], for a metric whose values from `warn` up to `error` are only `at_warn` (an Info for a
+/// metric that gives many doubtful findings).
+pub(crate) fn finding_at_warn(
+    metric: &dyn Metric,
+    ctx: &Ctx,
+    measured: Measured,
+    at_warn: Severity,
+) -> Vec<Finding> {
     let value = f64::from(u32::try_from(measured.value).unwrap_or(u32::MAX));
     let Some((severity, threshold)) = ctx.config.thresholds.and_then(|t| t.classify(value)) else {
         return Vec::new();
+    };
+    let severity = if severity == Severity::Warning {
+        at_warn
+    } else {
+        severity
     };
     let message = format!("{} {value} (threshold {threshold})", measured.what);
     let basics = FindingBasics::of(metric, measured.location, severity, message);

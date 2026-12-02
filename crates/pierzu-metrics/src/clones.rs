@@ -3,7 +3,8 @@
 
 use crate::threshold::{self, Measured};
 use pierzu_core::{
-    AnalyzedFile, BlockCounts, Ctx, Finding, Location, Metric, ParsedFile, Thresholds, Unit,
+    AnalyzedFile, BlockCounts, Ctx, Finding, Location, Metric, ParsedFile, Severity, Thresholds,
+    Unit,
 };
 use pierzu_lang::{CodeLines, Language, Stream, Token, file_tokens, language_named};
 use rayon::prelude::*;
@@ -14,7 +15,7 @@ use std::ops::Range;
 const MIN_LINES_OF_CODE: usize = 6;
 const MIN_TOKENS: usize = 50;
 
-/// Any group is a Warning.
+/// Any group reaches `warn`.
 pub(crate) const THRESHOLDS: Thresholds = Thresholds {
     warn: 2.0,
     error: f64::INFINITY,
@@ -48,11 +49,13 @@ impl Fragment<'_> {
     }
 }
 
-/// How a clone metric compares blocks, and what it calls a copy (`"exact clone"`).
+/// How a clone metric compares blocks, what it calls a copy (`"exact clone"`), and how serious a group below
+/// `error` is.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Comparison {
     pub stream: Stream,
     pub what: &'static str,
+    pub at_warn: Severity,
 }
 
 /// The findings of a clone metric, for the groups `reported` accepts.
@@ -277,7 +280,12 @@ impl CloneGroups<'_, '_> {
                     what: &what,
                     value: members.len(),
                 };
-                findings.extend(threshold::finding(metric, ctx, measured));
+                findings.extend(threshold::finding_at_warn(
+                    metric,
+                    ctx,
+                    measured,
+                    comparison.at_warn,
+                ));
             }
         }
         findings

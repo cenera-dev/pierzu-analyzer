@@ -162,7 +162,7 @@ fn pierzu_prints_no_metric_codes() {
         &[
             "Info unreadable_code",
             "Warning suppression_problem",
-            "Warning renamed_clones",
+            "Info renamed_clones",
         ],
     );
     run(&json, 0, &["\"metric\": \"renamed_clones\""]);

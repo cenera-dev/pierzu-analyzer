@@ -13,7 +13,7 @@ Rust (`.rs`) and C++ (`.cpp`) fixtures. `positive/` must produce the findings in
   or just `fields` when there is no namespace).
 - **`unit`** is the function that contains the clone fragment. **`line`** is the line of the fragment's
   opening `{` (the `block` / `compound_statement` node). Function bodies keep `{` on the signature's last line.
-- **`value`** is the group size; severity is always Warning.
+- **`value`** is the group size; severity is always Info.
 - The comment at the top of each file explains the expectation. Comments are not tokens.
 
 ## What each near-miss proves (all MUST NOT match)
