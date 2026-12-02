@@ -3,7 +3,6 @@
 //! Runs a metric on its fixtures (`fixtures/<metric>/`) and compares the findings with `expected.json`.
 
 pub mod corpus;
-mod coverage;
 
 use pierzu_core::{Finding, Metric, Registry, run_metrics};
 use pierzu_lang::{IgnoredMacros, ParseSettings, PathPatterns, language_for_path};

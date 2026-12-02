@@ -3,6 +3,7 @@
 mod clones;
 mod cognitive_complexity;
 mod construct_walk;
+mod coverage;
 mod cyclomatic_complexity;
 mod exact_clones;
 mod file_length;
@@ -22,6 +23,7 @@ mod unsafe_code;
 
 pub use clones::block_counts;
 pub use cognitive_complexity::Cognitive;
+pub use coverage::Coverage;
 pub use cyclomatic_complexity::Cyclomatic;
 pub use exact_clones::ExactClones;
 pub use file_length::FileLength;

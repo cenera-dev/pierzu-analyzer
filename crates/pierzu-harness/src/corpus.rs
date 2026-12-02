@@ -1,8 +1,8 @@
 //! `pierzu-harness corpus <folder>...`: what Pierzu measures and finds in real projects, one row per project.
 
-use crate::coverage::Coverage;
 use pierzu_config::Config;
 use pierzu_core::BUILT_IN_METRICS;
+use pierzu_metrics::Coverage;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
