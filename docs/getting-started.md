@@ -179,5 +179,6 @@ This output is from Windows, so the program name is `pierzu.exe`. On Linux and m
 
 - [Reading the report](reading-the-report.md)
 - [Checking a change](checking-a-change.md)
+- [Using Pierzu with Claude Code](using-with-claude-code.md)
 - [Known limits](known-limits.md)
 - [Continuous integration](continuous-integration.md)
