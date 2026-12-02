@@ -154,12 +154,67 @@ impl<'a> Code<'a> {
 
     fn forms_in(&self, statement: Range<usize>) -> Vec<Vec<Range<usize>>> {
         let instantiation = self.extern_of_instantiation(&statement);
+        let enumerator_macros = self.enumerator_macros(&statement);
         statement
             .clone()
             .filter_map(|at| self.form_at(at, statement.start))
             .chain(instantiation)
+            .chain(enumerator_macros)
             .filter_map(|tokens| self.parts(tokens))
             .collect()
+    }
+
+    /// The calls `LIST(MACRO)` in the braces of an enum, outside parentheses, which expand to enumerators that the
+    /// grammar does not see; nothing in an enum is measured.
+    fn enumerator_macros(&self, statement: &Range<usize>) -> Vec<Range<usize>> {
+        if !self.opens_enum(statement.start) {
+            return Vec::new();
+        }
+        let mut depth = 0usize;
+        let mut calls: Vec<Range<usize>> = Vec::new();
+        for at in statement.clone() {
+            let follows_call = calls.last().is_some_and(|call| call.end == at);
+            if depth == 0 && self.is_enumerator_call(statement, at, follows_call) {
+                calls.push(at..at + 4);
+            }
+            if self.is(at, '(') {
+                depth += 1;
+            } else if self.is(at, ')') {
+                depth = depth.saturating_sub(1);
+            }
+        }
+        calls
+    }
+
+    /// A call with one name where an enumerator can start, before a name or the end of the enum.
+    fn is_enumerator_call(&self, statement: &Range<usize>, at: usize, follows_call: bool) -> bool {
+        let follows = at == statement.start || self.is(at - 1, ',') || follows_call;
+        let ends = at + 4 == statement.end || self.is_name(at + 4);
+        follows && ends && self.is_call_with_one_name(at)
+    }
+
+    fn is_call_with_one_name(&self, at: usize) -> bool {
+        self.is_name(at) && self.is(at + 1, '(') && self.is_name(at + 2) && self.is(at + 3, ')')
+    }
+
+    /// The statement at `first` follows the `{` of `enum`, `enum class Name : type` or `typedef enum`, which starts a
+    /// statement: a return type `-> enum E {` opens a function.
+    fn opens_enum(&self, first: usize) -> bool {
+        let Some(brace) = first.checked_sub(1).filter(|&brace| self.is(brace, '{')) else {
+            return false;
+        };
+        let head = (0..brace)
+            .rev()
+            .take(MOST_TOKENS_BACK)
+            .take_while(|&at| self.is_name(at) || self.is(at, ':'))
+            .last();
+        head.is_some_and(|start| {
+            let key = start + usize::from(self.is_word(start, &["typedef"]));
+            let starts_statement = start
+                .checked_sub(1)
+                .is_none_or(|before| self.ends_statement(before));
+            self.is_word(key, &["enum"]) && starts_statement
+        })
     }
 
     /// The `extern` of `extern template class S<int>;`, which the grammar reads only without it.
@@ -390,7 +445,9 @@ impl<'a> Code<'a> {
     }
 
     fn is_name(&self, at: usize) -> bool {
-        matches!(self.tokens[at].0, Token::Identifier(_))
+        self.tokens
+            .get(at)
+            .is_some_and(|(token, _)| matches!(token, Token::Identifier(_)))
     }
 
     fn is_word(&self, at: usize, words: &[&str]) -> bool {
@@ -621,6 +678,60 @@ mod tests {
             let last = functions.last().map(|unit| unit.node_bytes.start);
             assert_eq!(last, source.find("int g"), "{source}");
         }
+    }
+
+    #[test]
+    fn a_list_of_enumerators_from_a_macro_is_read() {
+        let macros = "#define RESULTS(X) X(RESULT_OK, 0) X(RESULT_FAILED, -1)\n\
+                      #define RESULT_CONSTANT(name, number) name = number,\n";
+        for (enumeration, call) in [
+            (
+                "enum { RESULTS(RESULT_CONSTANT) };",
+                "RESULTS(RESULT_CONSTANT)",
+            ),
+            (
+                "enum class Code : int { RESULTS(RESULT_CONSTANT) LAST };",
+                "RESULTS(RESULT_CONSTANT)",
+            ),
+            (
+                "enum Other { FIRST, RESULTS(RESULT_CONSTANT) };",
+                "RESULTS(RESULT_CONSTANT)",
+            ),
+            (
+                "typedef enum {\n#define CONSTANT(name, number) name = number,\n  RESULTS(CONSTANT)\n\
+                 #undef CONSTANT\n} Result;",
+                "RESULTS(CONSTANT)",
+            ),
+        ] {
+            let source = format!("{macros}{enumeration}\nint g() {{ return 2; }}");
+            let file = parse(&source);
+            assert!(!file.has_parse_errors(), "{source}");
+            let blanked = enumeration.replace(call, &" ".repeat(call.len()));
+            assert_eq!(
+                file.source(),
+                format!("{macros}{blanked}\nint g() {{ return 2; }}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_macro_call_outside_an_enum_stays() {
+        for source in [
+            "#define RESULTS(X) X(1) X(2)\n#define COUNT(number) +1\n\
+             int f() { return 0 RESULTS(COUNT); }",
+            "enum E { A };\n#define CALL(e)\nint f(enum E e) { CALL(e) int y = 0; return y; }",
+            "enum E { A };\n#define CALL(e)\nauto f(E e) -> enum E { CALL(e) int y = 0; return A; }",
+        ] {
+            assert_eq!(parse(source).source(), source);
+        }
+    }
+
+    #[test]
+    fn a_macro_call_in_the_value_of_an_enumerator_stays() {
+        let source = "#define RESULTS(X) X(OK, 0)\n#define CONSTANT(name, number) name = number,\n\
+                      #define LIMIT(x) 5\nenum { RESULTS(CONSTANT) LAST = (int)LIMIT(x) };";
+        let blanked = source.replace("RESULTS(CONSTANT) LAST", "                  LAST");
+        assert_eq!(parse(source).source(), blanked);
     }
 
     #[test]

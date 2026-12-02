@@ -30,8 +30,30 @@ fn is_accepted_missing_word(missing: Node, around: Node) -> bool {
     match missing.kind() {
         "identifier" => is_class_instantiation(around),
         "field_identifier" => is_unnamed_bit_field(missing, around),
+        "," => is_between_directives_in_enum(missing, around),
         _ => false,
     }
+}
+
+/// `enum {` `#define A ...` `#undef A` `}`: the grammar wants a `,` between two preprocessor lines in an enum. Only
+/// where the enumerator before them has its `,`, so that a `,` that is really missing stays an error.
+fn is_between_directives_in_enum(missing: Node, list: Node) -> bool {
+    if list.kind() != "enumerator_list" || !next_code(missing).is_some_and(is_directive_line) {
+        return false;
+    }
+    let mut before = std::iter::successors(missing.prev_sibling(), Node::prev_sibling)
+        .filter(|sibling| sibling.kind() != "comment");
+    before.next().is_some_and(is_directive_line)
+        && before
+            .find(|sibling| !is_directive_line(*sibling))
+            .is_some_and(|node| matches!(node.kind(), "," | "{"))
+}
+
+fn is_directive_line(node: Node) -> bool {
+    matches!(
+        node.kind(),
+        "preproc_def" | "preproc_function_def" | "preproc_call"
+    )
 }
 
 fn has_accepted_shape(error: Node, around: Node) -> bool {
@@ -361,6 +383,18 @@ mod tests {
                 "int f() { int a[]{{1}... ...}; return 0; }",
                 "int f() { int a[]{...}; return 0; }",
             ],
+            true,
+        );
+    }
+
+    #[test]
+    fn preprocessor_lines_in_an_enum_are_not_a_parse_error() {
+        assert_errors(
+            &["enum E {\n  FIRST,\n#define NAME 1\n#undef NAME\n};\nint g() { return 2; }"],
+            false,
+        );
+        assert_errors(
+            &["enum E {\n  FIRST\n#define NAME 1\n#undef NAME\n  SECOND\n};"],
             true,
         );
     }
