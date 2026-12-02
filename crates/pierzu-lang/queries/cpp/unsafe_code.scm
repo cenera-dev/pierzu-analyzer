@@ -1,61 +1,13 @@
 ; Unsafe code and type escapes.
 
+; The metric drops the `const_cast` of a non-const overload that calls its const overload, which a query can't
+; tell apart (see `Syntax::removes_const_from_const_overload`).
 ((call_expression
   function: (template_function
     name: (identifier) @_cast
     (#any-of? @_cast "reinterpret_cast" "const_cast"))) @match
   (#set! severity "Warning")
   (#set! message "`reinterpret_cast` / `const_cast` bypasses the type system"))
-
-; The non-const overload that calls the const one and removes `const` from its result: a call or `[]` on
-; `static_cast<const X&>(*this)` or `std::as_const(*this)` (also `as_const` alone). One pattern per receiver: a
-; predicate on a capture an alternation left empty would pass. `@exclude` marks only the `const_cast` name, where the
-; Warning above starts, so a finding inside the operand is still reported.
-((call_expression
-  function: (template_function name: (identifier) @exclude (#eq? @exclude "const_cast"))
-  arguments: (argument_list
-    (call_expression
-      function: (field_expression
-        argument: (call_expression
-          function: (template_function
-            name: (identifier) @_static (#eq? @_static "static_cast")
-            arguments: (template_argument_list
-              (type_descriptor (type_qualifier) @_const declarator: (abstract_reference_declarator))))
-          arguments: (argument_list . (pointer_expression operator: "*" argument: (this)) .))
-        operator: "."))))
-  (#eq? @_const "const"))
-
-((call_expression
-  function: (template_function name: (identifier) @exclude (#eq? @exclude "const_cast"))
-  arguments: (argument_list
-    (subscript_expression
-      argument: (call_expression
-        function: (template_function
-          name: (identifier) @_static (#eq? @_static "static_cast")
-          arguments: (template_argument_list
-            (type_descriptor (type_qualifier) @_const declarator: (abstract_reference_declarator))))
-        arguments: (argument_list . (pointer_expression operator: "*" argument: (this)) .)))))
-  (#eq? @_const "const"))
-
-((call_expression
-  function: (template_function name: (identifier) @exclude (#eq? @exclude "const_cast"))
-  arguments: (argument_list
-    (call_expression
-      function: (field_expression
-        argument: (call_expression
-          function: (_) @_as_const
-          arguments: (argument_list . (pointer_expression operator: "*" argument: (this)) .))
-        operator: "."))))
-  (#any-of? @_as_const "as_const" "std::as_const" "::std::as_const"))
-
-((call_expression
-  function: (template_function name: (identifier) @exclude (#eq? @exclude "const_cast"))
-  arguments: (argument_list
-    (subscript_expression
-      argument: (call_expression
-        function: (_) @_as_const
-        arguments: (argument_list . (pointer_expression operator: "*" argument: (this)) .)))))
-  (#any-of? @_as_const "as_const" "std::as_const" "::std::as_const"))
 
 ; `(void)x` only discards a value (see swallowed errors).
 ((cast_expression

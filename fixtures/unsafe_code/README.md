@@ -22,8 +22,10 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
 - `dynamic_cast` is not reported; `static_cast` only to `int` is used for Info, so the fixtures don't depend on
   whether `long`, `unsigned`, `char` or `size_t` are "numeric primitives". A `static_cast` to `float`, `double` or
   `long double` is not reported (`negative/unsafe_code_static_cast_floating_point.cpp`).
-- A `const_cast` whose operand is a call (or `[]`) on `static_cast<const X&>(*this)` or `std::as_const(*this)` (also
-  unqualified `as_const`, also `X const&`) is not reported: the non-const overload that calls the const one
-  (`negative/unsafe_code_const_cast_to_const_overload.cpp`). Other operands stay Warnings
+- A `const_cast` in a non-const member function whose operand calls the member of the same name on
+  `static_cast<const X&>(*this)` or `std::as_const(*this)` (also unqualified `as_const`, also `X const&`; `[]` in
+  `operator[]`) is not reported: the non-const overload that calls the const one, also defined outside the class
+  (`negative/unsafe_code_const_cast_to_const_overload.cpp`). Other operands, other names, `const` functions and
+  lambdas (where `*this` can be a copy the lambda holds) stay Warnings
   (`positive/unsafe_code_const_cast_other_operands.cpp`).
 - An `unsafe fn` that also contains an `unsafe` block gives two Warnings (`edge/unsafe_code_edge_unsafe_fn_with_block.rs`).

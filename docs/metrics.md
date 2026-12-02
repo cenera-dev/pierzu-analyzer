@@ -473,6 +473,9 @@ public:
     int& first() {
         return const_cast<int&>(std::as_const(*this).first());                   // not reported
     }
+    int& last() {
+        return const_cast<int&>(std::as_const(*this).first());                   // Warning
+    }
     void reset(const Shelf& other) {
         const_cast<int&>(other.item(0)) = 0;                                     // Warning
     }
@@ -482,8 +485,13 @@ private:
 };
 ```
 
-Pierzu skips a `const_cast` only when its operand is a call (or `[]`) on `static_cast<const X&>(*this)` or
-`std::as_const(*this)`. Pierzu reports a `const_cast` with any other operand.
+Pierzu skips a `const_cast` only when all of these conditions are true:
+
+- The `const_cast` is in a member function that is not `const`. A lambda in that function does not count.
+- The operand of the `const_cast` calls a member on `static_cast<const X&>(*this)` or `std::as_const(*this)`.
+- The called member has the same name as the function. The function `operator[]` can use `[]`.
+
+Pierzu reports every other `const_cast`.
 
 ### lint_suppressions
 

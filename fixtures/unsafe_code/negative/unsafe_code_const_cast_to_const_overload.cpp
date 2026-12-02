@@ -1,5 +1,6 @@
-// unsafe_code negative: the non-const overload calls the const one and removes `const` from the result. This is
-// the standard way to share one body between a const and a non-const overload. Expected: no finding.
+// unsafe_code negative: the non-const overload calls the const overload of the same name and removes `const` from
+// the result. This is the standard way to share one body between a const and a non-const overload. The function
+// `operator[]` uses `[]`. The definition can be outside the class. Expected: no finding.
 // Needs C++17 (`std::as_const`).
 #include <cstddef>
 #include <utility>
@@ -25,7 +26,12 @@ public:
     const int& operator[](std::size_t index) const { return items_[index]; }
     int& operator[](std::size_t index) { return const_cast<int&>(static_cast<Shelf const&>(*this)[index]); }
 
+    const int& top() const { return items_.back(); }
+    int& top();
+
 private:
     std::vector<int> items_;
 };
+
+int& Shelf::top() { return const_cast<int&>(std::as_const(*this).top()); }
 }  // namespace store

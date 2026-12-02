@@ -1,4 +1,5 @@
 use super::accepted_forms::has_unread_callee;
+use super::const_overload::removes_const_from_const_overload;
 use super::names::{Names, parameter_list};
 use super::units::outermost_template;
 use crate::walk::{descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree};
@@ -174,6 +175,10 @@ impl Syntax for CppSyntax {
 
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "compound_statement"
+    }
+
+    fn removes_const_from_const_overload(&self, cast: Node, source: &str) -> bool {
+        removes_const_from_const_overload(cast, source)
     }
 
     fn const_declaration(&self, function: Node, source: &str) -> Option<ConstDeclaration> {

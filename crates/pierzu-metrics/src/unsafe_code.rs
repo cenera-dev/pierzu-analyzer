@@ -28,6 +28,14 @@ impl Metric for UnsafeCode {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        presence::pattern_findings(self, ctx, Pattern::UnsafeCode, |_| true)
+        let Some((file, language)) = presence::file_and_language(ctx) else {
+            return Vec::new();
+        };
+        let source = file.parsed().source();
+        presence::pattern_findings(self, ctx, Pattern::UnsafeCode, |found| {
+            !language
+                .syntax()
+                .removes_const_from_const_overload(found.node, source)
+        })
     }
 }

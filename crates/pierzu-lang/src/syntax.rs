@@ -105,6 +105,13 @@ pub trait Syntax: Send + Sync {
         None
     }
 
+    /// A cast in the non-const overload of a member function that removes `const` from what the const overload of
+    /// the same name returns (C++: `T& at(i) { return const_cast<T&>(std::as_const(*this).at(i)); }`): an idiom that
+    /// unsafe code rules skip and that a query can't tell apart. Default: no.
+    fn removes_const_from_const_overload(&self, _cast: Node, _source: &str) -> bool {
+        false
+    }
+
     /// A block of statements: Rust `block`, C++ `compound_statement`. Clone detection compares these fragments.
     fn is_block(&self, node: Node) -> bool;
 }
