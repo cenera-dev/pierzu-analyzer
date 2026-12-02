@@ -21,25 +21,24 @@ const BUILTIN_TYPE_WORDS: &[&str] = &[
 pub(super) fn is_accepted_form(error: Node, around: Node, source: &str) -> bool {
     is_in_type_of_typeid(around, source)
         || if error.is_missing() {
-            is_accepted_missing_word(error, around)
+            is_accepted_missing_word(error, around, source)
         } else {
             has_accepted_shape(error, around) || has_accepted_text(error, around, source)
         }
 }
 
-fn is_accepted_missing_word(missing: Node, around: Node) -> bool {
+fn is_accepted_missing_word(missing: Node, around: Node, source: &str) -> bool {
     match missing.kind() {
         "identifier" => is_class_instantiation(around),
         "field_identifier" => is_unnamed_bit_field(missing, around),
         "," => is_between_directives_in_enum(missing, around),
-        ";" => is_macro_call_outside_functions(around),
+        ";" => is_macro_call_outside_functions(around) || is_list_of_case_labels(around, source),
         _ => false,
     }
 }
 
 /// `REGISTER(Camera, A)` on a line of its own at file or namespace scope, where a call can only be a macro that
-/// declares something. Not before a block, which would be the body of a test or a function that the macro opens, and not with a
-/// block or a lambda in its arguments.
+/// declares something; not with a block or a lambda in its arguments.
 fn is_macro_call_outside_functions(statement: Node) -> bool {
     let is_outside_functions = statement
         .parent()
@@ -47,17 +46,50 @@ fn is_macro_call_outside_functions(statement: Node) -> bool {
     if statement.kind() != "expression_statement" || !is_outside_functions {
         return false;
     }
-    let ends_line = next_code(statement).is_none_or(|next| {
-        next.start_position().row > statement.end_position().row
-            && next.kind() != "compound_statement"
-    });
-    ends_line
+    ends_line_without_body(statement)
         && call_by_plain_name(statement)
             .and_then(|call| call.child_by_field_name("arguments"))
             .is_some_and(|arguments| {
                 !descendants(arguments)
                     .any(|node| matches!(node.kind(), "compound_statement" | "lambda_expression"))
             })
+}
+
+/// `RESULTS(RESULT_CASE)` on a line of its own in the braces of a `switch`, also after a `case`: a list macro that
+/// expands to `case` labels. Named in capitals, because a call in lower case in a function more often misses its `;`.
+fn is_list_of_case_labels(statement: Node, source: &str) -> bool {
+    if statement.kind() != "expression_statement" {
+        return false;
+    }
+    let block = statement.parent().and_then(|parent| match parent.kind() {
+        "case_statement" => parent.parent(),
+        _ => Some(parent),
+    });
+    let in_switch = block
+        .filter(|block| block.kind() == "compound_statement")
+        .and_then(|block| block.parent())
+        .is_some_and(|switch| switch.kind() == "switch_statement");
+    let call = call_by_plain_name(statement);
+    let named_in_capitals = call
+        .and_then(|call| call.child_by_field_name("function"))
+        .is_some_and(|name| is_named_in_capitals(&source[name.byte_range()]));
+    let has_one_name = call
+        .and_then(|call| call.child_by_field_name("arguments"))
+        .is_some_and(|arguments| children_kinds(arguments) == ["(", "identifier", ")"]);
+    in_switch && named_in_capitals && has_one_name && ends_line_without_body(statement)
+}
+
+fn is_named_in_capitals(name: &str) -> bool {
+    name.chars()
+        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// A block after the statement would be the body of a test or a function that the macro opens.
+fn ends_line_without_body(statement: Node) -> bool {
+    next_code(statement).is_none_or(|next| {
+        next.start_position().row > statement.end_position().row
+            && next.kind() != "compound_statement"
+    })
 }
 
 /// `enum {` `#define A ...` `#undef A` `}`: the grammar wants a `,` between two preprocessor lines in an enum. Only
@@ -498,6 +530,31 @@ mod tests {
                 "REGISTER([] { return 1; })\nint g() { return 2; }",
                 "REGISTER(Camera, A) int g() { return 2; }",
                 "#define DECLARE(type, name) type name;\nstruct S {\n  DECLARE(int, x)\n  int y;\n};",
+            ],
+            true,
+        );
+    }
+
+    #[test]
+    fn a_list_macro_of_case_labels_is_not_a_parse_error() {
+        assert_errors(
+            &[
+                "#define RESULTS(X) X(OK, 0, \"no error\") X(FAILED, -1, \"failed\")\n\
+               enum { OK = 0, FAILED = -1 };\nconst char* text(int result) {\n  switch (result) {\n\
+               #define RESULT_CASE(name, number, text) \\\n  case name: \\\n    return #name \": \" text;\n    \
+               RESULTS(RESULT_CASE)\n#undef RESULT_CASE\n    default:\n      return \"unknown\";\n  }\n}",
+                "#define RESULTS(X) X(OK) X(FAILED)\n#define RESULT_CASE(name) case name: return #name;\n\
+                 enum { NONE, OK, FAILED };\nconst char* text(int result) {\n  switch (result) {\n    \
+                 case NONE: return \"none\";\n    RESULTS(RESULT_CASE)\n    default: return \"unknown\";\n  }\n}",
+            ],
+            false,
+        );
+        assert_errors(
+            &[
+                "int f(int a) { switch (a) { case 1: G(a) return 1; } return 0; }",
+                "int f(int a) {\n  G(a)\n  return 1;\n}",
+                "int f(int a) { switch (a) {\n  G(a + 1)\n  default: return 0; } }",
+                "int f(int a) { switch (a) {\n  g(a)\n  default: return 0; } }",
             ],
             true,
         );
