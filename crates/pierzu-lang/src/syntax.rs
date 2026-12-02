@@ -47,16 +47,18 @@ pub trait Syntax: Send + Sync {
     /// token tree), so a walk over a function skips them.
     fn is_opaque(&self, node: Node) -> bool;
 
-    /// A branch or loop with a condition: `if` (each `else if` too), `while`, `for`, a C++ `do`, `?:`, `catch`, a
-    /// `case` with a value. Not `else`, `default`, `loop` or a `match` itself.
+    /// A decision of the function: `if` (each `else if` too), `while`, `for`, a C++ `do`, `?:`, `catch`, a Rust
+    /// match guard and `let ... else`, and a multi-way branch as a whole (a `match` with two arms or more, a
+    /// `switch` with a `case` that has a value). Not `else`, `default` or `loop`.
     fn is_conditional(&self, node: Node) -> bool;
 
-    /// Other paths the node opens: each arm of a multi-way branch beyond the first, an arm's guard, a
-    /// `let ... else`. Rust: a `match` with n arms gives n - 1. Default: none (C++ counts each `case` as a
-    /// conditional instead).
-    fn extra_branches(&self, _node: Node) -> usize {
-        0
-    }
+    /// A closure or a lambda, without the allocation of [`Syntax::construct`].
+    fn is_closure(&self, node: Node) -> bool;
+
+    /// The condition that `node` holds, when it decides a branch or loop where `&&` / `||` count as paths: Rust
+    /// `if`, `while` and a match guard; C++ `if`, `for`, `while`, `do` and `?:`, but not the init-statement of an
+    /// `if`. `node` is the branch itself, or the part of it that holds the condition.
+    fn condition<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>>;
 
     /// The operator of a boolean sequence the node applies: `a && b`, `a || b` (C++ also `and` / `or`), a Rust
     /// `let` chain (`&&`).
@@ -97,7 +99,7 @@ pub trait Syntax: Send + Sync {
     /// `...` is one (a Rust C-variadic is not counted). `source` is the file's text.
     fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>>;
 
-    /// A block of statements, the fragments clone detection compares: Rust `block`, C++ `compound_statement`.
+    /// A block of statements: Rust `block`, C++ `compound_statement`. Clone detection compares these fragments.
     fn is_block(&self, node: Node) -> bool;
 }
 

@@ -8,13 +8,13 @@ fn kind(c: char, strict: bool) -> u8 {
         return 9;
     }
     for _ in 0..2 { // +1 for
-        while strict { // +1 while
+        while strict && c != 'x' { // +1 while, +1 &&
             break;
         }
     }
-    match c {
-        'a' | 'e' | 'i' | 'o' | 'u' => 1, // first arm: +0
-        'y' | 'w' => 2,                   // +1 (one arm)
-        _ => 3,                           // +1
+    match c { // +1 match
+        'a' | 'e' | 'i' | 'o' | 'u' => 1, // the `|` add nothing
+        'y' | 'w' => 2,
+        _ => 3,
     }
 }

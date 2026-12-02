@@ -1,5 +1,5 @@
-// cyclomatic_complexity expected: shapes::Grid::count = 13 -> Warning (above warn 10, below error 20).
-// Counted: 1 base + 12. A method defined inside a class body is a unit.
+// cyclomatic_complexity expected: shapes::Grid::count = 11 -> Warning (above warn 10, below error 20).
+// Counted: 1 base + 10. A method defined inside a class body is a unit.
 #include <vector>
 
 namespace shapes {
@@ -13,15 +13,15 @@ public:
             } else if (c == -1 || wrap) { // +1 if, +1 ||
                 --n;
             }
-            switch (c) {
-            case 1: // +1
-            case 2: // +1 (a fall-through case still has a value)
+            switch (c) { // +1 switch (once, whatever the number of cases)
+            case 1:
+            case 2:
                 n += 2;
                 break;
-            case 3: // +1
+            case 3:
                 n += 3;
                 break;
-            default: // +0
+            default:
                 break;
             }
         }

@@ -10,24 +10,25 @@ impl Syntax for RustSyntax {
     }
 
     fn is_conditional(&self, node: Node) -> bool {
-        matches!(
-            node.kind(),
-            "if_expression" | "while_expression" | "for_expression"
-        )
+        match node.kind() {
+            "if_expression" | "while_expression" | "for_expression" => true,
+            "match_expression" => node.child_by_field_name("body").is_some_and(has_two_arms),
+            "match_pattern" => node.child_by_field_name("condition").is_some(),
+            "let_declaration" => node.child_by_field_name("alternative").is_some(),
+            _ => false,
+        }
     }
 
-    fn extra_branches(&self, node: Node) -> usize {
+    fn is_closure(&self, node: Node) -> bool {
+        node.kind() == "closure_expression"
+    }
+
+    fn condition<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
         match node.kind() {
-            "match_block" => {
-                let mut cursor = node.walk();
-                node.named_children(&mut cursor)
-                    .filter(|child| child.kind() == "match_arm")
-                    .count()
-                    .saturating_sub(1)
+            "if_expression" | "while_expression" | "match_pattern" => {
+                node.child_by_field_name("condition")
             }
-            "match_pattern" => usize::from(node.child_by_field_name("condition").is_some()),
-            "let_declaration" => usize::from(node.child_by_field_name("alternative").is_some()),
-            _ => 0,
+            _ => None,
         }
     }
 
@@ -132,6 +133,15 @@ impl Syntax for RustSyntax {
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "block"
     }
+}
+
+fn has_two_arms(match_block: Node) -> bool {
+    let mut cursor = match_block.walk();
+    match_block
+        .named_children(&mut cursor)
+        .filter(|child| child.kind() == "match_arm")
+        .nth(1)
+        .is_some()
 }
 
 fn without_generic_arguments(callee: Node) -> Node {

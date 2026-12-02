@@ -1,6 +1,6 @@
 use super::accepted_forms::has_unread_callee;
 use super::names::{Names, parameter_list};
-use crate::walk::{has_parent_of_kind, if_construct_kind};
+use crate::walk::{has_parent_of_kind, if_construct_kind, next_outside_subtree};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
 
@@ -20,8 +20,27 @@ impl Syntax for CppSyntax {
             | "do_statement"
             | "conditional_expression"
             | "catch_clause" => true,
-            "case_statement" => node.child_by_field_name("value").is_some(),
+            "switch_statement" => has_valued_case(node),
             _ => false,
+        }
+    }
+
+    fn is_closure(&self, node: Node) -> bool {
+        node.kind() == "lambda_expression"
+    }
+
+    /// The condition of an `if` or a `while` is the value of its `condition_clause`, which also holds the
+    /// init-statement.
+    fn condition<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
+        match node.kind() {
+            "for_statement" | "do_statement" | "conditional_expression" => {
+                node.child_by_field_name("condition")
+            }
+            "condition_clause" => node
+                .parent()
+                .filter(|branch| matches!(branch.kind(), "if_statement" | "while_statement"))
+                .and_then(|_| node.child_by_field_name("value")),
+            _ => None,
         }
     }
 
@@ -153,6 +172,24 @@ impl Syntax for CppSyntax {
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "compound_statement"
     }
+}
+
+/// A `case` with a value belongs to the nearest `switch` around it, wherever it sits in that switch's body.
+fn has_valued_case(switch: Node) -> bool {
+    let Some(body) = switch.child_by_field_name("body") else {
+        return false;
+    };
+    let mut cursor = body.walk();
+    let mut more = cursor.goto_first_child();
+    while more {
+        let node = cursor.node();
+        if node.kind() == "case_statement" && node.child_by_field_name("value").is_some() {
+            return true;
+        }
+        let enters = node.kind() != "switch_statement" && cursor.goto_first_child();
+        more = enters || next_outside_subtree(&mut cursor, body);
+    }
+    false
 }
 
 /// `(void)`: one unnamed parameter of type `void`.

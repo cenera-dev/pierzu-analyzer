@@ -289,7 +289,7 @@ pierzu check . --changed-since main --format json
   "findings": [
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "src/orders.rs",
       "line": 2,
       "unit": "orders::shipping_cost",

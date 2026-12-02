@@ -96,13 +96,46 @@ src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic
 |---|---|
 | `if`, `else if`, `if let` | `if`, `else if`, `if constexpr` |
 | `while`, `while let`, `for` | `while`, `do`, `for`, range `for` |
-| each `match` arm after the first one | each `case` with a value (not `default`) |
+| a `match` with two arms or more: +1 one time | a `switch` with a `case` that has a value: +1 one time |
 | a match guard (`x if x > 0 =>`) | `? :` |
 | `let ... else` | each `catch` |
-| each `&&` and `||` | each `&&`, `||`, `and`, `or` |
+| each `&&` and `||` in the condition of an `if` or a `while`, or in a match guard | each `&&`, `||`, `and`, `or` in the condition of an `if`, `for`, `while`, `do` or `? :` |
 
-**What does not count:** `else`, `loop`, `?`, `return`, `break`, `continue`, `goto`, `throw`, macro calls, and
-closures or lambdas themselves (the decisions inside them count for the function).
+A `match` or a `switch` is one decision. The number of arms or cases does not change the count:
+
+```rust
+fn day_name(day: u8) -> &'static str {
+    match day {                 // +1 for the match
+        0 => "Sunday",          // +0
+        1 => "Monday",          // +0
+        _ => "unknown",         // +0
+    }
+}
+```
+
+The complexity of `day_name` is 2. Add 100 arms and it is still 2.
+
+An `&&` or a `||` counts only when it is in a condition: the condition of an `if`, a loop, a match guard or (C++)
+a `? :`. When you store, pass or return the result outside a condition, it does not count:
+
+```rust
+fn can_ship(paid: bool, packed: bool) -> bool {
+    if paid && packed {         // +1 for the if, +1 for the &&
+        log_ready();
+    }
+    let ready = paid && packed; // +0: stored
+    send(paid || packed);       // +0: passed
+    paid && packed              // +0: returned
+}
+```
+
+The complexity of `can_ship` is 3. In `if send(paid || packed) { ... }`, the `||` is in the condition of the `if`,
+so it counts.
+
+**What does not count:** `else`, `default`, `loop`, `?`, `return`, `break`, `continue`, `goto`, `throw`, macro
+calls, and closures or lambdas themselves (the decisions inside them count for the function). An `&&` or a `||`
+inside a closure or a lambda counts only when it is in a condition inside that closure or lambda. In C++, an `&&`
+in the init-statement of an `if` (`if (bool ok = a && b; ok)`) does not count.
 
 **Defaults:** `warn = 10`, `error = 20`. The finding points at the line of the function name.
 

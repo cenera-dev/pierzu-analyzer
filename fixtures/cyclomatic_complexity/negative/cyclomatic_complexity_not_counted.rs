@@ -1,11 +1,11 @@
 // cyclomatic_complexity expected: no finding. drain = 9 (below warn 10).
 // Not counted: loop, `?`, else, return, break, continue, the closures themselves,
-// and anything inside a macro's token tree (assert!, println!).
+// && and || outside a condition, and anything inside a macro's token tree (assert!, println!).
 fn drain(items: &mut Vec<i32>, limit: i32) -> Result<i32, String> {
     let mut sum = 0;
     loop {
         let Some(x) = items.pop() else { break }; // +1 let-else
-        if x < 0 { // +1 if
+        if x < 0 || x > limit { // +1 if, +1 ||
             continue;
         } else {
             sum += x;
@@ -22,6 +22,6 @@ fn drain(items: &mut Vec<i32>, limit: i32) -> Result<i32, String> {
             break;
         }
     }
-    let check = |n: i32| n > 0 || n < -5; // +1 || (closure content counts)
+    let check = |n: i32| n > 0 || n < -5; // +0: a || outside a condition
     if check(sum) { Ok(sum) } else { Err("none".into()) } // +1 if
 }
