@@ -302,6 +302,8 @@ mod tests {
             base: "0123456789abcdef",
             regressions: &[],
             needs_human: &needs_human,
+            measured: &crate::sample::ALL_MEASURED,
+            configuration: &crate::sample::NO_CONFIGURATION,
         };
         let log: serde_json::Value =
             serde_json::from_str(&comparison_sarif(&report).unwrap()).unwrap();

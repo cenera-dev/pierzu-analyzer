@@ -5,8 +5,8 @@ use clap::ValueEnum;
 use pierzu_core::{AnalyzedFile, BEST_SCORE, Finding, Health};
 use pierzu_lang::project_root;
 use pierzu_report::{
-    Analysis, SARIF_RESULT_LIMIT, comparison_json, comparison_sarif, comparison_text, json, sarif,
-    text,
+    Analysis, Measured, SARIF_RESULT_LIMIT, comparison_json, comparison_sarif, comparison_text,
+    json, sarif, text,
 };
 use std::path::PathBuf;
 
@@ -20,6 +20,10 @@ pub struct Args {
     /// score, 1 to 100.
     #[arg(long, value_name = "SCORE", value_parser = clap::value_parser!(u32).range(1..=i64::from(BEST_SCORE)))]
     min_health: Option<u32>,
+    /// Exit with code 1 when Pierzu measured less than this share of the code lines of the analyzed files (of the
+    /// whole project with --changed-since), 1 to 100 percent.
+    #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u32).range(1..=100))]
+    min_coverage: Option<u32>,
     /// Report only what the working tree makes new or worse since the last commit in common with this branch, tag or
     /// full commit id: exit code 1 when there is something, 3 when a change needs a person (a new pierzu-ignore or
     /// switched-off lint, a skipped or removed test, a changed pierzu.toml, code that is no longer analyzed or became test
@@ -44,10 +48,14 @@ pub enum Outcome {
 /// Prints the report on stdout.
 pub fn run(args: &Args) -> Result<Outcome, String> {
     let Some(reference) = &args.changed_since else {
-        let (report, health) = whole_report(args)?;
+        let (report, health, measured) = whole_report(args)?;
         print(&report)?;
-        return Ok(outcome(args, Some(health.score)));
+        return Ok(outcome(args, Some(health.score), Some(&measured)));
     };
+    check_change(args, reference)
+}
+
+fn check_change(args: &Args, reference: &str) -> Result<Outcome, String> {
     let comparison = compare_with(&args.path, reference, |report| match args.format {
         Format::Text => Ok(comparison_text(report)),
         Format::Json => {
@@ -58,15 +66,13 @@ pub fn run(args: &Args) -> Result<Outcome, String> {
             comparison_sarif(report).map_err(|error| format!("cannot write SARIF: {error}"))
         }
     })?;
-    let score = match args.min_health {
-        Some(_) if comparison.has_files => {
-            let root = project_root(&args.path);
-            Some(health(&analyze(&root)?).score)
-        }
-        _ => None,
+    let score = match args.min_health.is_some() && comparison.has_files {
+        true => Some(health(&analyze(&project_root(&args.path))?).score),
+        false => None,
     };
+    let measured = comparison.has_files.then_some(&comparison.measured);
     print(&comparison.report)?;
-    let outcome = outcome(args, score);
+    let outcome = outcome(args, score, measured);
     if comparison.needs_human {
         return Ok(Outcome::NeedsHuman);
     }
@@ -76,7 +82,7 @@ pub fn run(args: &Args) -> Result<Outcome, String> {
     })
 }
 
-fn whole_report(args: &Args) -> Result<(String, Health), String> {
+fn whole_report(args: &Args) -> Result<(String, Health, Measured), String> {
     let analyzed = analyze(&args.path)?;
     let health = health(&analyzed);
     let analysis = Analysis {
@@ -85,6 +91,8 @@ fn whole_report(args: &Args) -> Result<(String, Health), String> {
         skipped: &analyzed.loaded.errors,
         health: &health,
         suppressed: analyzed.suppressed,
+        measured: &analyzed.measured,
+        configuration: &analyzed.configuration,
     };
     let report = match args.format {
         Format::Text => text(&analysis),
@@ -94,7 +102,7 @@ fn whole_report(args: &Args) -> Result<(String, Health), String> {
             sarif(&analysis).map_err(|error| format!("cannot write SARIF: {error}"))?
         }
     };
-    Ok((report, health))
+    Ok((report, health, analyzed.measured))
 }
 
 fn warn_above_sarif_limit(results: usize) {
@@ -105,16 +113,29 @@ fn warn_above_sarif_limit(results: usize) {
     }
 }
 
-/// `score` is the health of the analyzed code, when it is known.
-fn outcome(args: &Args, score: Option<u32>) -> Outcome {
-    match (args.min_health, score) {
-        (Some(minimum), Some(score)) if score < minimum => {
-            tell(&format!(
-                "health {score}/{BEST_SCORE} is below the minimum {minimum}"
-            ));
-            Outcome::Failed
-        }
-        _ => Outcome::Passed,
+/// A minimum is checked only when its value is known. Both minimums are told.
+fn outcome(args: &Args, score: Option<u32>, measured: Option<&Measured>) -> Outcome {
+    let low_health = score
+        .zip(args.min_health)
+        .filter(|(score, minimum)| score < minimum);
+    if let Some((score, minimum)) = low_health {
+        tell(&format!(
+            "health {score}/{BEST_SCORE} is below the minimum {minimum}"
+        ));
+    }
+    let low_coverage = measured
+        .zip(args.min_coverage)
+        .filter(|(measured, minimum)| measured.is_below(*minimum));
+    if let Some((measured, minimum)) = low_coverage {
+        tell(&format!(
+            "measured {} of the code lines, below the minimum {minimum}",
+            measured.share_text()
+        ));
+    }
+    if low_health.is_some() || low_coverage.is_some() {
+        Outcome::Failed
+    } else {
+        Outcome::Passed
     }
 }
 

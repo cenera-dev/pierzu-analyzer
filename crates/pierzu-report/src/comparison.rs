@@ -1,5 +1,6 @@
-use crate::counted;
+use crate::coverage::write_coverage;
 use crate::text::finding_line;
+use crate::{ConfigurationEffect, Measured, counted};
 use pierzu_core::{Regression, Status};
 use std::fmt::Write;
 
@@ -14,6 +15,9 @@ pub struct ComparedReport<'a> {
     pub base: &'a str,
     pub regressions: &'a [Regression<'a>],
     pub needs_human: &'a [NeedsHuman],
+    /// Of the whole project after the change.
+    pub measured: &'a Measured,
+    pub configuration: &'a ConfigurationEffect,
 }
 
 /// A change that a person has to look at.
@@ -79,6 +83,7 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         let count = counted(report.needs_human.len(), "change");
         let _ = writeln!(out, "{count} that a person has to look at");
     }
+    write_coverage(&mut out, report.measured, report.configuration);
     out
 }
 
@@ -94,8 +99,11 @@ mod tests {
             base: "0123456789abcdef",
             regressions: &[],
             needs_human: &[],
+            measured: &crate::sample::ALL_MEASURED,
+            configuration: &crate::sample::NO_CONFIGURATION,
         };
-        let expected = "0 findings new or worse than main (0123456789)\n";
+        let expected =
+            "0 findings new or worse than main (0123456789)\nmeasured 100% of the code lines\n";
         assert_eq!(comparison_text(&report), expected);
     }
 }

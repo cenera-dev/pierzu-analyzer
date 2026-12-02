@@ -40,4 +40,5 @@ fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.rs: health
 fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs: health 97/100
 fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_lambda_counts.cpp: health 97/100
 20 findings (4 errors, 16 warnings, 0 info) in 21 files
+measured 100% of the code lines
 health 94/100

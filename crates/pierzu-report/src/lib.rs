@@ -1,11 +1,13 @@
 //! Reporters: turn an analysis result into text for people, or JSON or SARIF for tools.
 
 mod comparison;
+mod coverage;
 mod json;
 mod sarif;
 mod text;
 
 pub use comparison::{ComparedReport, NeedsHuman, comparison_text};
+pub use coverage::{ConfigurationEffect, FileMeasured, Measured};
 pub use json::{comparison_json, json};
 pub use sarif::{SARIF_RESULT_LIMIT, comparison_sarif, sarif};
 pub use text::text;
@@ -23,6 +25,8 @@ pub struct Analysis<'a> {
     pub health: &'a Health,
     /// How many findings inline suppressions removed.
     pub suppressed: usize,
+    pub measured: &'a Measured,
+    pub configuration: &'a ConfigurationEffect,
 }
 
 /// Every report for tools is pretty-printed JSON that ends with a line end.
@@ -89,8 +93,39 @@ pub(crate) mod sample {
             skipped: &[],
             health,
             suppressed: 1,
+            measured: &ALL_MEASURED,
+            configuration: &NO_CONFIGURATION,
         }
     }
+
+    /// The four files of [`health`], every line measured; the test file has 20 lines of test code.
+    pub static ALL_MEASURED: std::sync::LazyLock<Measured> = std::sync::LazyLock::new(|| {
+        let lines = [
+            ("src/a.rs", 120),
+            ("src/b.rs", 40),
+            ("src/c.rs", 30),
+            ("tests/t.rs", 20),
+        ];
+        let per_file = lines.map(|(file, lines)| {
+            let measured = crate::FileMeasured {
+                lines,
+                measured_lines: lines,
+            };
+            (RepoPath::new(file).unwrap(), measured)
+        });
+        let lines = lines.iter().map(|(_, lines)| lines).sum();
+        Measured {
+            lines,
+            measured_lines: lines,
+            per_file: per_file.into(),
+        }
+    });
+
+    pub static NO_CONFIGURATION: ConfigurationEffect = ConfigurationEffect {
+        switched_off: Vec::new(),
+        allowed_in_some_files: Vec::new(),
+        ignored: 0,
+    };
 
     /// Four files; the test file has no production lines.
     pub fn health(findings: &[Finding]) -> Health {

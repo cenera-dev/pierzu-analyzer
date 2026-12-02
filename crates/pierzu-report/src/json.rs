@@ -1,15 +1,15 @@
-use crate::{Analysis, ComparedReport, NeedsHuman};
+use crate::{Analysis, ComparedReport, ConfigurationEffect, Measured, NeedsHuman};
 use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
 /// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 10;
+const JSON_VERSION: u32 = 11;
 
 #[derive(Serialize)]
 struct Output<'a> {
     version: u32,
     tool_version: &'a str,
-    summary: Summary,
+    summary: Summary<'a>,
     findings: Vec<JsonFinding<'a>>,
     files: Vec<JsonFile<'a>>,
     /// Files or folders that could not be analyzed, so a consumer knows the result is incomplete.
@@ -20,21 +20,49 @@ struct Output<'a> {
 struct JsonFile<'a> {
     file: &'a str,
     lines_of_code: usize,
+    /// Test code included, unlike `lines_of_code`.
+    code_lines: usize,
+    measured_lines: usize,
     score: u32,
 }
 
-impl<'a> From<&'a FileHealth> for JsonFile<'a> {
-    fn from(health: &'a FileHealth) -> Self {
+impl<'a> JsonFile<'a> {
+    fn of(health: &'a FileHealth, measured: &Measured) -> Self {
+        let file = measured
+            .per_file
+            .get(&health.file)
+            .copied()
+            .unwrap_or_default();
         Self {
             file: health.file.as_str(),
             lines_of_code: health.lines_of_code,
+            code_lines: file.lines,
+            measured_lines: file.measured_lines,
             score: health.score,
         }
     }
 }
 
 #[derive(Serialize)]
-struct Summary {
+struct JsonMeasured {
+    lines: usize,
+    measured_lines: usize,
+    /// Percent, rounded down to one decimal.
+    share: f64,
+}
+
+impl From<&Measured> for JsonMeasured {
+    fn from(measured: &Measured) -> Self {
+        Self {
+            lines: measured.lines,
+            measured_lines: measured.measured_lines,
+            share: measured.share(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Summary<'a> {
     files: usize,
     findings: usize,
     errors: usize,
@@ -43,6 +71,8 @@ struct Summary {
     suppressed: usize,
     /// The project's health, 1-100.
     score: u32,
+    measured: JsonMeasured,
+    configuration: &'a ConfigurationEffect,
 }
 
 #[derive(Serialize)]
@@ -86,6 +116,8 @@ struct ComparedOutput<'a> {
     findings: Vec<ComparedFinding<'a>>,
     /// Changes that a person has to look at.
     needs_human: &'a [NeedsHuman],
+    measured: JsonMeasured,
+    configuration: &'a ConfigurationEffect,
 }
 
 #[derive(Serialize)]
@@ -146,6 +178,8 @@ pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
         },
         findings: regressions.iter().map(ComparedFinding::from).collect(),
         needs_human: report.needs_human,
+        measured: JsonMeasured::from(report.measured),
+        configuration: report.configuration,
     };
     crate::pretty_json(&output)
 }
@@ -165,9 +199,16 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
             info: tally.info,
             suppressed: analysis.suppressed,
             score: analysis.health.score,
+            measured: JsonMeasured::from(analysis.measured),
+            configuration: analysis.configuration,
         },
         findings: analysis.findings.iter().map(JsonFinding::from).collect(),
-        files: analysis.health.files.iter().map(JsonFile::from).collect(),
+        files: analysis
+            .health
+            .files
+            .iter()
+            .map(|file| JsonFile::of(file, analysis.measured))
+            .collect(),
         skipped: analysis.skipped,
     };
     crate::pretty_json(&output)
@@ -193,10 +234,14 @@ mod tests {
             base: "0123456789abcdef",
             regressions: &[],
             needs_human: &[],
+            measured: &crate::sample::ALL_MEASURED,
+            configuration: &crate::sample::NO_CONFIGURATION,
         };
-        let expected = "{\n  \"version\": 10,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
+        let expected = "{\n  \"version\": 11,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
                         \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0\n  },\n  \
-                        \"findings\": [],\n  \"needs_human\": []\n}\n";
+                        \"findings\": [],\n  \"needs_human\": [],\n  \"measured\": {\n    \"lines\": 210,\n    \
+                        \"measured_lines\": 210,\n    \"share\": 100.0\n  },\n  \"configuration\": {\n    \
+                        \"switched_off\": [],\n    \"allowed_in_some_files\": [],\n    \"ignored\": 0\n  }\n}\n";
         assert_eq!(comparison_json(&report).unwrap(), expected);
     }
 }

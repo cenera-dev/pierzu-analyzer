@@ -110,6 +110,24 @@ impl Config {
         registry
     }
 
+    /// The metrics that `enabled = false` switches off.
+    pub fn switched_off(&self) -> Vec<String> {
+        let off = self
+            .metrics
+            .iter()
+            .filter(|(_, settings)| !settings.enabled);
+        off.map(|(id, _)| id.clone()).collect()
+    }
+
+    /// The metrics whose findings `allow_in` leaves out in some files.
+    pub fn allowed_in_some_files(&self) -> Vec<String> {
+        let allowed = self
+            .metrics
+            .iter()
+            .filter(|(_, settings)| settings.enabled && !settings.allow_in.is_empty());
+        allowed.map(|(id, _)| id.clone()).collect()
+    }
+
     /// False for a finding in a file its metric's `allow_in` lists. Finding paths are relative to the repository
     /// root (the project root outside one), the folder this configuration is read from.
     pub fn reports(&self, finding: &Finding) -> bool {

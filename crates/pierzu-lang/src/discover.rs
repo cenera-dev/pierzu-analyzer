@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A file Pierzu will analyze, found under the analyzed root.
 #[derive(Debug)]
@@ -54,6 +55,8 @@ pub struct Discovery {
     /// The analyzed root's path from the project root, which every `repo_path` starts with; empty when the
     /// root is the project root.
     pub root_in_project: PathBuf,
+    /// How many files and folders the `ignored` patterns skipped (an ignored folder counts once).
+    pub ignored: usize,
 }
 
 /// The analyzed root itself can't be walked, so nothing was found.
@@ -89,7 +92,8 @@ pub fn discover_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Discover
     let location = locate(root).ok_or_else(|| DiscoverError::Unresolvable {
         path: root.to_path_buf(),
     })?;
-    let walk = walker(root, &location, ignored);
+    let skipped = Arc::new(AtomicUsize::new(0));
+    let walk = walker(root, &location, ignored, Arc::clone(&skipped));
     let project_root: Arc<Path> = location.project_root.into();
     let source_file = |entry: DirEntry| -> Option<SourceFile> {
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -124,11 +128,29 @@ pub fn discover_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Discover
         files,
         errors,
         root_in_project: location.from_project_root,
+        ignored: skipped.load(Ordering::Relaxed),
     })
 }
 
-fn walker(root: &Path, location: &Location, ignored: &PathPatterns) -> Walk {
+fn walker(
+    root: &Path,
+    location: &Location,
+    ignored: &PathPatterns,
+    skipped: Arc<AtomicUsize>,
+) -> Walk {
     let is_ignored = ignore_filter(root, &location.from_project_root, ignored);
+    let keeps = move |entry: &DirEntry| {
+        if is_build_output(entry) {
+            return false;
+        }
+        let skips = is_ignored(entry);
+        let is_code = entry.file_type().is_some_and(|kind| kind.is_dir())
+            || language_for_path(entry.path()).is_some();
+        if skips && is_code {
+            skipped.fetch_add(1, Ordering::Relaxed);
+        }
+        !skips
+    };
     // A project outside a repository may sit in any folder (a tarball in a cache that ignores everything), so
     // the folders around it say nothing about its files.
     WalkBuilder::new(root)
@@ -137,7 +159,7 @@ fn walker(root: &Path, location: &Location, ignored: &PathPatterns) -> Walk {
         .ignore(!location.in_repository)
         .git_global(false)
         .git_exclude(false)
-        .filter_entry(move |entry| !is_build_output(entry) && !is_ignored(entry))
+        .filter_entry(keeps)
         .build()
 }
 /// Whether a walked entry below `root` is ignored; `from_project_root` turns its path into the patterns' base.

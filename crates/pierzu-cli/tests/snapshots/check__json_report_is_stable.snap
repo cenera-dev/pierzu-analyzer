@@ -3,7 +3,7 @@ source: crates/pierzu-cli/tests/check.rs
 expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"\", 1)"
 ---
 {
-  "version": 10,
+  "version": 11,
   "tool_version": "<version>",
   "summary": {
     "files": 21,
@@ -12,7 +12,17 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
     "warnings": 16,
     "info": 0,
     "suppressed": 0,
-    "score": 94
+    "score": 94,
+    "measured": {
+      "lines": 457,
+      "measured_lines": 457,
+      "share": 100.0
+    },
+    "configuration": {
+      "switched_off": [],
+      "allowed_in_some_files": [],
+      "ignored": 0
+    }
   },
   "findings": [
     {
@@ -280,106 +290,148 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_alt_operators.cpp",
       "lines_of_code": 6,
+      "code_lines": 6,
+      "measured_lines": 6,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_default_case.cpp",
       "lines_of_code": 14,
+      "code_lines": 14,
+      "measured_lines": 14,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_if_constexpr.cpp",
       "lines_of_code": 17,
+      "code_lines": 17,
+      "measured_lines": 17,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_let_chain.rs",
       "lines_of_code": 16,
+      "code_lines": 16,
+      "measured_lines": 16,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_or_pattern.rs",
       "lines_of_code": 18,
+      "code_lines": 18,
+      "measured_lines": 18,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_single_arm.rs",
       "lines_of_code": 16,
+      "code_lines": 16,
+      "measured_lines": 16,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_below_warn.cpp",
       "lines_of_code": 13,
+      "code_lines": 13,
+      "measured_lines": 13,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_below_warn.rs",
       "lines_of_code": 20,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_nested_fn_separate.rs",
       "lines_of_code": 20,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.cpp",
       "lines_of_code": 29,
+      "code_lines": 29,
+      "measured_lines": 29,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.rs",
       "lines_of_code": 24,
+      "code_lines": 24,
+      "measured_lines": 24,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
       "lines_of_code": 27,
+      "code_lines": 27,
+      "measured_lines": 27,
       "score": 90
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
       "lines_of_code": 35,
+      "code_lines": 35,
+      "measured_lines": 35,
       "score": 87
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.cpp",
       "lines_of_code": 31,
+      "code_lines": 31,
+      "measured_lines": 31,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.rs",
       "lines_of_code": 28,
+      "code_lines": 28,
+      "measured_lines": 28,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
       "lines_of_code": 36,
+      "code_lines": 36,
+      "measured_lines": 36,
       "score": 84
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.rs",
       "lines_of_code": 32,
+      "code_lines": 32,
+      "measured_lines": 32,
       "score": 90
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.cpp",
       "lines_of_code": 18,
+      "code_lines": 18,
+      "measured_lines": 18,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.rs",
       "lines_of_code": 20,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs",
       "lines_of_code": 19,
+      "code_lines": 19,
+      "measured_lines": 19,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_lambda_counts.cpp",
       "lines_of_code": 18,
+      "code_lines": 18,
+      "measured_lines": 18,
       "score": 97
     }
   ],

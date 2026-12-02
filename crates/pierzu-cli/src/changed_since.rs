@@ -6,10 +6,10 @@ use crate::no_longer_analyzed::no_longer_analyzed;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
-use pierzu_git::{Export, Index, NotFiles, Repository};
+use pierzu_git::{Commit, Export, Index, NotFiles, Repository};
 use pierzu_lang::{language_for_path, project_root};
 use pierzu_metrics::block_counts;
-use pierzu_report::{ComparedReport, NeedsHuman};
+use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -23,6 +23,8 @@ pub struct Comparison {
     pub is_worse: bool,
     pub needs_human: bool,
     pub has_files: bool,
+    /// Of the change side, as the report shows it, so `--min-coverage` judges what the report says.
+    pub measured: Measured,
 }
 
 /// `render` writes the report.
@@ -36,13 +38,7 @@ pub fn compare_with(
     let shown = path_in_project(path, &real_root)?;
     let repository = open(&root, &real_root)?;
     let index = index_without_conflicts(&repository)?;
-    let commit = repository
-        .merge_base(reference)
-        .map_err(|error| error.to_string())?;
-    check_temporary_folder(&real_root)?;
-    let export = repository
-        .export(&commit, is_read)
-        .map_err(|error| error.to_string())?;
+    let (commit, export) = export_base(&repository, reference, &real_root)?;
     let config = configuration(&export, commit.id())?;
     let base = Side::new(export.path(), &config, |_| true, |_| false)?;
     let others = OtherCode::new(&root, &index.not_files, base.files());
@@ -65,13 +61,33 @@ pub fn compare_with(
         reference,
         base: commit.id(),
         regressions: &regressions,
+        measured: &change.analyzed.measured,
+        configuration: &change.analyzed.configuration,
     };
+    let report = render(&report)?;
     Ok(Comparison {
-        report: render(&report)?,
+        report,
         is_worse: regressions.iter().any(|regression| regression.fails()),
         has_files: !change.files().is_empty(),
         needs_human: !needs_human.is_empty(),
+        measured: change.analyzed.measured,
     })
+}
+
+/// The commit in common with `reference`, written to a temporary folder.
+fn export_base(
+    repository: &Repository,
+    reference: &str,
+    real_root: &Path,
+) -> Result<(Commit, Export), String> {
+    let commit = repository
+        .merge_base(reference)
+        .map_err(|error| error.to_string())?;
+    check_temporary_folder(real_root)?;
+    let export = repository
+        .export(&commit, is_read)
+        .map_err(|error| error.to_string())?;
+    Ok((commit, export))
 }
 
 struct Side {

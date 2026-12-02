@@ -4,6 +4,8 @@ use crate::tell;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, Finding, MetricIds, apply_suppressions, run_metrics};
 use pierzu_lang::Loaded;
+use pierzu_metrics::Coverage;
+use pierzu_report::{ConfigurationEffect, FileMeasured, Measured};
 use std::path::Path;
 
 pub struct Analyzed {
@@ -12,6 +14,8 @@ pub struct Analyzed {
     pub findings: Vec<Finding>,
     /// How many findings inline suppressions removed.
     pub suppressed: usize,
+    pub measured: Measured,
+    pub configuration: ConfigurationEffect,
 }
 
 /// Unreadable files are printed as warnings on stderr. Finding no file to analyze is an error, so a wrong path
@@ -54,8 +58,34 @@ pub fn analyze_project(
     let mut findings = suppressions.findings;
     findings.retain(|finding| config.reports(finding));
     Ok(Analyzed {
+        measured: measured(&loaded.files, loaded.unread_lines),
+        configuration: ConfigurationEffect {
+            switched_off: config.switched_off(),
+            allowed_in_some_files: config.allowed_in_some_files(),
+            ignored: loaded.ignored,
+        },
         loaded,
         findings,
         suppressed: suppressions.suppressed,
     })
+}
+
+fn measured(files: &[AnalyzedFile], unread_lines: usize) -> Measured {
+    let per_file: Vec<(&AnalyzedFile, Coverage)> = files
+        .iter()
+        .map(|file| (file, Coverage::of(file)))
+        .collect();
+    let total: Coverage = per_file.iter().map(|(_, coverage)| *coverage).sum();
+    let per_file = per_file.into_iter().map(|(file, coverage)| {
+        let measured = FileMeasured {
+            lines: coverage.lines,
+            measured_lines: coverage.measured_lines,
+        };
+        (file.path().clone(), measured)
+    });
+    Measured {
+        lines: total.lines + unread_lines,
+        measured_lines: total.measured_lines,
+        per_file: per_file.collect(),
+    }
 }

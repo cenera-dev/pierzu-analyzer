@@ -107,7 +107,8 @@ fn results(output: &Output) -> (i32, Vec<String>) {
     let text = String::from_utf8(output.stdout.clone()).unwrap();
     let lines = text
         .lines()
-        .filter(|line| line.contains(": ") && !line.starts_with("  hint: "));
+        .filter(|line| line.contains(": ") && !line.starts_with("  hint: "))
+        .filter(|line| !line.starts_with("set by pierzu.toml: "));
     let places = lines.map(|line| {
         let words: Vec<&str> = line.split(' ').collect();
         let what = line.rsplit(", ").next().unwrap();
@@ -178,7 +179,8 @@ fn the_report_says_what_it_was_and_with_what_it_is_compared() {
          b.rs:1: Info panicking_shortcuts b::g: `.expect(..)` call, new\n  \
          hint: Return the error or handle it. Do not stop the program.\n\
          1 finding new or worse than main ({})\n\
-         1 more only for information\n",
+         1 more only for information\n\
+         measured 100% of the code lines\n",
         &base[..10]
     );
     let text = String::from_utf8(output.stdout).unwrap();
@@ -852,7 +854,7 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
     assert_eq!(output.status.code(), Some(1));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 10);
+    assert_eq!(report["version"], 11);
     let comparison = &report["comparison"];
     assert_eq!(comparison["reference"], "main");
     assert_eq!(comparison["base"], base.as_str());
@@ -1354,6 +1356,45 @@ fn the_minimum_health_is_that_of_the_whole_project() {
     sandbox.remove("a.rs");
     sandbox.remove("b.rs");
     assert_eq!(check("100"), 0, "nothing is left to analyze");
+}
+
+#[test]
+fn the_minimum_coverage_counts_the_measured_code_lines() {
+    let readable = "fn f() {\n    g();\n}\n";
+    let sandbox = Sandbox::new(&[("a.rs", readable), ("b.rs", readable)]);
+    let code = |args: &[&str]| sandbox.check(args).status.code().unwrap();
+    assert_eq!(code(&["--min-coverage", "100"]), 0);
+    sandbox.write("b.rs", "fn f() {\n    let x = ;\n}\n");
+    assert_eq!(code(&["--min-coverage", "50"]), 0, "3 of 6 lines");
+    let output = sandbox.check(&["--min-coverage", "51"]);
+    assert_eq!(output.status.code(), Some(1));
+    let told = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        told.contains("measured 50.0% of the code lines, below the minimum 51"),
+        "{told}"
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains("measured 50.0% of the code lines (3 of 6 not read)"),
+        "{text}"
+    );
+    sandbox.commit();
+    sandbox.write("a.rs", "fn f() {\n    h();\n}\n");
+    let changed = |minimum| code(&["--changed-since", "main", "--min-coverage", minimum]);
+    assert_eq!(changed("50"), 0, "the whole project after the change");
+    assert_eq!(changed("51"), 1);
+    sandbox.write("notes.md", "not code\n");
+    sandbox.write("pierzu.toml", "ignore = [\"b.rs\", \"notes.md\"]\n");
+    let text = String::from_utf8(sandbox.check(&[]).stdout).unwrap();
+    assert!(
+        text.contains("set by pierzu.toml: 1 file or folder ignored"),
+        "{text}"
+    );
+    assert_eq!(
+        code(&["--min-coverage", "100"]),
+        0,
+        "ignored files do not count"
+    );
 }
 
 #[test]

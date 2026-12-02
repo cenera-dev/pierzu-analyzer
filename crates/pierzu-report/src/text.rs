@@ -1,3 +1,4 @@
+use crate::coverage::write_coverage;
 use crate::{Analysis, counted};
 use pierzu_core::{BEST_SCORE, Finding};
 use std::fmt::Write;
@@ -28,6 +29,7 @@ pub fn text(analysis: &Analysis) -> String {
             counted(analysis.suppressed, "finding")
         );
     }
+    write_coverage(&mut out, analysis.measured, analysis.configuration);
     let _ = writeln!(out, "health {}/{BEST_SCORE}", analysis.health.score);
     out
 }
@@ -75,7 +77,7 @@ mod tests {
         };
         assert_eq!(
             text(&analysis),
-            "0 findings (0 errors, 0 warnings, 0 info) in 1 file\nhealth 100/100\n"
+            "0 findings (0 errors, 0 warnings, 0 info) in 1 file\nmeasured 100% of the code lines\nhealth 100/100\n"
         );
     }
 }
