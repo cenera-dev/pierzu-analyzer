@@ -324,12 +324,15 @@ const CONFIGURATION: &str = "pierzu.toml";
 /// Its thresholds and lists count for both sides only as the base has them.
 fn configuration_change(base: &Path, root: &Path) -> Result<Vec<NeedsHuman>, String> {
     let read = |folder: &Path| match std::fs::read_to_string(folder.join(CONFIGURATION)) {
-        Ok(text) => Ok(Some(text.replace("\r\n", "\n"))),
+        Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!("{CONFIGURATION}: {error}")),
     };
     let what = match (read(base)?, read(root)?) {
-        (before, after) if before == after => return Ok(Vec::new()),
+        (None, None) => return Ok(Vec::new()),
+        (Some(before), Some(after)) if pierzu_config::same_settings(&before, &after) => {
+            return Ok(Vec::new());
+        }
         (None, Some(_)) => "it is new",
         (Some(_), None) => "it is deleted",
         _ => "it changed",

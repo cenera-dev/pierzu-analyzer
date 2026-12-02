@@ -9,7 +9,7 @@ use std::path::Path;
 
 const FILE_NAME: &str = "pierzu.toml";
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct ConfigFile {
     #[serde(default)]
@@ -20,14 +20,14 @@ struct ConfigFile {
     metrics: BTreeMap<String, MetricSection>,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct CppSection {
     #[serde(default)]
     ignored_macros: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct MetricSection {
     warn: Option<f64>,
@@ -135,6 +135,14 @@ impl Config {
             .get(finding.metric())
             .is_none_or(|settings| !settings.allow_in.matches(finding.file().as_str()))
     }
+}
+
+/// Whether two texts of `pierzu.toml` set the same. A setting written with its default value differs from no setting. A
+/// text that does not parse is compared as text, line ends aside.
+pub fn same_settings(first: &str, second: &str) -> bool {
+    let text = |file: &str| file.replace("\r\n", "\n");
+    let parse = |file| toml::from_str::<ConfigFile>(file).ok();
+    text(first) == text(second) || parse(first).is_some_and(|parsed| parse(second) == Some(parsed))
 }
 
 fn unknown_metric(id: &str, metrics: &[Box<dyn Metric>]) -> String {
@@ -259,6 +267,24 @@ mod tests {
             1.0,
             None,
         )
+    }
+
+    #[test]
+    fn settings_are_the_same_whatever_the_comments_spaces_and_order() {
+        let text = "[metrics.a]\nwarn = 5\n\n[metrics.b]\nenabled = false\n";
+        let same = "# ours\n[metrics.b]\nenabled=false\n[metrics.a]\nwarn = 5.0 # agreed\n";
+        assert!(same_settings(text, same));
+        assert!(!same_settings(
+            text,
+            "[metrics.a]\nwarn = 6\n\n[metrics.b]\nenabled = false\n"
+        ));
+        assert!(!same_settings(text, "[metrics.a]\nwarn = 5\n"));
+        assert!(
+            !same_settings("", "[metrics.a]\n"),
+            "a section is a setting"
+        );
+        assert!(same_settings("not valid\r\n", "not valid\n"), "as text");
+        assert!(!same_settings("not valid", "not  valid"), "as text");
     }
 
     #[test]

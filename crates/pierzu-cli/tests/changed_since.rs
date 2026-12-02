@@ -1371,6 +1371,58 @@ fn a_change_to_the_configuration_needs_a_human() {
     );
 }
 
+const TEAM_CONFIGURATION: &str = "ignore = [\"lib/\"]\n\n[metrics.cyclomatic_complexity]\nwarn = 50\n\
+                                  error = 90\n\n[metrics.function_length]\nenabled = false\n";
+
+#[test]
+fn a_configuration_with_the_same_settings_needs_no_human() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", TEAM_CONFIGURATION)]);
+    let same = "ignore = [ 'lib/' ]\n# the thresholds of the team\n[metrics.function_length]\nenabled  =  false\n\n\
+                [metrics.cyclomatic_complexity]\nerror = 90.0 # agreed\nwarn = 50\n[cpp]\nignored_macros = []\n";
+    sandbox.write("pierzu.toml", same);
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
+fn a_configuration_with_other_settings_needs_a_human() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", TEAM_CONFIGURATION)]);
+    let ignore_line = "ignore = [\"lib/\"]\n";
+    let changed = (3, vec!["pierzu.toml".to_owned()]);
+    let edits = [
+        (
+            "another value",
+            TEAM_CONFIGURATION.replace("warn = 50", "warn = 51"),
+        ),
+        (
+            "a list as it is written",
+            TEAM_CONFIGURATION.replace("\"lib/\"", "\"lib/\", \"lib/\""),
+        ),
+        (
+            "a key after a table belongs to the table",
+            format!(
+                "{}{ignore_line}",
+                TEAM_CONFIGURATION.replacen(ignore_line, "", 1)
+            ),
+        ),
+        ("not valid", format!("{TEAM_CONFIGURATION}\nnot valid\n")),
+    ];
+    for (what, text) in edits {
+        sandbox.write("pierzu.toml", &text);
+        assert_eq!(needs_human(&sandbox), changed, "{what}");
+    }
+}
+
+#[test]
+fn a_new_configuration_needs_a_human_even_with_the_defaults() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write("pierzu.toml", "# nothing yet\n");
+    let changed = (3, vec!["pierzu.toml".to_owned()]);
+    assert_eq!(needs_human(&sandbox), changed, "new");
+    sandbox.commit();
+    sandbox.remove("pierzu.toml");
+    assert_eq!(needs_human(&sandbox), changed, "deleted");
+}
+
 #[test]
 fn the_json_report_lists_what_needs_a_human() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);

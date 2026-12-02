@@ -90,7 +90,7 @@ Pierzu shows these changes:
 | `lint_suppression` | It switches off a lint or a compiler warning, for example `#[allow(dead_code)]` or `#pragma warning(disable: 4996)`. |
 | `skipped_test` | It skips one more test, for example with `#[ignore]` or `DISABLED_`. |
 | `removed_test` | It removes a test, or switches a test off with `#[cfg(any())]` or `#if 0`. |
-| `configuration` | It adds, deletes or changes `pierzu.toml`. |
+| `configuration` | It adds or deletes `pierzu.toml`, or changes its settings. |
 | `no_longer_analyzed` | A file with findings is still in the project, but Pierzu does not analyze it now. Example: you add it to `.gitignore`, mark it `@generated`, give it an extension that Pierzu does not read, or move it into a folder that `pierzu.toml` ignores. |
 | `became_test_code` | Code with findings moves into test code, for example into `tests/` or into a `#[cfg(test)]` module. Most metrics do not measure test code. |
 
@@ -112,6 +112,51 @@ pierzu.toml: needs a human: it is new; it counts from the next comparison, once 
 
 Pierzu uses the `pierzu.toml` of the commit in common for both sides. Thus your new threshold does not hide a finding of
 your own change. The new threshold counts after you merge it.
+
+Pierzu compares the settings of `pierzu.toml`, not its text. Example: the `pierzu.toml` of `main` is:
+
+```toml
+[metrics.cyclomatic_complexity]
+warn = 12
+error = 20
+```
+
+You add a comment and change the order of the two lines:
+
+```toml
+# Agreed in the review of 2026-11-30.
+[metrics.cyclomatic_complexity]
+error = 20
+warn  = 12
+```
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+0 findings new or worse than main (1997bbace2)
+measured 100% of the code lines
+```
+
+The exit code is `0`. The settings did not change. These changes do not count:
+
+- comments and spaces;
+- the order of the tables and of the lines in a table;
+- the form of a number, for example `20` or `20.0`;
+- the quotes of a text, for example `'lib/'` or `"lib/"`;
+- an empty list, an empty `[cpp]` table or an empty `[metrics]` table, for example `ignore = []`.
+
+Keep `ignore` above the first table. A line below a table is a part of that table. If you move `ignore` below a table,
+Pierzu cannot read the file.
+
+These changes need a human:
+
+- a `warn`, `error` or `enabled` that you add, remove or change, also when its value is the default value;
+- a `[metrics.<name>]` table that you add or remove, also when it is empty;
+- a different order of the items in a list;
+- a new or a deleted `pierzu.toml`;
+- a different text, when Pierzu cannot read one of the two `pierzu.toml` files.
 
 ## Exit codes
 
