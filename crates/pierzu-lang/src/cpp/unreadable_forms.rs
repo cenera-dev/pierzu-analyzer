@@ -199,11 +199,23 @@ impl<'a> Code<'a> {
     }
 
     fn forms_in(&self, statement: Range<usize>) -> Vec<Vec<Range<usize>>> {
+        let instantiation = self.extern_of_instantiation(&statement);
         statement
             .clone()
             .filter_map(|at| self.form_at(at, statement.start))
+            .chain(instantiation)
             .filter_map(|tokens| self.parts(tokens))
             .collect()
+    }
+
+    /// The `extern` of `extern template class S<int>;`, which the grammar reads only without it.
+    fn extern_of_instantiation(&self, statement: &Range<usize>) -> Option<Range<usize>> {
+        let at = statement.start;
+        let is_instantiation = statement.len() >= 2
+            && self.is_word(at, &["extern"])
+            && self.is_word(at + 1, &["template"])
+            && self.is(statement.end, ';');
+        is_instantiation.then_some(at..at + 1)
     }
 
     /// The tokens of the form at `at`; the comments between them are no part of it.
@@ -685,6 +697,29 @@ mod tests {
         }
         let attribute_elsewhere = "class [[nodiscard]] Expected {};\nint a[[] { return 1; }()];";
         assert_eq!(parse(attribute_elsewhere).source(), attribute_elsewhere);
+    }
+
+    #[test]
+    fn an_explicit_instantiation_declaration_is_read() {
+        for source in [
+            "template <class A> class H {};\nextern template class H<int>;\nint g() { return 2; }",
+            "namespace n { template <class A> struct H {}; }\nextern template struct n::H<char>;\nint g() { return 2; }",
+            "template <class A> int f(A) { return 1; }\nextern template int f<int>(int);\nint g() { return 2; }",
+            "template <class A> class H {};\nextern template class H<int>;\nextern template class H<char>;\nint g() { return 2; }",
+            "namespace m { template <class A> class H {}; extern template class H<int>; }\nint g() { return 2; }",
+        ] {
+            assert_read(source, &source.replace("extern", "______"));
+            let functions = Cpp.function_units(&parse(source));
+            let last = functions.last().map(|unit| unit.node_bytes.start);
+            assert_eq!(last, source.find("int g"), "{source}");
+        }
+    }
+
+    #[test]
+    fn an_extern_that_is_no_instantiation_stays() {
+        let source = "struct S {};\ntemplate <class T> struct V {};\nextern int V<int S::*>::*q;";
+        let blanked = "struct S {};\ntemplate <class T> struct V {};\nextern int _____________*q;";
+        assert_read(source, blanked);
     }
 
     #[test]
