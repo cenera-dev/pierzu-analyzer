@@ -93,10 +93,9 @@ src/shapes.cpp:6: Warning cyclomatic_complexity geo::classify: cyclomatic comple
 src/shapes.cpp:19: Warning nesting_depth geo::classify: nesting depth 5 (threshold 4)
 src/shapes.cpp:31: Warning panicking_shortcuts geo::area: the call ends the program
 src/shapes.cpp:33: Info stubs geo::area: marker comment (TODO, FIXME, XXX, HACK)
-src/shapes.cpp:39: Info unsafe_code geo::ratio: `static_cast` to a number type can truncate the value
 src/shapes.cpp:40: Warning swallowed_errors geo::ratio: an empty `catch` swallows the exception
 src/shapes.cpp: health 78/100
-7 findings (1 error, 4 warnings, 2 info) in 1 file
+6 findings (1 error, 4 warnings, 1 info) in 1 file
 measured 100% of the code lines
 health 78/100
 ```

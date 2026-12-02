@@ -451,10 +451,39 @@ rules.cpp:11: Warning unsafe_code bytes: `reinterpret_cast` / `const_cast` bypas
 |---|---|---|
 | `unsafe { }` block, `unsafe fn`, `unsafe impl` | `reinterpret_cast`, `const_cast`, C-style cast `(T)x`, `asm` | Warning |
 | `transmute`, `transmute_copy` | | Error |
-| `as` cast to a number type (`u8`, `i32`, `f64`, ...) | `static_cast` to a number type | Info |
+| `as` cast to a number type (`u8`, `i32`, `f64`, ...) | `static_cast` to an integer type (`int`, `long`, `size_t`, ...) | Info |
 
 An `as` cast to a pointer or a trait object is not reported. A cast to `void` in C++ is not reported here (see
 `swallowed_errors`).
+
+C++: a `static_cast` to `float`, `double` or `long double` is not reported. This exception is for C++ only. In
+Rust, an `as` cast to `f32` or `f64` is still an `Info`.
+
+C++: the non-const overload of a function often calls the const overload and removes `const` from the result.
+Pierzu does not report this `const_cast`:
+
+```cpp
+class Shelf {
+public:
+    const int& item(std::size_t index) const { return items_.at(index); }
+    int& item(std::size_t index) {
+        return const_cast<int&>(static_cast<const Shelf&>(*this).item(index));   // not reported
+    }
+    const int& first() const { return items_.front(); }
+    int& first() {
+        return const_cast<int&>(std::as_const(*this).first());                   // not reported
+    }
+    void reset(const Shelf& other) {
+        const_cast<int&>(other.item(0)) = 0;                                     // Warning
+    }
+
+private:
+    std::vector<int> items_;
+};
+```
+
+Pierzu skips a `const_cast` only when its operand is a call (or `[]`) on `static_cast<const X&>(*this)` or
+`std::as_const(*this)`. Pierzu reports a `const_cast` with any other operand.
 
 ### lint_suppressions
 

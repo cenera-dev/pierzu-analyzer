@@ -95,17 +95,17 @@ The JSON report gives the lines of code of each file:
 ## A file with an error
 
 The C++ file `shapes.cpp` from [Getting started](getting-started.md#check-a-c-project) has 1 `Error`, 4 `Warning`
-and 2 `Info` findings:
+and 1 `Info` finding:
 
 ```text
 src/shapes.cpp: health 78/100
-7 findings (1 error, 4 warnings, 2 info) in 1 file
+6 findings (1 error, 4 warnings, 1 info) in 1 file
 measured 100% of the code lines
 health 78/100
 ```
 
 ```text
-100 − 1 × 10 − 4 × 3 − 2 × 0 = 78
+100 − 1 × 10 − 4 × 3 − 1 × 0 = 78
 ```
 
 The project has only this file, so the project score is also 78.
