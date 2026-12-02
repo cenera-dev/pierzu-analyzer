@@ -118,6 +118,12 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
+    /// The tests that the test runner runs: their line and what names them (`one`, `TEST(Math, Adds)`). A test helper is
+    /// none. Default: none.
+    fn tests(&self, _file: &ParsedFile) -> Vec<(usize, String)> {
+        Vec::new()
+    }
+
     /// The file unit first, then the functions in source order, repeated names numbered and test code marked.
     fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
         let mut units = numbered_units(self, file);

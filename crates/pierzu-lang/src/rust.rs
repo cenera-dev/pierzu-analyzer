@@ -65,6 +65,10 @@ impl Language for Rust {
         test_code::test_ranges(file)
     }
 
+    fn tests(&self, file: &ParsedFile) -> Vec<(usize, String)> {
+        test_code::tests(file)
+    }
+
     /// Any file named `build.rs`, wherever it is.
     fn is_build_script(&self, file: &ParsedFile) -> bool {
         file.path()

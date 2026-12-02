@@ -258,11 +258,18 @@ fn the_configuration_of_the_base_counts_on_both_sides() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", &limit(4))]);
     sandbox.write("pierzu.toml", &limit(50));
     sandbox.write("a.rs", &function("f", 5));
-    let new = vec!["a.rs:1 cyclomatic_complexity new".to_owned()];
-    assert_eq!(sandbox.changed(), (1, new), "a weaker limit hides nothing");
+    let (code, found) = sandbox.changed();
+    assert_eq!(code, 3, "the edited configuration needs a human");
+    let new = "a.rs:1 cyclomatic_complexity new";
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_eq!(found[0], new, "a weaker limit hides nothing");
     sandbox.write("a.rs", &function("f", 1));
     sandbox.write("pierzu.toml", "this is not valid");
-    assert_eq!(sandbox.changed(), (0, vec![]));
+    assert_eq!(
+        sandbox.changed().0,
+        3,
+        "only the base's configuration is read"
+    );
     let sandbox = Sandbox::new(&[
         ("a.rs", "fn f() {}\n"),
         ("lib/a.rs", ""),
@@ -786,6 +793,252 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     assert!(
         order.is_sorted(),
         "the fields of a finding come first, the comparison after: {text}"
+    );
+}
+
+/// The lines that need a human, and the exit code.
+fn needs_human(sandbox: &Sandbox) -> (i32, Vec<String>) {
+    let output = sandbox.check(&["--changed-since", "main"]);
+    let text = String::from_utf8(output.stdout).unwrap();
+    let lines = text.lines().filter(|line| line.contains("needs a human"));
+    let what = lines.map(|line| line.split(": needs a human").next().unwrap().to_owned());
+    (output.status.code().unwrap(), what.collect())
+}
+
+#[test]
+fn a_suppression_more_needs_a_human() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("b.rs", "fn g() {}\n")]);
+    let ignore = "// pierzu-ignore cyclomatic_complexity: generated\n";
+    sandbox.write("a.rs", &format!("{ignore}fn f() {{}}\n"));
+    assert_eq!(needs_human(&sandbox), (3, vec!["a.rs:1".to_owned()]));
+    let text = String::from_utf8(sandbox.check(&["--changed-since", "main"]).stdout).unwrap();
+    assert!(text.contains("a `pierzu-ignore` comment more"), "{text}");
+    sandbox.commit();
+    sandbox.write("a.rs", "fn f() {}\n");
+    sandbox.write("b.rs", &format!("{ignore}fn g() {{}}\n"));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "it moved");
+    sandbox.write("b.rs", "#[allow(dead_code)]\nfn g() {}\n");
+    let other = pierzu_in(
+        sandbox.path(),
+        &["check", "a.rs", "--changed-since", "main"],
+    );
+    assert_eq!(
+        other.status.code(),
+        Some(0),
+        "only what is below the path counts"
+    );
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["b.rs:1".to_owned()]),
+        "a lint is switched off"
+    );
+}
+
+#[test]
+fn findings_and_a_change_for_a_human_exit_with_3() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write(
+        "a.rs",
+        &format!("#[allow(dead_code)]\n{}", function("f", COMPLEX)),
+    );
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_eq!(output.status.code(), Some(3));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("cyclomatic_complexity"), "{text}");
+    assert!(
+        text.contains("1 change that a person has to look at"),
+        "{text}"
+    );
+}
+
+#[test]
+fn fewer_tests_and_more_skipped_ones_need_a_human() {
+    let tests = |names: &[&str], skipped: &str| {
+        let tests: String = names
+            .iter()
+            .map(|name| format!("    #[test]\n    {skipped}fn {name}() {{ f(); }}\n"))
+            .collect();
+        format!("fn f() {{}}\n#[cfg(test)]\nmod tests {{\n{tests}}}\n")
+    };
+    let sandbox = Sandbox::new(&[("a.rs", &tests(&["one", "two"], ""))]);
+    sandbox.write("a.rs", &tests(&["one"], ""));
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["a.rs:7".to_owned()]),
+        "two is gone"
+    );
+    sandbox.write("a.rs", &tests(&["one", "renamed"], ""));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "renamed");
+    sandbox.write("a.rs", &tests(&["one", "two"], "#[ignore]\n    "));
+    let (code, lines) = needs_human(&sandbox);
+    assert_eq!((code, lines.len()), (3, 2), "skipped");
+}
+
+#[test]
+fn a_deleted_cpp_test_needs_a_human() {
+    let tests = |names: &[&str]| -> String {
+        let tests = names
+            .iter()
+            .map(|name| format!("TEST(Math, {name}) {{ EXPECT_EQ(1, 1); }}\n"));
+        tests.collect()
+    };
+    let cases = |names: &[&str]| -> String {
+        names
+            .iter()
+            .map(|name| format!("TEST_CASE(\"{name}\") {{ CHECK(1); }}\n"))
+            .collect()
+    };
+    let sandbox = Sandbox::new(&[
+        ("tests/math_test.cpp", &tests(&["Adds", "Two"])),
+        ("tests/c_test.cpp", &cases(&["one", "two"])),
+    ]);
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+    sandbox.write("tests/math_test.cpp", &tests(&["Adds"]));
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["tests/math_test.cpp:2".to_owned()])
+    );
+    sandbox.write("tests/math_test.cpp", &tests(&["Adds", "Renamed"]));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "renamed");
+    sandbox.write("tests/c_test.cpp", &cases(&["one"]));
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["tests/c_test.cpp:2".to_owned()])
+    );
+}
+
+#[test]
+fn a_test_that_is_switched_off_or_is_a_helper_counts_as_it_should() {
+    let rust = |two: &str| {
+        format!(
+            "fn f() {{}}\n#[cfg(test)]\nmod tests {{\n    #[test]\n    fn one() {{ f(); }}\n{two}    fn helper() {{}}\n}}\n"
+        )
+    };
+    let sandbox = Sandbox::new(&[("a.rs", &rust("    #[test]\n    fn two() { f(); }\n"))]);
+    for off in [
+        "    fn two() { f(); }\n",
+        "    #[test]\n    #[cfg(any())]\n    fn two() { f(); }\n",
+    ] {
+        sandbox.write("a.rs", &rust(off));
+        assert_eq!(needs_human(&sandbox).0, 3, "{off}");
+    }
+    sandbox.write(
+        "a.rs",
+        &rust("    #[test]\n    fn two() { f(); }\n").replace("    fn helper() {}\n", ""),
+    );
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "a helper is no test");
+    let cpp = |two: &str| format!("TEST(Math, Adds) {{ EXPECT_EQ(1, 1); }}\n{two}");
+    let sandbox = Sandbox::new(&[(
+        "tests/math_test.cpp",
+        &cpp("TEST(Math, Two) { EXPECT_EQ(2, 2); }\n"),
+    )]);
+    for off in [
+        "void Two() { EXPECT_EQ(2, 2); }\n",
+        "#if 0\nTEST(Math, Two) { EXPECT_EQ(2, 2); }\n#endif\n",
+    ] {
+        sandbox.write("tests/math_test.cpp", &cpp(off));
+        assert_eq!(needs_human(&sandbox).0, 3, "{off}");
+    }
+    let sections = |inner: &str| format!("TEST_CASE(\"f\") {{\n{inner}}}\n");
+    let sandbox = Sandbox::new(&[(
+        "tests/f_test.cpp",
+        &sections("SECTION(\"a\") { CHECK(1); }\nSECTION(\"b\") { CHECK(2); }\n"),
+    )]);
+    sandbox.write(
+        "tests/f_test.cpp",
+        &sections("SECTION(\"a and b\") { CHECK(1); CHECK(2); }\n"),
+    );
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "sections are no tests");
+}
+
+#[test]
+fn a_test_that_the_parser_no_longer_reads_is_not_gone() {
+    let cases = "TEST_CASE(\"a\", \"[x]\") { CHECK(1); }\nTEST_CASE(\"b\") { CHECK(2); }\n";
+    let sandbox = Sandbox::new(&[("tests/a_test.cpp", cases)]);
+    let typed = "TEMPLATE_TEST_CASE(\"t\", \"[x]\", int, float) { h(); }\n";
+    sandbox.write("tests/a_test.cpp", &format!("{typed}{cases}"));
+    let (code, lines) = needs_human(&sandbox);
+    assert_eq!(lines, Vec::<String>::new(), "exit {code}");
+}
+
+#[test]
+fn line_ends_change_no_skipped_test() {
+    let test =
+        |end: &str| format!("TEST(A, B) {{{end}  GTEST_SKIP(){end}  << \"why\";{end}}}{end}");
+    let sandbox = Sandbox::new(&[("tests/a_test.cpp", &test("\n"))]);
+    sandbox.write("tests/a_test.cpp", &test("\r\n"));
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
+fn a_test_that_moves_to_another_module_is_not_removed() {
+    let tests = |names: &[&str]| -> String {
+        let tests: String = names
+            .iter()
+            .map(|name| format!("    #[test]\n    fn {name}() {{ f(); }}\n"))
+            .collect();
+        format!("fn f() {{}}\n#[cfg(test)]\nmod tests {{\n{tests}}}\n")
+    };
+    let sandbox = Sandbox::new(&[("a.rs", &tests(&["one", "two"])), ("b.rs", "fn g() {}\n")]);
+    sandbox.write("a.rs", "fn f() {}\n");
+    sandbox.write("b.rs", &tests(&["one"]).replace("fn f()", "fn g()"));
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["a.rs:7".to_owned()]),
+        "only two is gone"
+    );
+}
+
+#[test]
+fn a_test_written_in_a_comment_of_production_code_is_not_skipped() {
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn f() {}\n")]);
+    sandbox.write("src/a.rs", "fn f() {}\n// #[test]\n// fn old() { f(); }\n");
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
+fn a_change_to_the_configuration_needs_a_human() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write(
+        "pierzu.toml",
+        "[metrics.cyclomatic_complexity]\nwarn = 50\nerror = 90\n",
+    );
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["pierzu.toml".to_owned()]),
+        "new"
+    );
+    sandbox.commit();
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+    let text = std::fs::read_to_string(sandbox.path().join("pierzu.toml")).unwrap();
+    sandbox.write("pierzu.toml", &text.replace('\n', "\r\n"));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "line ends");
+    sandbox.write("pierzu.toml", "");
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["pierzu.toml".to_owned()]),
+        "edited"
+    );
+    sandbox.remove("pierzu.toml");
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["pierzu.toml".to_owned()]),
+        "deleted"
+    );
+}
+
+#[test]
+fn the_json_report_lists_what_needs_a_human() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write("a.rs", "#[allow(dead_code)]\nfn f() {}\n");
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(3));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let change = &report["needs_human"][0];
+    assert_eq!(change["kind"], "lint_suppression");
+    assert_eq!(
+        (change["file"].as_str(), change["line"].as_u64()),
+        (Some("a.rs"), Some(1))
     );
 }
 

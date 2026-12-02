@@ -106,6 +106,10 @@ impl Language for Cpp {
         test_code::test_ranges(file)
     }
 
+    fn tests(&self, file: &ParsedFile) -> Vec<(usize, String)> {
+        test_code::macro_tests(file)
+    }
+
     fn is_bare_call(&self, node: tree_sitter::Node) -> bool {
         node.kind() == "call_expression"
     }

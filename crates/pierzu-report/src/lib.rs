@@ -4,7 +4,7 @@ mod comparison;
 mod json;
 mod text;
 
-pub use comparison::{ComparedReport, comparison_text};
+pub use comparison::{ComparedReport, NeedsHuman, comparison_text};
 pub use json::{comparison_json, json};
 pub use text::text;
 

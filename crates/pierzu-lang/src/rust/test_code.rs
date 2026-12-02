@@ -1,6 +1,8 @@
 //! Which parts of a Rust file are test code.
 
-use super::attributes::{attribute_of, is_test_attribute, path_and_arguments};
+use super::attributes::{
+    attribute_items_above, attribute_of, is_test_attribute, path_and_arguments,
+};
 use crate::paths::normal_parts;
 use crate::walk::eq_ignoring_whitespace;
 use pierzu_core::ParsedFile;
@@ -118,6 +120,11 @@ fn body(item: Node) -> Option<Node> {
 }
 
 fn has_inner_cfg_test(container: Node, source: &str) -> bool {
+    has_inner_attribute(container, source, is_cfg_test)
+}
+
+/// Rust takes inner attributes only before the first item.
+fn has_inner_attribute(container: Node, source: &str, is: impl Fn(Node, &str) -> bool) -> bool {
     let mut cursor = container.walk();
     container
         .named_children(&mut cursor)
@@ -128,7 +135,7 @@ fn has_inner_cfg_test(container: Node, source: &str) -> bool {
             )
         })
         .filter(|node| node.kind() == "inner_attribute_item")
-        .any(|node| attribute_of(node).is_some_and(|attribute| is_cfg_test(attribute, source)))
+        .any(|node| attribute_of(node).is_some_and(|attribute| is(attribute, source)))
 }
 
 /// Exactly `cfg(test)`: `cfg(not(test))` or `cfg(all(test, ...))` are not recognised (conservative).
@@ -138,10 +145,67 @@ fn is_cfg_test(attribute: Node, source: &str) -> bool {
     })
 }
 
+/// Functions with a test attribute, unless a `#[cfg(any())]` leaves them out of every build. Only containers of items are
+/// entered: a test in a function body is never run.
+pub(super) fn tests(file: &ParsedFile) -> Vec<(usize, String)> {
+    let source = file.source();
+    let mut tests = Vec::new();
+    let mut stack = vec![file.tree().root_node()];
+    while let Some(container) = stack.pop() {
+        if has_inner_attribute(container, source, is_left_out_of_every_build) {
+            continue;
+        }
+        let mut cursor = container.walk();
+        for item in container.named_children(&mut cursor) {
+            let attributes = || attribute_items_above(item).filter_map(attribute_of);
+            if attributes().any(|attribute| is_left_out_of_every_build(attribute, source)) {
+                continue;
+            }
+            let is_test = attributes().any(|one| is_test_attribute(one, source));
+            match item.kind() {
+                "mod_item" => stack.extend(item.child_by_field_name("body")),
+                "function_item" if is_test => tests.extend(name_of(item, source)),
+                _ => {}
+            }
+        }
+    }
+    tests.sort();
+    tests
+}
+
+fn name_of(function: Node, source: &str) -> Option<(usize, String)> {
+    let name = function.child_by_field_name("name")?;
+    let text = source[name.byte_range()].to_owned();
+    Some((name.start_position().row + 1, text))
+}
+
+fn is_left_out_of_every_build(attribute: Node, source: &str) -> bool {
+    eq_ignoring_whitespace(&source[attribute.byte_range()], "cfg(any())")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::{Rust, parse_source};
+
+    #[test]
+    fn tests_are_functions_with_a_test_attribute() {
+        let source = "#[cfg(test)]\nmod tests {\n    #[test]\n    fn one() {}\n    fn helper() {}\n    #[tokio::test]\n    async fn two() {}\n    \
+                      #[test]\n    #[cfg(any())]\n    fn off() {}\n}\n";
+        let file = parse_source(&Rust, "src/a.rs".into(), source.to_owned()).unwrap();
+        assert_eq!(tests(&file), [(4, "one".to_owned()), (7, "two".to_owned())]);
+        let off = "#[cfg(any())]\nmod tests {\n    #[test]\n    fn one() {}\n}\nmod more {\n    #![cfg(any())]\n    #[test]\n    fn two() {}\n}\n";
+        let file = parse_source(&Rust, "src/a.rs".into(), off.to_owned()).unwrap();
+        assert!(tests(&file).is_empty());
+        let file = parse_source(
+            &Rust,
+            "tests/it.rs".into(),
+            "#![cfg(any())]\n#[test]\nfn x() {}\n".to_owned(),
+        )
+        .unwrap();
+        assert!(tests(&file).is_empty());
+    }
 
     #[test]
     fn a_long_else_if_chain_is_scanned_without_entering_expressions() {

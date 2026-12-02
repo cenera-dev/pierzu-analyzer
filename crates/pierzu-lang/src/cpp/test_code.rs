@@ -1,6 +1,7 @@
 //! Which parts of a C++ file are test code.
 
 use crate::paths::normal_parts;
+use crate::walk::collapsed_text;
 use crate::walk::next_outside_subtree;
 use pierzu_core::ParsedFile;
 use std::ops::Range;
@@ -151,6 +152,53 @@ fn is_test_file(path: &Path) -> bool {
     in_test_directory || test_name
 }
 
+/// Each test that a macro writes, by the call that names it: `TEST(Math, Adds)`, `TEST_CASE("adds")`.
+pub(super) fn macro_tests(file: &ParsedFile) -> Vec<(usize, String)> {
+    let source = file.source();
+    let mut tests = Vec::new();
+    let mut stack = vec![file.tree().root_node()];
+    while let Some(node) = stack.pop() {
+        let call = if is_test_macro_function(node, source) {
+            node.child_by_field_name("declarator")
+        } else {
+            block_test_call(node, source).filter(|call| !is_section(*call, source))
+        };
+        if let Some(call) = call {
+            let text = collapsed_text(source, call);
+            let name = text.trim_end_matches(';').to_owned();
+            tests.push((call.start_position().row + 1, name));
+            continue;
+        }
+        if is_compiled_out(node, source) {
+            stack.extend(node.child_by_field_name("alternative"));
+            continue;
+        }
+        // Tests are never written inside a function, as `test_ranges` reads them.
+        if node.kind() != "function_definition" {
+            let mut cursor = node.walk();
+            stack.extend(node.named_children(&mut cursor));
+        }
+    }
+    tests.sort();
+    tests
+}
+
+/// `#if 0`: what it holds is not compiled.
+fn is_compiled_out(node: Node, source: &str) -> bool {
+    let condition = node
+        .child_by_field_name("condition")
+        .filter(|_| node.kind() == "preproc_if");
+    condition.is_some_and(|condition| source[condition.byte_range()].trim() == "0")
+}
+
+/// `SECTION("a") { ... }` in a test is a part of it, not a test.
+fn is_section(call: Node, source: &str) -> bool {
+    let function = call
+        .named_child(0)
+        .and_then(|call| call.child_by_field_name("function"));
+    function.is_some_and(|name| SECTION_MACROS.contains(&&source[name.byte_range()]))
+}
+
 /// `TEST(Suite, Name) { ... }`: a function definition whose declarator is a call-like use of a test macro.
 pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
     called_macro(node).is_some_and(|(name, _)| TEST_MACROS.contains(&&source[name.byte_range()]))
@@ -225,6 +273,23 @@ mod tests {
             .into_iter()
             .map(|range| source[range].to_string())
             .collect()
+    }
+
+    #[test]
+    fn tests_of_macros_are_named_by_their_call() {
+        let source = "TEST(Math, Adds) { f(); }\nTEST_F(Fix,\n  Two) {}\nTEST_CASE(\"adds\") { SECTION(\"a\") { f(); } }\nvoid helper() {}\n\
+                      #if 0\nTEST(Math, Off) {}\n#else\nTEST(Math, On) {}\n#endif\n";
+        let file = parse_source(&Cpp, "tests/a.cpp".into(), source.to_string()).unwrap();
+        let expected = [
+            (1, "TEST(Math, Adds)"),
+            (2, "TEST_F(Fix, Two)"),
+            (4, "TEST_CASE(\"adds\")"),
+            (9, "TEST(Math, On)"),
+        ];
+        assert_eq!(
+            macro_tests(&file),
+            expected.map(|(line, name)| (line, name.to_owned()))
+        );
     }
 
     #[test]

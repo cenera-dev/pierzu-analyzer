@@ -1,4 +1,4 @@
-use crate::{Analysis, ComparedReport};
+use crate::{Analysis, ComparedReport, NeedsHuman};
 use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
@@ -83,7 +83,7 @@ struct ComparedOutput<'a> {
     comparison: Comparison<'a>,
     findings: Vec<ComparedFinding<'a>>,
     /// Changes that a person has to look at.
-    needs_human: [(); 0],
+    needs_human: &'a [NeedsHuman],
 }
 
 #[derive(Serialize)]
@@ -143,7 +143,7 @@ pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
             information: regressions.len() - failing,
         },
         findings: regressions.iter().map(ComparedFinding::from).collect(),
-        needs_human: [],
+        needs_human: report.needs_human,
     };
     let mut text = serde_json::to_string_pretty(&output)?;
     text.push('\n');
@@ -194,6 +194,7 @@ mod tests {
             reference: "main",
             base: "0123456789abcdef",
             regressions: &[],
+            needs_human: &[],
         };
         let expected = "{\n  \"version\": 9,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
                         \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0\n  },\n  \

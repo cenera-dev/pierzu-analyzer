@@ -18,7 +18,8 @@ pub struct Args {
     #[arg(long, value_name = "SCORE", value_parser = clap::value_parser!(u32).range(1..=i64::from(BEST_SCORE)))]
     min_health: Option<u32>,
     /// Report only what the working tree makes new or worse since the last commit in common with this branch, tag or
-    /// full commit id, and exit with code 1 when there is something. Runs git: only for repositories you trust.
+    /// full commit id: exit code 1 when there is something, 3 when a change needs a person (more suppressions, fewer
+    /// tests, another pierzu.toml). Runs git: only for repositories you trust.
     #[arg(long, value_name = "REFERENCE")]
     changed_since: Option<String>,
 }
@@ -32,6 +33,7 @@ enum Format {
 pub enum Outcome {
     Passed,
     Failed,
+    NeedsHuman,
 }
 
 /// Prints the report on stdout.
@@ -55,7 +57,11 @@ pub fn run(args: &Args) -> Result<Outcome, String> {
         _ => None,
     };
     print(&comparison.report)?;
-    Ok(match outcome(args, score) {
+    let outcome = outcome(args, score);
+    if comparison.needs_human {
+        return Ok(Outcome::NeedsHuman);
+    }
+    Ok(match outcome {
         Outcome::Passed if comparison.is_worse => Outcome::Failed,
         outcome => outcome,
     })

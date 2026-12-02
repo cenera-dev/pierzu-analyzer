@@ -1,12 +1,14 @@
 //! `--changed-since`: what the working tree makes new or worse against the last commit in common with a reference.
 
 use crate::analysis::{Analyzed, analyze_project};
+use crate::marks::marks;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, RepoPath, compare_shown};
+use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Export, Index, NotFiles, Repository};
 use pierzu_lang::{language_for_path, project_root};
 use pierzu_metrics::block_counts;
-use pierzu_report::ComparedReport;
+use pierzu_report::{ComparedReport, NeedsHuman};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -18,6 +20,7 @@ const LFS_POINTER: &str = "version https://git-lfs.github.com/spec/";
 pub struct Comparison {
     pub report: String,
     pub is_worse: bool,
+    pub needs_human: bool,
     pub has_files: bool,
 }
 
@@ -47,17 +50,13 @@ pub fn compare_with(
     let change = Side::new(&root, &config, is_compared, is_left_out)?;
     check_lfs(base.files(), change.files())?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
-    let mut both = base.files().iter().chain(change.files());
-    if !shown.as_os_str().is_empty() && !both.any(|file| is_shown(file.path())) {
-        let path = path.display();
-        return Err(format!(
-            "{path}: no Rust or C++ files to compare, in the base or now (an ignored folder has none)"
-        ));
-    }
+    check_has_code(path, &shown, [&base, &change], is_shown)?;
     let regressions = compare_shown(&base.code(), &change.code(), |finding| {
         is_shown(finding.file())
     });
+    let needs_human = changes_for_a_human(export.path(), &root, [&base, &change], is_shown)?;
     let report = ComparedReport {
+        needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
         reference,
         base: commit.id(),
@@ -67,6 +66,7 @@ pub fn compare_with(
         report: render(&report)?,
         is_worse: regressions.iter().any(|regression| regression.fails()),
         has_files: !change.files().is_empty(),
+        needs_human: !needs_human.is_empty(),
     })
 }
 
@@ -105,6 +105,88 @@ impl Side {
             findings: &self.analyzed.findings,
             blocks: &self.blocks,
         }
+    }
+}
+
+/// A path other than the root without code on either side is a mistake, which must not look like a clean run.
+fn check_has_code(
+    path: &Path,
+    shown: &Path,
+    sides: [&Side; 2],
+    is_shown: impl Fn(&RepoPath) -> bool,
+) -> Result<(), String> {
+    let mut files = sides.into_iter().flat_map(Side::files);
+    if shown.as_os_str().is_empty() || files.any(|file| is_shown(file.path())) {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: no Rust or C++ files to compare, in the base or now (an ignored folder has none)",
+        path.display()
+    ))
+}
+
+/// Those of the configuration, and those in the files shown.
+fn changes_for_a_human(
+    base_root: &Path,
+    root: &Path,
+    [base, change]: [&Side; 2],
+    is_shown: impl Fn(&RepoPath) -> bool,
+) -> Result<Vec<NeedsHuman>, String> {
+    let mut needs_human = configuration_change(base_root, root)?;
+    let (mut before, after) = (marks(base.files()), marks(change.files()));
+    // Where the parser reads less than in the base, the tests it no longer reads are not gone: the unreadable code fails.
+    let reads_less = |file: &RepoPath| {
+        let position = |files: &[AnalyzedFile]| AnalyzedFile::position(files, file);
+        let lines = |files: &[AnalyzedFile], at: usize| files[at].parsed().unreadable_line_count();
+        match (position(base.files()), position(change.files())) {
+            (Some(old), Some(new)) => lines(change.files(), new) > lines(base.files(), old),
+            _ => false,
+        }
+    };
+    before.retain(|mark| mark.kind != MarkKind::Test || !reads_less(&mark.file));
+    let found = pierzu_core::needs_human(&before, &after, &is_shown).into_iter();
+    needs_human.extend(found.filter(|mark| is_shown(&mark.file)).map(needing_human));
+    Ok(needs_human)
+}
+
+const CONFIGURATION: &str = "pierzu.toml";
+
+/// Its thresholds and lists count for both sides only as the base has them.
+fn configuration_change(base: &Path, root: &Path) -> Result<Vec<NeedsHuman>, String> {
+    let read = |folder: &Path| match std::fs::read_to_string(folder.join(CONFIGURATION)) {
+        Ok(text) => Ok(Some(text.replace("\r\n", "\n"))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("{CONFIGURATION}: {error}")),
+    };
+    let what = match (read(base)?, read(root)?) {
+        (before, after) if before == after => return Ok(Vec::new()),
+        (None, Some(_)) => "it is new",
+        (Some(_), None) => "it is deleted",
+        _ => "it changed",
+    };
+    Ok(vec![NeedsHuman {
+        kind: "configuration",
+        file: CONFIGURATION.to_owned(),
+        line: 0,
+        message: format!("{what}; it counts from the next comparison, once it is on the reference"),
+    }])
+}
+
+fn needing_human(mark: &Mark) -> NeedsHuman {
+    let key = &mark.key;
+    let message = match mark.kind {
+        MarkKind::SuppressionComment => format!("a `pierzu-ignore` comment more: `{key}`"),
+        MarkKind::LintSuppression => format!("`{key}` is switched off once more"),
+        MarkKind::SkippedTest => format!("a test more is skipped: `{key}`"),
+        MarkKind::Test => {
+            format!("the test `{key}` is gone, and there are fewer tests than before")
+        }
+    };
+    NeedsHuman {
+        kind: mark.kind.name(),
+        file: mark.file.as_str().to_owned(),
+        line: mark.line,
+        message,
     }
 }
 

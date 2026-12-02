@@ -3,11 +3,13 @@
 mod block_counts;
 mod clone_groups;
 mod file_pairs;
+mod needs_human;
 mod similarity;
 mod unit_pairs;
 mod unit_text;
 
 pub use block_counts::BlockCounts;
+pub use needs_human::{Mark, MarkKind, needs_human};
 
 use crate::engine::sort_key;
 use crate::finding::FindingKind;

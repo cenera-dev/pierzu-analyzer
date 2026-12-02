@@ -13,6 +13,18 @@ pub struct ComparedReport<'a> {
     pub reference: &'a str,
     pub base: &'a str,
     pub regressions: &'a [Regression<'a>],
+    pub needs_human: &'a [NeedsHuman],
+}
+
+/// A change that a person has to look at.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct NeedsHuman {
+    /// `pierzu_ignore`, `configuration`, `removed_test`, `skipped_test` or `lint_suppression`.
+    pub kind: &'static str,
+    pub file: String,
+    /// 1-based; 0 for the whole file.
+    pub line: usize,
+    pub message: String,
 }
 
 /// One line per regression, as in the report of a whole project with what it was at the end, then the totals.
@@ -27,6 +39,17 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         };
         let _ = writeln!(out, "{}, {before}", finding_line(finding));
     }
+    for change in report.needs_human {
+        let line = match change.line {
+            0 => String::new(),
+            line => format!(":{line}"),
+        };
+        let _ = writeln!(
+            out,
+            "{}{line}: needs a human: {}",
+            change.file, change.message
+        );
+    }
     let failing = report.regressions.iter().filter(|one| one.fails()).count();
     let others = report.regressions.len() - failing;
     let base = report.base.get(..SHORT_ID).unwrap_or(report.base);
@@ -38,6 +61,10 @@ pub fn comparison_text(report: &ComparedReport) -> String {
     );
     if others > 0 {
         let _ = writeln!(out, "{others} more only for information");
+    }
+    if !report.needs_human.is_empty() {
+        let count = counted(report.needs_human.len(), "change");
+        let _ = writeln!(out, "{count} that a person has to look at");
     }
     out
 }
@@ -53,6 +80,7 @@ mod tests {
             reference: "main",
             base: "0123456789abcdef",
             regressions: &[],
+            needs_human: &[],
         };
         let expected = "0 findings new or worse than main (0123456789)\n";
         assert_eq!(comparison_text(&report), expected);

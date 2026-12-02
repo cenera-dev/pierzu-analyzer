@@ -3,6 +3,7 @@
 mod analysis;
 mod changed_since;
 mod check;
+mod marks;
 
 use check::Outcome;
 use clap::{Parser, Subcommand};
@@ -11,6 +12,8 @@ use std::process::ExitCode;
 
 /// The health is below the minimum, or the change has something new or worse.
 const CHECK_FAILED: u8 = 1;
+/// The change has something that a person has to look at (also when something is new or worse).
+const NEEDS_HUMAN: u8 = 3;
 /// Exit code for a tool error (bad arguments, a path that can't be analyzed). Clap uses it for
 /// usage errors too.
 const TOOL_ERROR: u8 = 2;
@@ -39,6 +42,7 @@ fn main() -> ExitCode {
     match result {
         Ok(Outcome::Passed) => ExitCode::SUCCESS,
         Ok(Outcome::Failed) => ExitCode::from(CHECK_FAILED),
+        Ok(Outcome::NeedsHuman) => ExitCode::from(NEEDS_HUMAN),
         Err(error) => {
             tell(&error);
             ExitCode::from(TOOL_ERROR)
