@@ -195,6 +195,50 @@ fn an_export_has_the_bytes_that_git_stores() {
     }
 }
 
+/// Unchanged files are taken from the working tree; whatever the working tree has, the export has what `cat-file` reads.
+#[test]
+fn an_export_has_the_bytes_of_cat_file_whatever_the_working_tree_has() {
+    let mut files: Vec<(String, String)> = (0..60)
+        .map(|number| {
+            (
+                format!("src/m{}/f{number}.rs", number % 4),
+                BODY.repeat(number % 3),
+            )
+        })
+        .collect();
+    files.push(("lf.rs".to_owned(), "a\nb\n".to_owned()));
+    files.push(("crlf.rs".to_owned(), "a\r\nb\r\n".to_owned()));
+    files.push(("mixed.rs".to_owned(), "a\r\nb\n".to_owned()));
+    files.push(("gone.rs".to_owned(), "gone".to_owned()));
+    files.push(("now_a_folder.rs".to_owned(), "x".to_owned()));
+    let as_pairs: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let sandbox = Sandbox::new(&as_pairs);
+    sandbox.write("src/m1/f1.rs", "changed");
+    sandbox.write("lf.rs", "a\r\nb\r\n");
+    sandbox.write("crlf.rs", "a\nb\n");
+    sandbox.write("mixed.rs", "a\r\nb\r\n");
+    std::fs::remove_file(sandbox.path().join("gone.rs")).unwrap();
+    std::fs::remove_file(sandbox.path().join("now_a_folder.rs")).unwrap();
+    sandbox.write("now_a_folder.rs/inside.rs", "x");
+    let export = sandbox
+        .repository()
+        .export(&sandbox.head(), |_| true)
+        .unwrap();
+    let found = contents(export.path());
+    assert_eq!(found.len(), files.len());
+    for (path, _) in &files {
+        let stored = git_command(sandbox.path())
+            .args(["cat-file", "blob", &format!("HEAD:{path}")])
+            .output()
+            .unwrap()
+            .stdout;
+        assert_eq!(found[&export.path().join(path)], stored, "{path}");
+    }
+}
+
 #[test]
 fn replaced_objects_and_grafts_do_not_change_the_base() {
     let sandbox = Sandbox::new(&[("a.rs", "real")]);

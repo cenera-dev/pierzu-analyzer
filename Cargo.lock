@@ -436,6 +436,8 @@ dependencies = [
 name = "pierzu-git"
 version = "0.2.0-alpha.4"
 dependencies = [
+ "rayon",
+ "sha1",
  "thiserror",
 ]
 

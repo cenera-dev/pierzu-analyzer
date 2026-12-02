@@ -1,5 +1,6 @@
 //! Reads another commit of a trusted repository. The only crate that runs Git; it changes no file, index or hook of it.
 
+mod base_files;
 mod command;
 mod export_path;
 mod reference;

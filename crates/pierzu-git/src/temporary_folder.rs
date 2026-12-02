@@ -1,3 +1,4 @@
+use rayon::prelude::*;
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -33,10 +34,35 @@ impl TemporaryFolder {
 }
 
 impl Drop for TemporaryFolder {
+    /// Deleting a file is slow on some systems, so the files go first, many at once. Those that are left,
+    /// `remove_dir_all` tries again, and tells when it cannot.
     fn drop(&mut self) {
+        let mut files = Vec::new();
+        add_files(&self.path, &mut files);
+        let left = files
+            .par_iter()
+            .filter(|file| std::fs::remove_file(file).is_err())
+            .count();
         if let Err(error) = std::fs::remove_dir_all(&self.path) {
             let path = self.path.display();
-            eprintln!("pierzu: warning: cannot delete the temporary folder {path}: {error}");
+            eprintln!(
+                "pierzu: warning: cannot delete the temporary folder {path} ({left} files were left): {error}"
+            );
+        }
+    }
+}
+
+/// What cannot be listed is left to `remove_dir_all`. Links are files here: never followed.
+fn add_files(folder: &Path, files: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if is_folder {
+            add_files(&entry.path(), files);
+        } else {
+            files.push(entry.path());
         }
     }
 }
@@ -63,6 +89,8 @@ mod tests {
         let other = TemporaryFolder::new().unwrap();
         assert_ne!(one.path(), other.path());
         std::fs::write(one.path().join("file"), "text").unwrap();
+        std::fs::create_dir_all(one.path().join("a/b")).unwrap();
+        std::fs::write(one.path().join("a/b/deep"), "text").unwrap();
         let path = one.path().to_path_buf();
         drop(one);
         assert!(!path.exists());

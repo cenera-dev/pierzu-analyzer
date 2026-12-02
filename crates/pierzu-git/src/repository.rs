@@ -1,9 +1,9 @@
 use crate::TemporaryFolder;
+use crate::base_files;
 use crate::command::{Git, GitError};
 use crate::export_path::can_be_written;
 use crate::reference::Reference;
 use std::collections::{BTreeSet, HashMap};
-use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 const SUBMODULE: &[u8] = b"160000";
@@ -201,24 +201,9 @@ impl Repository {
                 files.push((path, utf8(entry.content_id_in_commit())?));
             }
         }
-        let ids: String = files.iter().map(|(_, id)| format!("{id}\n")).collect();
-        let stored = self
-            .git("cat-file")
-            .args(["--batch"])
-            .input(ids.into_bytes())
-            .output_so_far()?;
-        let folder = TemporaryFolder::new().map_err(GitError::TemporaryFiles)?;
-        let mut rest = stored.as_slice();
-        let mut folders = BTreeSet::new();
-        for (path, id) in files {
-            let content = next_blob(&mut rest, id)?;
-            write_new(folder.path(), path, content, &mut folders).map_err(|error| {
-                match error.kind() {
-                    ErrorKind::AlreadyExists => GitError::Path(path.to_owned()),
-                    _ => GitError::TemporaryFiles(error),
-                }
-            })?;
-        }
+        let in_working_tree = base_files::in_working_tree(&self.root, &files);
+        let stored = self.stored(&files, &in_working_tree)?;
+        let folder = base_files::written(&contents(&files, &in_working_tree, &stored)?)?;
         std::fs::create_dir(folder.path().join(".git")).map_err(GitError::TemporaryFiles)?;
         let ids = entries.iter().filter(|entry| entry.is_file()).map(|entry| {
             let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
@@ -229,6 +214,27 @@ impl Repository {
             ids: ids.collect(),
             not_files: NotFiles::of(&entries),
         })
+    }
+
+    /// What `cat-file --batch` answers for the files that the working tree does not have as they are stored.
+    fn stored(
+        &self,
+        files: &[(&str, &str)],
+        in_working_tree: &[Option<Vec<u8>>],
+    ) -> Result<Vec<u8>, GitError> {
+        let to_read: String = files
+            .iter()
+            .zip(in_working_tree)
+            .filter(|(_, found)| found.is_none())
+            .map(|((_, id), _)| format!("{id}\n"))
+            .collect();
+        if to_read.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.git("cat-file")
+            .args(["--batch"])
+            .input(to_read.into_bytes())
+            .output_so_far()
     }
 
     pub fn index(&self) -> Result<Index, GitError> {
@@ -274,6 +280,26 @@ fn entries(output: &[u8]) -> Result<Vec<Entry<'_>>, GitError> {
     Ok(entries)
 }
 
+/// Each file with its content: from the working tree when it has it as stored, or else the next blob of `stored`.
+fn contents<'a>(
+    files: &[(&'a str, &str)],
+    in_working_tree: &'a [Option<Vec<u8>>],
+    stored: &'a [u8],
+) -> Result<Vec<(&'a str, &'a [u8])>, GitError> {
+    let mut rest = stored;
+    files
+        .iter()
+        .zip(in_working_tree)
+        .map(|(&(path, id), found)| {
+            let content = match found {
+                Some(content) => content.as_slice(),
+                None => next_blob(&mut rest, id)?,
+            };
+            Ok((path, content))
+        })
+        .collect()
+}
+
 /// The output of `cat-file --batch` for one blob: `<id> blob <size>`, a line end, the bytes, a line end.
 fn next_blob<'output>(rest: &mut &'output [u8], id: &str) -> Result<&'output [u8], GitError> {
     let (header, after) =
@@ -314,23 +340,6 @@ fn split_at_byte(bytes: &[u8], separator: u8) -> Option<(&[u8], &[u8])> {
     Some((parts.next()?, parts.next()?))
 }
 
-/// A file or a folder that exists and was not made for exactly this name is an error: two names that differ only in
-/// case are one on some systems.
-fn write_new<'path>(
-    root: &Path,
-    path: &'path str,
-    content: &[u8],
-    folders: &mut BTreeSet<&'path str>,
-) -> std::io::Result<()> {
-    for (end, _) in path.match_indices('/') {
-        let (folder, _) = path.split_at(end);
-        if folders.insert(folder) {
-            std::fs::create_dir(root.join(folder))?;
-        }
-    }
-    std::fs::File::create_new(root.join(path))?.write_all(content)
-}
-
 fn utf8(bytes: &[u8]) -> Result<&str, GitError> {
     std::str::from_utf8(bytes)
         .map_err(|_| GitError::NotUtf8(String::from_utf8_lossy(bytes).into_owned()))
@@ -350,20 +359,6 @@ mod tests {
         for answer in ["", "\n", ".\n", &missing, &two] {
             assert!(folder(answer.as_bytes()).is_err(), "{answer}");
         }
-    }
-
-    #[test]
-    fn a_file_is_never_written_over_another() {
-        let folder = TemporaryFolder::new().unwrap();
-        let folders = &mut BTreeSet::new();
-        let mut write = |path, text| write_new(folder.path(), path, text, folders);
-        write("in/a.rs", b"one").unwrap();
-        write("in/deep/b.rs", b"b").unwrap();
-        assert!(write("in/a.rs", b"two").is_err());
-        let text = std::fs::read(folder.path().join("in/a.rs")).unwrap();
-        assert_eq!(text, b"one");
-        let is_one_folder = folder.path().join("IN").exists();
-        assert_eq!(write("IN/c.rs", b"c").is_err(), is_one_folder);
     }
 
     #[test]
