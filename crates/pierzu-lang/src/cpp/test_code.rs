@@ -255,14 +255,22 @@ pub(super) fn block_test_call<'tree>(block: Node<'tree>, source: &str) -> Option
     let missing_semicolon = statement
         .child(statement.child_count().saturating_sub(1))
         .is_some_and(|last| last.is_missing());
-    let macro_name = statement
-        .named_child(0)
-        .filter(|call| call.kind() == "call_expression")
-        .and_then(|call| call.child_by_field_name("function"))
-        .filter(|name| name.kind() == "identifier");
+    let macro_name =
+        call_by_plain_name(statement).and_then(|call| call.child_by_field_name("function"));
     let is_test = missing_semicolon
         && macro_name.is_some_and(|name| BLOCK_TEST_MACROS.contains(&&source[name.byte_range()]));
     is_test.then_some(statement)
+}
+
+/// The call that the statement is, when it calls a plain name, as a macro is called.
+pub(super) fn call_by_plain_name(statement: Node) -> Option<Node> {
+    statement
+        .named_child(0)
+        .filter(|call| call.kind() == "call_expression")
+        .filter(|call| {
+            call.child_by_field_name("function")
+                .is_some_and(|name| name.kind() == "identifier")
+        })
 }
 
 #[cfg(test)]

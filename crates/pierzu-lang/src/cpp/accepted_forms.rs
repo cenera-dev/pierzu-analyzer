@@ -1,5 +1,6 @@
 //! Small valid forms that confuse the grammar, which reads everything around them as it is.
 
+use super::test_code::call_by_plain_name;
 use crate::walk::{descendants, has_parent_of_kind};
 use tree_sitter::Node;
 
@@ -31,8 +32,32 @@ fn is_accepted_missing_word(missing: Node, around: Node) -> bool {
         "identifier" => is_class_instantiation(around),
         "field_identifier" => is_unnamed_bit_field(missing, around),
         "," => is_between_directives_in_enum(missing, around),
+        ";" => is_macro_call_outside_functions(around),
         _ => false,
     }
+}
+
+/// `REGISTER(Camera, A)` on a line of its own at file or namespace scope, where a call can only be a macro that
+/// declares something. Not before a block, which would be the body of a test or a function that the macro opens, and not with a
+/// block or a lambda in its arguments.
+fn is_macro_call_outside_functions(statement: Node) -> bool {
+    let is_outside_functions = statement
+        .parent()
+        .is_some_and(|scope| matches!(scope.kind(), "translation_unit" | "declaration_list"));
+    if statement.kind() != "expression_statement" || !is_outside_functions {
+        return false;
+    }
+    let ends_line = next_code(statement).is_none_or(|next| {
+        next.start_position().row > statement.end_position().row
+            && next.kind() != "compound_statement"
+    });
+    ends_line
+        && call_by_plain_name(statement)
+            .and_then(|call| call.child_by_field_name("arguments"))
+            .is_some_and(|arguments| {
+                !descendants(arguments)
+                    .any(|node| matches!(node.kind(), "compound_statement" | "lambda_expression"))
+            })
 }
 
 /// `enum {` `#define A ...` `#undef A` `}`: the grammar wants a `,` between two preprocessor lines in an enum. Only
@@ -448,6 +473,31 @@ mod tests {
             &[
                 "int f() { int a[]{{1}... ...}; return 0; }",
                 "int f() { int a[]{...}; return 0; }",
+            ],
+            true,
+        );
+    }
+
+    #[test]
+    fn a_macro_call_outside_functions_without_a_semicolon_is_not_a_parse_error() {
+        let register = "template <typename T>\nstruct Traits;\nenum class Kind { A, B };\n\
+                        struct Camera {};\nstruct Light {};\n\
+                        #define REGISTER(Type, Value) \\\n  template <> \\\n  struct Traits<Type> { \\\n    \
+                        static constexpr Kind value = Kind::Value; \\\n  };\n";
+        let accepted = [
+            format!(
+                "{register}// Metadata\nREGISTER(Camera, A)\nREGISTER(Light, B)\n\nint g() {{ return 2; }}"
+            ),
+            format!("namespace n {{\n{register}REGISTER(Camera, A)\n}}"),
+        ];
+        assert_errors(&accepted.each_ref().map(String::as_str), false);
+        assert_errors(
+            &[
+                "int x = 1\nint g() { return 2; }",
+                "int g() { f(1)\n return 2; }",
+                "REGISTER([] { return 1; })\nint g() { return 2; }",
+                "REGISTER(Camera, A) int g() { return 2; }",
+                "#define DECLARE(type, name) type name;\nstruct S {\n  DECLARE(int, x)\n  int y;\n};",
             ],
             true,
         );
