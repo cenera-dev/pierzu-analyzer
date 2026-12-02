@@ -4,7 +4,7 @@ use crate::ignored_text::{merge_touching, parse_ignoring, readable_functions};
 use crate::{Language, ParseError};
 use pierzu_core::{BlankedCode, ParsedFile, Unit};
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 /// `file` without the forms its language calls unreadable, each whole or not at all, unless that loses a function that
@@ -48,16 +48,23 @@ pub(crate) fn parse_around_unreadable_forms(
     Ok(other.with_blanked_code(blanked))
 }
 
-/// The forms that start before all others where they overlap, the longest first.
+/// The forms whose parts overlap no part of a form kept before them (by start, the longest first). Parts, not spans: a form
+/// of two distant lines leaves the forms between them.
 fn without_overlaps(mut forms: Vec<Vec<Range<usize>>>) -> Vec<Vec<Range<usize>>> {
     let start = |form: &[Range<usize>]| form.iter().map(|part| part.start).min();
     let end = |form: &[Range<usize>]| form.iter().map(|part| part.end).max();
     forms.sort_by_key(|form| (start(form), Reverse(end(form))));
-    let mut reach = None;
+    let mut kept: BTreeMap<usize, usize> = BTreeMap::new();
     forms.retain(|form| {
-        let overlaps = start(form) < reach;
-        reach = reach.max(end(form));
-        !overlaps
+        let overlaps = |part: &Range<usize>| {
+            let before = kept.range(..part.end).next_back();
+            before.is_some_and(|(_, &end)| end > part.start)
+        };
+        if form.iter().any(overlaps) {
+            return false;
+        }
+        kept.extend(form.iter().map(|part| (part.start, part.end)));
+        true
     });
     forms
 }

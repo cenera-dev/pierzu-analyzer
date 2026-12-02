@@ -13,9 +13,13 @@ pub(super) fn unreadable_forms(file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
         .map(|error| error.byte_range())
         .collect::<Vec<_>>();
     errors.sort_by_key(|error| error.start);
+    let mut forms = if errors.is_empty() {
+        Vec::new()
+    } else {
+        code.extern_c_guards()
+    };
     let mut errors = errors.into_iter().peekable();
     let mut reach = 0;
-    let mut forms = Vec::new();
     for statement in code.statements() {
         let bytes = code.bytes(&statement);
         let mut has_error = reach > bytes.start;
@@ -28,6 +32,54 @@ pub(super) fn unreadable_forms(file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
         }
     }
     forms
+}
+
+/// The lines of a source, to find the line of a byte and read a preprocessor line.
+struct Lines<'a> {
+    source: &'a str,
+    starts: Vec<usize>,
+}
+
+impl<'a> Lines<'a> {
+    fn new(source: &'a str) -> Self {
+        let breaks = source.match_indices('\n').map(|(at, _)| at + 1);
+        Self {
+            source,
+            starts: std::iter::once(0).chain(breaks).collect(),
+        }
+    }
+
+    fn of(&self, byte: usize) -> usize {
+        self.starts.partition_point(|&start| start <= byte) - 1
+    }
+
+    /// The directive on line `at` without spaces and comments, or none when the line is not one or a comment stays open.
+    fn directive(&self, at: usize) -> Option<String> {
+        let start = *self.starts.get(at)?;
+        let end = self
+            .starts
+            .get(at + 1)
+            .copied()
+            .unwrap_or(self.source.len());
+        let mut text = self.source[start..end].trim();
+        if !text.starts_with('#') {
+            return None;
+        }
+        let mut code = String::new();
+        loop {
+            let line_comment = text.find("//");
+            match text.find("/*") {
+                Some(comment) if line_comment.is_none_or(|line| comment < line) => {
+                    code.push_str(&text[..comment]);
+                    let after = &text[comment + 2..];
+                    text = &after[after.find("*/")? + 2..];
+                }
+                _ => break,
+            }
+        }
+        code.push_str(text.split("//").next().unwrap_or_default());
+        Some(code.split_whitespace().collect())
+    }
 }
 
 /// Words that can stand before the `::` of `::S`, and are no part of its name.
@@ -72,6 +124,9 @@ const BEFORE_GLOBAL_NAMES: &[&str] = &[
 
 /// How far back a parameter or the template arguments of a class can start.
 const MOST_TOKENS_BACK: usize = 200;
+
+/// How long an attribute can be.
+const MOST_ATTRIBUTE_TOKENS: usize = 200;
 
 const NEVER_BEFORE_PARAMETERS: &[&str] = &[
     "catch",
@@ -153,6 +208,9 @@ impl<'a> Code<'a> {
 
     /// The tokens of the form at `at`; the comments between them are no part of it.
     fn form_at(&self, at: usize, first: usize) -> Option<Range<usize>> {
+        if self.are(at, ['[', '[']) && self.follows_enum_key(at, first) {
+            return Some(at..self.end_of_attribute(at)? + 1);
+        }
         if self.are(at, [':', ':', '*']) && self.touch(at) {
             let start = self.start_of_qualifier(at, first)?;
             return (!self.is_in_conversion(start, first)).then_some(start..at + 2);
@@ -161,6 +219,93 @@ impl<'a> Code<'a> {
             return Some(at + 2..at + 3);
         }
         self.is_empty_default(at).then_some(at..at + 3)
+    }
+
+    /// The guard of a C header, whose `extern "C" {` and `}` stand in two `#ifdef __cplusplus` blocks, which the grammar
+    /// reads as a block that never ends: both lines as one form, where the braces between them balance, the innermost
+    /// first. The braces are tokens, so a brace in a comment or a string is none; the directive lines are read as text.
+    fn extern_c_guards(&self) -> Vec<Vec<Range<usize>>> {
+        let lines = Lines::new(self.source);
+        let is_guarded = |first: usize, last: usize| self.is_guarded_line(&lines, first, last);
+        let mut open: Vec<Option<Range<usize>>> = Vec::new();
+        let mut guards = Vec::new();
+        for at in 0..self.tokens.len() {
+            if self.is(at, '{') {
+                let opener = self
+                    .extern_c_opener(at)
+                    .filter(|tokens| is_guarded(*tokens.start(), *tokens.end()));
+                open.push(opener.map(|tokens| self.span(tokens)));
+            } else if self.is(at, '}')
+                && let Some(opener) = open.pop()
+                && let Some(opener) = opener.filter(|_| is_guarded(at, at))
+            {
+                guards.push(vec![opener, self.span(at..=at)]);
+            }
+        }
+        guards
+    }
+
+    /// The tokens from `first` to `last` are a line of their own between `#ifdef __cplusplus` and `#endif`.
+    fn is_guarded_line(&self, lines: &Lines, first: usize, last: usize) -> bool {
+        let line_of = |token: usize| lines.of(self.tokens[token].1.start);
+        let line = line_of(first);
+        let directive = |at: Option<usize>| at.and_then(|at| lines.directive(at));
+        let opens = directive(line.checked_sub(1)).is_some_and(|text| {
+            matches!(
+                text.as_str(),
+                "#ifdef__cplusplus" | "#ifdefined(__cplusplus)" | "#ifdefined__cplusplus"
+            )
+        });
+        let closes = directive(Some(line + 1)).is_some_and(|text| text.starts_with("#endif"));
+        let ends_line = lines.of(self.tokens[last].1.end) == line;
+        let before = first.checked_sub(1).is_none_or(|at| line_of(at) < line);
+        let after = self
+            .tokens
+            .get(last + 1)
+            .is_none_or(|_| line_of(last + 1) > line);
+        opens && closes && ends_line && before && after
+    }
+
+    /// `extern "C" {` ending at the brace at `brace`: its tokens.
+    fn extern_c_opener(&self, brace: usize) -> Option<std::ops::RangeInclusive<usize>> {
+        let start = brace.checked_sub(2)?;
+        let is_c = matches!(self.tokens[start + 1].0, Token::Other)
+            && &self.source[self.tokens[start + 1].1.clone()] == "\"C\"";
+        (self.is_word(start, &["extern"]) && is_c).then_some(start..=brace)
+    }
+
+    /// The bytes from the first to the last of `tokens`.
+    fn span(&self, tokens: std::ops::RangeInclusive<usize>) -> Range<usize> {
+        self.tokens[*tokens.start()].1.start..self.tokens[*tokens.end()].1.end
+    }
+
+    /// `enum`, `enum class` or `enum struct` just before, where the grammar takes no attribute.
+    fn follows_enum_key(&self, at: usize, first: usize) -> bool {
+        let before = |back: usize| at.checked_sub(back).filter(|&token| token >= first);
+        let is_word = |back: usize, words: &[&str]| {
+            before(back).is_some_and(|token| self.is_word(token, words))
+        };
+        is_word(1, &["enum"]) || (is_word(1, &["class", "struct"]) && is_word(2, &["enum"]))
+    }
+
+    /// The second `]` of the `]]` that closes the attribute opened at `at`; none past a statement or far away.
+    fn end_of_attribute(&self, at: usize) -> Option<usize> {
+        let mut depth = 0usize;
+        let last = self.tokens.len().min(at + MOST_ATTRIBUTE_TOKENS);
+        for token in at + 2..last {
+            if depth == 0 && self.is_any(token, &[';', '{', '}']) {
+                return None;
+            }
+            if self.is(token, '[') {
+                depth += 1;
+            } else if self.is(token, ']') {
+                if depth == 0 {
+                    return self.is(token + 1, ']').then_some(token + 1);
+                }
+                depth -= 1;
+            }
+        }
+        None
     }
 
     /// `None` when a line ends inside a token.
@@ -518,6 +663,84 @@ mod tests {
             let functions = Cpp.function_units(&parse(source));
             assert_eq!(functions.len(), 1, "{source}");
         }
+    }
+
+    #[test]
+    fn an_attribute_on_an_enum_is_read() {
+        for (source, blanked) in [
+            (
+                "enum class [[nodiscard]] Result : std::uint8_t { a, b };",
+                "enum class _____________ Result : std::uint8_t { a, b };",
+            ),
+            (
+                "enum [[deprecated(\"x\")]] E { a };",
+                "enum ___________________ E { a };",
+            ),
+            (
+                "enum struct [[nodiscard, deprecated]] F { a };",
+                "enum struct _________________________ F { a };",
+            ),
+        ] {
+            assert_read(source, blanked);
+        }
+        let attribute_elsewhere = "class [[nodiscard]] Expected {};\nint a[[] { return 1; }()];";
+        assert_eq!(parse(attribute_elsewhere).source(), attribute_elsewhere);
+    }
+
+    #[test]
+    fn the_guard_of_a_c_header_is_read() {
+        let source = "#ifdef __cplusplus\nextern \"C\" {  // C names\n#endif\nint f(void);\n\
+                      #ifdef __cplusplus\n}\n#endif\n";
+        let blanked = "#ifdef __cplusplus\n____________  // C names\n#endif\nint f(void);\n\
+                       #ifdef __cplusplus\n_\n#endif\n";
+        assert_read(source, blanked);
+        let nested = "#if defined(__cplusplus)\nextern \"C\" {\n#endif\nstruct S { int a; };\n\
+                      #ifdef __cplusplus\n}\n#endif\n";
+        let blanked = "#if defined(__cplusplus)\n____________\n#endif\nstruct S { int a; };\n\
+                       #ifdef __cplusplus\n_\n#endif\n";
+        assert_read(nested, blanked);
+        let plain = "extern \"C\" {\nint f(void);\n}\n";
+        assert_read(plain, plain);
+    }
+
+    #[test]
+    fn a_guard_leaves_the_forms_inside_it_and_pairs_its_own_brace() {
+        let around = "#ifdef __cplusplus\nextern \"C\" {\n#endif\nint f(S* a = {}) { return 0; }\n\
+                      #ifdef __cplusplus\n}  /* extern C */\n#endif\n";
+        let blanked = "#ifdef __cplusplus\n____________\n#endif\nint f(S* a ____) { return 0; }\n\
+                       #ifdef __cplusplus\n_  /* extern C */\n#endif\n";
+        assert_read(around, blanked);
+        let nested = format!("{around}{around}");
+        assert_read(&nested, &format!("{blanked}{blanked}"));
+    }
+
+    #[test]
+    fn many_guards_on_one_line_are_read_in_reasonable_time() {
+        let source = format!("{}int f(;\n", "extern \"C\" { } ".repeat(20_000));
+        let start = Instant::now();
+        let _ = parse(&source);
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            start.elapsed()
+        );
+        let commented = "#ifdef __cplusplus\nextern \"C\" {\n#endif // a /* note\nint f(void);\n\
+                         #ifdef __cplusplus\n}\n#endif\n";
+        let blanked = "#ifdef __cplusplus\n____________\n#endif // a /* note\nint f(void);\n\
+                       #ifdef __cplusplus\n_\n#endif\n";
+        assert_read(commented, blanked);
+    }
+
+    #[test]
+    fn a_guard_in_a_comment_or_another_block_is_none() {
+        let commented = "#ifdef __cplusplus\nextern \"C\" {\n#endif\nint f(void);\n/* usage:\n#ifdef __cplusplus\n}\n\
+                         #endif\n*/\n#ifdef __cplusplus\n}\n#endif\n";
+        let blanked = "#ifdef __cplusplus\n____________\n#endif\nint f(void);\n/* usage:\n#ifdef __cplusplus\n}\n\
+                       #endif\n*/\n#ifdef __cplusplus\n_\n#endif\n";
+        assert_read(commented, blanked);
+        let namespace = "namespace wrap {\n#ifdef __cplusplus\nextern \"C\" {\n#endif\nint f(void);\n}\n\
+                         #ifdef __cplusplus\n}\n#endif\n";
+        assert_eq!(parse(namespace).source(), namespace);
     }
 
     #[test]
