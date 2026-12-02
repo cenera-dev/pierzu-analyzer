@@ -61,6 +61,7 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
+measured 100% of the code lines
 health 89/100
 ```
 
@@ -96,6 +97,7 @@ src/shapes.cpp:39: Info unsafe_code geo::ratio: `static_cast` to a number type c
 src/shapes.cpp:40: Warning swallowed_errors geo::ratio: an empty `catch` swallows the exception
 src/shapes.cpp: health 78/100
 7 findings (1 error, 4 warnings, 2 info) in 1 file
+measured 100% of the code lines
 health 78/100
 ```
 
@@ -129,8 +131,8 @@ File paths in the report are always relative to the root of the git repository. 
 
 | Code | Meaning |
 |---|---|
-| `0` | Pierzu did the check, and the health is not below `--min-health`. Without that option, the findings do not change the exit code. |
-| `1` | The health is below `--min-health`. With `--changed-since`, also: the change adds or makes worse a finding with severity `Warning` or `Error`, or adds code that Pierzu cannot read outside test files. |
+| `0` | Pierzu did the check, the health is not below `--min-health`, and the measured share is not below `--min-coverage`. Without `--min-health` or `--min-coverage`, the findings do not change the exit code. |
+| `1` | The health is below `--min-health`, or the measured share is below `--min-coverage`. With `--changed-since`, also: the change adds or makes worse a finding with severity `Warning` or `Error`, or adds code that Pierzu cannot read outside test files. |
 | `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, or no files to analyze. |
 | `3` | Only with `--changed-since`: a change needs a person. See [Checking a change](checking-a-change.md). |
 
@@ -169,6 +171,7 @@ Arguments:
 Options:
       --format <FORMAT>            [default: text] [possible values: text, json, sarif]
       --min-health <SCORE>         Exit with code 1 when the health of the analyzed code (of the whole project with --changed-since) is below this score, 1 to 100
+      --min-coverage <PERCENT>     Exit with code 1 when Pierzu measured less than this share of the code lines of the analyzed files (of the whole project with --changed-since), 1 to 100 percent
       --changed-since <REFERENCE>  Report only what the working tree makes new or worse since the last commit in common with this branch, tag or full commit id: exit code 1 when there is something, 3 when a change needs a person (a new pierzu-ignore or switched-off lint, a skipped or removed test, a changed pierzu.toml, code that is no longer analyzed or became test code). Runs git: only for repositories you trust
   -h, --help                       Print help
 ```

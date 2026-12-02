@@ -62,18 +62,22 @@ ask first.
 
 | Exit code | Meaning | What to do |
 |---|---|---|
-| `0` or `1` | The check is done. `1`: the health is below `--min-health`, or the change adds or makes worse a finding. | Report. |
+| `0` or `1` | The check is done. `1`: the health is below `--min-health`, the measured share is below `--min-coverage`, or the change adds or makes worse a finding. | Report. |
 | `3` | With `--changed-since`: a change needs a person, for example a new `pierzu-ignore` or a removed test. | Report the `needs_human` items first. |
 | `2`, other, or no complete JSON | There is no result. | Show the line that starts with `pierzu:` or `error:`, or the output. Stop. Do not give a score, do not say that the project passed, do not retry. |
 
 ## 3. Read the JSON
 
-If `version` is not `10`, tell the user that this skill is for report version 10, and stop.
+If `version` is not `11`, tell the user that this skill is for report version 11, and stop.
 
-- Full report: `summary` (`score`, `files`, `findings`, `errors`, `warnings`, `info`, `suppressed`), `files[]`
-  (`file`, `score`, `lines_of_code`), `findings[]`, `skipped`.
+- Full report: `summary` (`score`, `files`, `findings`, `errors`, `warnings`, `info`, `suppressed`, `measured`,
+  `configuration`), `files[]` (`file`, `score`, `lines_of_code`, `code_lines`, `measured_lines`), `findings[]`,
+  `skipped`.
+- `measured`: `lines`, `measured_lines`, `share` (percent, rounded down). `configuration`: `switched_off`,
+  `allowed_in_some_files` (metric names), `ignored` (a number of files and folders).
 - Report of a change: `comparison` (`reference`, `base`, `new`, `worse`, `failing`, `information`), `findings[]`
-  with `status` (`new` or `worse`) and `base_value`, and `needs_human[]` (`kind`, `file`, `line`, `message`).
+  with `status` (`new` or `worse`) and `base_value`, `needs_human[]` (`kind`, `file`, `line`, `message`), and
+  `measured` and `configuration` of the whole project after the change.
 - Each finding: `metric`, `file`, `line`, `unit`, `value`, `threshold`, `severity`, `message`, `hint`.
 
 ## 4. Report
@@ -86,6 +90,9 @@ link.
 2. The findings, grouped by metric, with errors first. For each: `file:line`, the unit, the value and the threshold,
    and its `hint`.
 3. Tell the user what the result does not cover:
+   - `measured.share` is below 100: Pierzu did not measure that share of the code lines. Give the share.
+   - `configuration` is not empty: `pierzu.toml` switches metrics off, allows them in some files, or ignores files.
+     Say which. The result does not cover them.
    - `skipped` is not empty: Pierzu could not read those files. The result is not complete.
    - There are `unreadable_code` findings: Pierzu did not measure that code. For a C++ export macro, the user can list
      it in `ignored_macros` in `pierzu.toml`.

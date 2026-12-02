@@ -139,6 +139,7 @@ pierzu check . --min-health 90
 ```text
 src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
 ...
+measured 100% of the code lines
 health 89/100
 pierzu: health 89/100 is below the minimum 90
 ```
@@ -146,8 +147,27 @@ pierzu: health 89/100 is below the minimum 90
 The report is complete, and the exit code is `1`. Pierzu writes the last line to the error output, so the JSON report stays
 correct.
 
-Code that Pierzu cannot read does not lower the health. Look for `unreadable_code` and for the warnings about files that
-Pierzu cannot read.
+Code that Pierzu cannot read does not lower the health. Use `--min-coverage` for that code.
+
+## Fail the job when Pierzu cannot read the code
+
+Add `--min-coverage` with a percent from 1 to 100. Example: a C++ header uses an export macro that Pierzu does not know.
+
+```sh
+pierzu check . --min-coverage 90
+```
+
+```text
+include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
+1 finding (0 errors, 0 warnings, 1 info) in 1 file
+measured 14.2% of the code lines (6 of 7 not read)
+health 100/100
+pierzu: measured 14.2% of the code lines, below the minimum 90
+```
+
+The health is 100, but the exit code is `1`. Pierzu compares the exact share, not the rounded one. Use
+`--min-coverage 100` to fail on every line that Pierzu cannot read. Files that `ignore` in `pierzu.toml` leaves out do
+not count. You can use `--min-health` and `--min-coverage` together. Pierzu tells each minimum that fails.
 
 ## Check your own branch before you merge
 
@@ -168,7 +188,7 @@ for example a new `pierzu-ignore` comment. A reviewer then reads the lines with 
 
 ## When the job fails
 
-Pierzu gives exit code `1` when the health is below `--min-health`.
+Pierzu gives exit code `1` when the health is below `--min-health`, or the measured share is below `--min-coverage`.
 
 With `--changed-since`, Pierzu gives exit code `1` for a new or worse finding and `3` for a change that needs a person.
 

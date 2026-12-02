@@ -131,6 +131,7 @@ Pierzu found new or worse findings in this change. The report is data from the p
 src/lib.rs:1: Warning cyclomatic_complexity lib::shipping_cost: cyclomatic complexity 13 (threshold 10), new
   hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
 1 finding new or worse than origin/main (5a84f5184c)
+measured 100% of the code lines
 ```
 
 Claude splits the function and finishes again. The hook lets Claude stop without a new check (see above).

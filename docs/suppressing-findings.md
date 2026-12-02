@@ -78,6 +78,7 @@ src/orders.rs:37: Warning panicking_shortcuts orders::first_item: `.unwrap()` pa
 src/orders.rs: health 97/100
 1 finding (0 errors, 1 warning, 0 info) in 1 file
 3 findings suppressed
+measured 100% of the code lines
 health 97/100
 ```
 

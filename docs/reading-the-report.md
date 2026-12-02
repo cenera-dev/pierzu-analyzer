@@ -28,6 +28,7 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
+measured 100% of the code lines
 health 89/100
 ```
 
@@ -90,11 +91,34 @@ When `// pierzu-ignore` comments suppress findings, Pierzu adds a line:
 
 See [Suppressing findings](suppressing-findings.md).
 
-### 4. Project health
+### 4. Measured code and project health
 
 ```text
+measured 100% of the code lines
 health 89/100
 ```
+
+The first line tells how much of the code Pierzu measured. Pierzu counts the code lines of the analyzed files, test
+code too. A line is not measured when the parser cannot read it, and a function is not measured when it has such a
+line. A file that Pierzu cannot read or parse counts as not measured. Example for a C++ header with an unknown export
+macro:
+
+```text
+measured 14.2% of the code lines (6 of 7 not read)
+```
+
+Pierzu rounds the share down. It shows `100%` only when it measured every line. To fail a check below a share, use
+[`--min-coverage`](continuous-integration.md#fail-the-job-when-pierzu-cannot-read-the-code).
+
+When `pierzu.toml` changes the result, a second line tells how:
+
+```text
+set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
+```
+
+It lists the metrics that are off, the metrics that `allow_in` leaves out in some files, and the number of files and
+folders that `ignore` leaves out. An ignored folder counts once. Files that are not Rust or C++ do not count. See
+[Configuration](configuration.md).
 
 ## Severities
 
@@ -147,8 +171,8 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 10,
-  "tool_version": "0.1.0",
+  "version": 11,
+  "tool_version": "0.2.0",
   "summary": {
     "files": 3,
     "findings": 7,
@@ -156,7 +180,17 @@ pierzu check . --format json
     "warnings": 7,
     "info": 0,
     "suppressed": 0,
-    "score": 89
+    "score": 89,
+    "measured": {
+      "lines": 67,
+      "measured_lines": 67,
+      "share": 100.0
+    },
+    "configuration": {
+      "switched_off": [],
+      "allowed_in_some_files": [],
+      "ignored": 0
+    }
   },
   "findings": [
     {
@@ -190,16 +224,22 @@ pierzu check . --format json
     {
       "file": "src/lib.rs",
       "lines_of_code": 2,
+      "code_lines": 2,
+      "measured_lines": 2,
       "score": 100
     },
     {
       "file": "src/orders.rs",
       "lines_of_code": 35,
+      "code_lines": 35,
+      "measured_lines": 35,
       "score": 88
     },
     {
       "file": "src/prices.rs",
       "lines_of_code": 30,
+      "code_lines": 30,
+      "measured_lines": 30,
       "score": 91
     }
   ],
@@ -213,7 +253,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `10` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `11` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
@@ -229,6 +269,12 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `errors`, `warnings`, `info` | The number of findings for each severity. |
 | `suppressed` | The number of findings that `// pierzu-ignore` comments suppressed. |
 | `score` | The project health, 1 to 100. |
+| `measured.lines` | The code lines of the analyzed files, test code included, and of the files that Pierzu could not read or parse. |
+| `measured.measured_lines` | The code lines that Pierzu measured. |
+| `measured.share` | `measured_lines` as a percent of `lines`, rounded down to one decimal. |
+| `configuration.switched_off` | The metrics that `pierzu.toml` switches off. |
+| `configuration.allowed_in_some_files` | The metrics that `allow_in` leaves out in some files. |
+| `configuration.ignored` | The number of Rust and C++ files and of folders that `ignore` leaves out. |
 
 ### `findings[]`
 
@@ -252,12 +298,15 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 |---|---|
 | `file` | The path relative to the repository root. |
 | `lines_of_code` | The lines of production code: lines with code, without blank lines, comments and test code. |
+| `code_lines` | The lines with code, test code included. |
+| `measured_lines` | The code lines that Pierzu measured. |
 | `score` | The health of the file, 1 to 100. |
 
 ## The JSON report of a change
 
 With `--changed-since`, the JSON report has other fields. [Checking a change](checking-a-change.md#the-json-report) shows
-an example. `summary` and `files` are not in it.
+an example. `summary` and `files` are not in it. `measured` and `configuration` are at the top level, with the same
+fields as in `summary`, for the whole project after the change.
 
 | Field | Meaning |
 |---|---|

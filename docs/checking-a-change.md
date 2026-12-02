@@ -15,13 +15,16 @@ pierzu check . --changed-since main
 Pierzu finds the last commit that your branch and `main` have in common. Pierzu analyzes the code of that commit and the code
 in your working tree. Then it shows only the findings that are new or worse.
 
-When your change adds no problem, the output is one line:
+When your change adds no problem, the output is two lines:
 
 ```text
 0 findings new or worse than main (1955a0ec20)
+measured 100% of the code lines
 ```
 
-The exit code is `0`. The text in parentheses is the start of the id of the commit in common.
+The exit code is `0`. The text in parentheses is the start of the id of the commit in common. The last line tells how
+much of the code of the whole project Pierzu measured, after your change. See
+[Reading the report](reading-the-report.md#4-measured-code-and-project-health).
 
 ## Find what your change made worse
 
@@ -37,6 +40,7 @@ src/orders.rs:1: Warning cognitive_complexity orders::shipping_cost: cognitive c
 src/orders.rs:1: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
   hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
 2 findings new or worse than main (1955a0ec20)
+measured 100% of the code lines
 ```
 
 The exit code is `1`. Each finding is one line, as in the full report. The indented line under it, `  hint:`, tells one
@@ -72,6 +76,7 @@ src/orders.rs:1: needs a human: a `pierzu-ignore` comment more: `pierzu-ignore c
 src/orders.rs:34: needs a human: a test more is skipped: `heavy_costs_more`
 2 findings new or worse than main (1955a0ec20)
 2 changes that a person has to look at
+measured 100% of the code lines
 ```
 
 A line with `needs a human` is not an error. It tells a reviewer where to look. The reviewer decides if the change is
@@ -183,15 +188,15 @@ pierzu check src/orders --changed-since main
 Pierzu still analyzes the whole project, because a clone can be in two folders. It shows only the findings and the
 changes in `src/orders`.
 
-## Fail on low health too
+## Fail on low health or unread code too
 
-Add `--min-health`:
+Add `--min-health` or `--min-coverage`:
 
 ```sh
-pierzu check . --changed-since main --min-health 80
+pierzu check . --changed-since main --min-health 80 --min-coverage 100
 ```
 
-With `--changed-since`, the health is the health of the whole project after your change. Exit code `3` has priority over
+With `--changed-since`, the health and the measured share are those of the whole project after your change. Exit code `3` has priority over
 `1`.
 
 ## The JSON report
@@ -204,8 +209,8 @@ pierzu check . --changed-since main --format json
 
 ```json
 {
-  "version": 10,
-  "tool_version": "0.1.0",
+  "version": 11,
+  "tool_version": "0.2.0",
   "comparison": {
     "reference": "main",
     "base": "1955a0ec20932c9ec31b0ec65a5261226486e6de",

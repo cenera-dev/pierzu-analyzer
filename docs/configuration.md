@@ -41,6 +41,8 @@ src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
 src/orders.rs: health 94/100
 src/prices.rs: health 97/100
 3 findings (0 errors, 3 warnings, 0 info) in 3 files
+measured 100% of the code lines
+set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
 health 95/100
 ```
 
@@ -149,6 +151,7 @@ pierzu check .
 ```text
 include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
 1 finding (0 errors, 0 warnings, 1 info) in 1 file
+measured 14.2% of the code lines (6 of 7 not read)
 health 100/100
 ```
 
@@ -165,6 +168,7 @@ Run the check again:
 include/api.hpp:6: Warning panicking_shortcuts Sink::close: the call ends the program
 include/api.hpp: health 97/100
 1 finding (0 errors, 1 warning, 0 info) in 1 file
+measured 100% of the code lines
 health 97/100
 ```
 

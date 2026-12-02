@@ -12,8 +12,9 @@ Pierzu did not measure part of the file. Thus the health score can be too high.
 
 Do not use Pierzu to decide if a pull request can be merged:
 
-- Without `--min-health` or `--changed-since`, the findings do not change the exit code.
-- Code that Pierzu cannot read does not lower the health score. A file with such code can have a health of 100.
+- Without `--min-health`, `--min-coverage` or `--changed-since`, the findings do not change the exit code.
+- Code that Pierzu cannot read does not lower the health score. A file with such code can have a health of 100. Use
+  `--min-coverage` to fail on it.
 - The pull request can change `pierzu.toml` and switch metrics off.
 
 Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/baseline.json`. Delete the file. If your CI used exit code
@@ -114,7 +115,8 @@ macro after `extern template`.
 `/*` or `//` in the header name of a module import (`import <a/*b.h>;`) starts a comment for `ignored_macros`. Pierzu
 does not change the listed names that come after it, until the comment ends.
 
-A file with code that the parser cannot read can have a health of 100. Look for `unreadable_code` before you trust the score.
+A file with code that the parser cannot read can have a health of 100. Look at the line `measured ... of the code lines`
+and for `unreadable_code` before you trust the score.
 
 Nobody has measured Pierzu on a large C++ project yet.
 

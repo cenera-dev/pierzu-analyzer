@@ -53,6 +53,7 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
+measured 100% of the code lines
 health 89/100
 ```
 
@@ -99,6 +100,7 @@ and 2 `Info` findings:
 ```text
 src/shapes.cpp: health 78/100
 7 findings (1 error, 4 warnings, 2 info) in 1 file
+measured 100% of the code lines
 health 78/100
 ```
 
