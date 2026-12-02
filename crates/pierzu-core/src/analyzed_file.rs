@@ -12,6 +12,7 @@ pub struct AnalyzedFile {
     units: Vec<Unit>,
     test_ranges: Vec<Range<usize>>,
     test_lines: Vec<RangeInclusive<usize>>,
+    is_test_file: bool,
     suppression_comments: Vec<SuppressionComment>,
 }
 
@@ -24,6 +25,7 @@ impl AnalyzedFile {
             units,
             test_ranges: Vec::new(),
             test_lines: Vec::new(),
+            is_test_file: false,
             suppression_comments: Vec::new(),
         }
     }
@@ -35,6 +37,16 @@ impl AnalyzedFile {
         self.test_lines = line_spans(self.parsed.source(), &ranges);
         self.test_ranges = ranges;
         self
+    }
+
+    pub fn with_test_file(mut self, is_test_file: bool) -> Self {
+        self.is_test_file = is_test_file;
+        self
+    }
+
+    /// A test file by its path alone, see `Language::is_test_file`.
+    pub fn is_test_file(&self) -> bool {
+        self.is_test_file
     }
 
     /// The file's `pierzu-ignore` comments, in source order.

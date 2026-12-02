@@ -108,7 +108,7 @@ your own change. The new threshold counts after you merge it.
 | Code | Meaning |
 |---|---|
 | `0` | The change adds no finding that fails, and no change needs a person. |
-| `1` | The change adds or makes worse a finding with severity `Warning` or `Error`. |
+| `1` | The change adds or makes worse a finding with severity `Warning` or `Error`, or adds code that Pierzu cannot read outside test files. |
 | `2` | Pierzu could not do the comparison. Read the message that starts with `pierzu:`. |
 | `3` | A change needs a person. Pierzu gives `3` also when there are findings, because a reviewer must look first. |
 
@@ -116,6 +116,23 @@ Findings with severity `Info` are shown, but they do not fail:
 
 ```text
 1 more only for information
+```
+
+One `Info` finding fails: more `unreadable_code` outside test files. Pierzu cannot measure that code, so it cannot know
+if the change hides a problem there. Example output:
+
+```text
+src/orders.rs:12: Info unreadable_code orders: code the parser cannot read (first at line 12); Pierzu did not measure all the code around it, new
+```
+
+Make the code readable, or, for a C++ export macro, list it in `ignored_macros` in `pierzu.toml`. More code that Pierzu
+cannot read in a test file is shown, but it does not fail. A test file is a file in a `tests/`, `test/`, `benches/` or
+`examples/` folder, a Rust module named `tests`, or a C++ file named `*_test.cpp` or `test_*.cpp`. A `#[cfg(test)]` module
+in `src/` is not a test file for this rule. If that file also has
+fewer tests, Pierzu cannot count them, and a person must look:
+
+```text
+tests/a_test.cpp: needs a human: the parser reads less of it than before, and it has 1 fewer tests: they cannot be counted
 ```
 
 ### Exit code 2

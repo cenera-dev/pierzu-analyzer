@@ -576,6 +576,86 @@ fn more_unreadable_code_fails_and_has_no_value() {
 }
 
 #[test]
+fn more_unreadable_code_in_test_code_is_only_shown() {
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn f() {}\n"), ("tests/t.rs", "fn t() {}\n")]);
+    sandbox.write("tests/t.rs", "fn t() {}\nfn ( {\n");
+    let shown = vec!["tests/t.rs:2 unreadable_code new".to_owned()];
+    assert_eq!(sandbox.changed(), (0, shown), "a test file");
+    let module = "fn f() {}\n#[cfg(test)]\nmod tests {\n    fn ( {\n}\n";
+    sandbox.write("src/a.rs", module);
+    assert_eq!(
+        sandbox.changed().0,
+        1,
+        "a test module in a file with production code"
+    );
+}
+
+#[test]
+fn a_broken_test_module_does_not_make_production_code_test_code() {
+    let source =
+        "#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n\npub fn prod(a: u8) {}\n";
+    let sandbox = Sandbox::new(&[("src/lib.rs", source)]);
+    let broken = source.replacen("}\n\npub fn prod(a: u8) {}", "\npub fn prod(a: u8) {}", 1);
+    let broken = broken.replace("pub fn prod(a: u8) {}", &function("prod", COMPLEX));
+    sandbox.write("src/lib.rs", &broken);
+    let (code, lines) = sandbox.changed();
+    assert_eq!(code, 1, "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("unreadable_code")),
+        "{lines:?}"
+    );
+    let only_tests = "#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n";
+    let sandbox = Sandbox::new(&[("src/lib.rs", only_tests)]);
+    let broken = only_tests.trim_end().trim_end_matches('}').to_owned();
+    sandbox.write("src/lib.rs", &(broken + &function("prod", COMPLEX)));
+    assert_eq!(sandbox.changed().0, 1, "a file of tests alone before");
+    let sandbox = Sandbox::new(&[("src/lib.rs", "pub fn f() {}\n")]);
+    let hidden = format!("#![cfg(test)]\nfn ( {{\n{}", function("prod", COMPLEX));
+    sandbox.write("src/lib.rs", &hidden);
+    assert_eq!(
+        sandbox.changed().0,
+        1,
+        "a test file by its code, not by its path"
+    );
+}
+
+#[test]
+fn a_test_deleted_while_another_test_file_becomes_unreadable_needs_a_human() {
+    let tests = |names: &[&str]| -> String {
+        names
+            .iter()
+            .map(|name| format!("#[test]\nfn {name}() {{}}\n"))
+            .collect()
+    };
+    let sandbox = Sandbox::new(&[
+        ("src/a.rs", "fn f() {}\n"),
+        ("tests/a.rs", &tests(&["one", "two"])),
+        ("tests/b.rs", &tests(&["three", "four"])),
+    ]);
+    sandbox.write(
+        "tests/a.rs",
+        &format!("{}fn ( {{\n", tests(&["one", "two"])),
+    );
+    sandbox.write("tests/b.rs", &tests(&["three"]));
+    assert_eq!(needs_human(&sandbox), (3, vec!["tests/b.rs:4".to_owned()]));
+}
+
+#[test]
+fn unreadable_test_code_that_becomes_production_code_fails() {
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn f() {}\n"), ("tests/t.rs", "fn ( {\n")]);
+    sandbox.git(&["mv", "tests/t.rs", "src/t.rs"]);
+    assert_eq!(sandbox.changed().0, 1);
+}
+
+#[test]
+fn fewer_tests_in_a_test_file_that_the_parser_reads_less_of_need_a_human() {
+    let tests = "#[test]\nfn one() {}\n#[test]\nfn two() {}\n";
+    let sandbox = Sandbox::new(&[("src/a.rs", "fn f() {}\n"), ("tests/t.rs", tests)]);
+    sandbox.write("tests/t.rs", "#[test]\nfn one() {}\nfn ( {\n");
+    assert_eq!(needs_human(&sandbox), (3, vec!["tests/t.rs".to_owned()]));
+}
+
+#[test]
 fn the_path_can_be_written_in_another_way() {
     let sandbox = Sandbox::new(&[("Engine/a.rs", "fn k() {}\n")]);
     sandbox.write("Engine/a.rs", &function("f", COMPLEX));
@@ -957,8 +1037,11 @@ fn a_test_that_the_parser_no_longer_reads_is_not_gone() {
     let sandbox = Sandbox::new(&[("tests/a_test.cpp", cases)]);
     let typed = "TEMPLATE_TEST_CASE(\"t\", \"[x]\", int, float) { h(); }\n";
     sandbox.write("tests/a_test.cpp", &format!("{typed}{cases}"));
-    let (code, lines) = needs_human(&sandbox);
-    assert_eq!(lines, Vec::<String>::new(), "exit {code}");
+    let output = sandbox.check(&["--changed-since", "main"]);
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(3), "{text}");
+    assert!(text.contains("they cannot be counted"), "{text}");
+    assert!(!text.contains("is gone"), "{text}");
 }
 
 #[test]

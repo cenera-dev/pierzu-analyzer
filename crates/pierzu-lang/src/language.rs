@@ -78,6 +78,11 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
+    /// A test file by its path alone (a `tests/` folder, a `*_test.cpp` name), whatever its code says. Default: no.
+    fn is_test_file(&self, _file: &ParsedFile) -> bool {
+        false
+    }
+
     /// A call of a function by its name, which would mean something else with a receiver before it. Default: no.
     fn is_bare_call(&self, _node: tree_sitter::Node) -> bool {
         false
@@ -137,8 +142,10 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         let units = numbered_units(self, &parsed);
         let tests = self.test_ranges(&parsed);
         let suppressions = suppression_comments(self, &parsed);
+        let is_test_file = self.is_test_file(&parsed);
         AnalyzedFile::new(path, parsed, units)
             .with_test_ranges(tests)
+            .with_test_file(is_test_file)
             .with_suppression_comments(suppressions)
     }
 }

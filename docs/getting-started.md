@@ -130,7 +130,7 @@ File paths in the report are always relative to the root of the git repository. 
 | Code | Meaning |
 |---|---|
 | `0` | Pierzu did the check, and the health is not below `--min-health`. Without that option, the findings do not change the exit code. |
-| `1` | The health is below `--min-health`. With `--changed-since`, also: the change adds or makes worse a finding with severity `Warning` or `Error`. |
+| `1` | The health is below `--min-health`. With `--changed-since`, also: the change adds or makes worse a finding with severity `Warning` or `Error`, or adds code that Pierzu cannot read outside test files. |
 | `2` | Pierzu could not do the check: a bad argument, a bad `pierzu.toml`, or no files to analyze. |
 | `3` | Only with `--changed-since`: a change needs a person. See [Checking a change](checking-a-change.md). |
 

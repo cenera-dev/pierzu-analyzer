@@ -41,6 +41,7 @@ pub struct Regression<'a> {
     finding: &'a Finding,
     status: Status,
     base_value: Option<f64>,
+    hides_production_code: bool,
 }
 
 impl<'a> Regression<'a> {
@@ -49,6 +50,7 @@ impl<'a> Regression<'a> {
             finding,
             status: Status::New,
             base_value: None,
+            hides_production_code: false,
         }
     }
 
@@ -57,6 +59,7 @@ impl<'a> Regression<'a> {
             finding,
             status: Status::Worse,
             base_value: base_value.into(),
+            hides_production_code: false,
         }
     }
 
@@ -73,10 +76,10 @@ impl<'a> Regression<'a> {
         self.base_value
     }
 
-    /// Code that could not be read fails too, because it hides findings.
+    /// More code that could not be read fails too, because it hides findings; except in a test file, where most metrics
+    /// measure nothing.
     pub fn fails(&self) -> bool {
-        self.finding.severity() >= Severity::Warning
-            || self.finding.kind() == FindingKind::UnreadableCode
+        self.finding.severity() >= Severity::Warning || self.hides_production_code
     }
 }
 
@@ -230,20 +233,41 @@ fn unreadable_code<'a>(
         .iter()
         .map(|finding| finding.fingerprint())
         .collect();
-    let lines = |file: &AnalyzedFile| file.parsed().unreadable_line_count();
     by_file
         .into_iter()
         .filter_map(|(file, findings)| {
-            let before = files[file].map_or(0, |origin| lines(&base.files[origin]));
-            if lines(&change.files[file]) <= before {
+            let before = files[file].map(|origin| UnreadableLines::of(&base.files[origin]));
+            let before = before.unwrap_or_default();
+            let after = UnreadableLines::of(&change.files[file]);
+            if after.all <= before.all && after.in_production <= before.in_production {
                 return None;
             }
             let is_unknown = |finding: &&&Finding| !known.contains(finding.fingerprint());
             let finding = findings.iter().find(is_unknown).or(findings.first())?;
-            Some(match before {
+            let regression = match before.all {
                 0 => Regression::new(finding),
                 _ => Regression::worse(finding, None),
+            };
+            Some(Regression {
+                hides_production_code: after.in_production > before.in_production,
+                ..regression
             })
         })
         .collect()
+}
+
+#[derive(Default)]
+struct UnreadableLines {
+    all: usize,
+    in_production: usize,
+}
+
+impl UnreadableLines {
+    /// A test file by its path: the code cannot make it one, as a broken test module that stretches over the code after
+    /// it would.
+    fn of(file: &AnalyzedFile) -> Self {
+        let all = file.parsed().unreadable_line_count();
+        let in_production = if file.is_test_file() { 0 } else { all };
+        Self { all, in_production }
+    }
 }

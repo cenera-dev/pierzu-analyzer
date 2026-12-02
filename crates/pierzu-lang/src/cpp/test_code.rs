@@ -133,7 +133,7 @@ fn test_range(node: Node, source: &str) -> Option<Range<usize>> {
 /// Under a `tests/`, `test/`, `benches/` or `examples/` folder at any depth, or named `*_test.*`, `*_tests.*`
 /// or `test_*.*`. Matched ignoring ASCII case (`Tests/FooTest_test.CPP`), which marks more code as test code:
 /// the conservative side.
-fn is_test_file(path: &Path) -> bool {
+pub(super) fn is_test_file(path: &Path) -> bool {
     let parts = normal_parts(path);
     let Some((name, directories)) = parts.split_last() else {
         return false;

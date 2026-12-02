@@ -35,7 +35,7 @@ pub(super) fn test_ranges(file: &ParsedFile) -> Vec<Range<usize>> {
 /// or under a module named `tests` (`foo/tests.rs`, `foo/tests/mod.rs`, `foo/tests/helpers.rs`): Rust's
 /// `#[cfg(test)] mod tests;` convention, whose attribute is in another file, so the name is the only sign
 /// (conservative).
-fn is_test_file(file: &ParsedFile) -> bool {
+pub(super) fn is_test_file(file: &ParsedFile) -> bool {
     let in_crate = file
         .name_path()
         .parent()

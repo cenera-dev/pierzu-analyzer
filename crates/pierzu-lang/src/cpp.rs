@@ -106,6 +106,10 @@ impl Language for Cpp {
         test_code::test_ranges(file)
     }
 
+    fn is_test_file(&self, file: &ParsedFile) -> bool {
+        test_code::is_test_file(file.name_path())
+    }
+
     fn tests(&self, file: &ParsedFile) -> Vec<(usize, String)> {
         test_code::macro_tests(file)
     }

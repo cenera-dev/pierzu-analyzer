@@ -11,7 +11,7 @@ use pierzu_lang::{language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, NeedsHuman};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// What an analysis reads besides the source files.
@@ -182,8 +182,8 @@ fn changes_for_a_human(
         (&in_units, &in_files),
         &is_shown,
     ));
-    let (mut before, after) = (marks(base.files()), marks(change.files()));
-    // Where the parser reads less than in the base, the tests it no longer reads are not gone: the unreadable code fails.
+    // Where the parser reads less than in the base, tests that it no longer reads may still be there: such a file with
+    // fewer tests is one change for a person, not a list of tests that look gone.
     let reads_less = |file: &RepoPath| {
         let position = |files: &[AnalyzedFile]| AnalyzedFile::position(files, file);
         let lines = |files: &[AnalyzedFile], at: usize| files[at].parsed().unreadable_line_count();
@@ -192,10 +192,50 @@ fn changes_for_a_human(
             _ => false,
         }
     };
-    before.retain(|mark| mark.kind != MarkKind::Test || !reads_less(&mark.file));
+    let is_counted = |mark: &Mark| mark.kind != MarkKind::Test || !reads_less(&mark.file);
+    let (before, uncounted_before): (Vec<Mark>, Vec<Mark>) =
+        marks(base.files()).into_iter().partition(is_counted);
+    let (after, uncounted_after): (Vec<Mark>, Vec<Mark>) =
+        marks(change.files()).into_iter().partition(is_counted);
+    needs_human.extend(uncounted_tests(
+        &uncounted_before,
+        &uncounted_after,
+        &is_shown,
+    ));
     let found = pierzu_core::needs_human(&before, &after, &is_shown).into_iter();
     needs_human.extend(found.filter(|mark| is_shown(&mark.file)).map(needing_human));
     Ok(needs_human)
+}
+
+/// Per file, the tests that cannot be counted, when the change has fewer of them than the base.
+fn uncounted_tests(
+    before: &[Mark],
+    after: &[Mark],
+    is_shown: impl Fn(&RepoPath) -> bool,
+) -> Vec<NeedsHuman> {
+    let now = per_file(after);
+    let fewer = per_file(before).into_iter().filter_map(|(file, count)| {
+        let gone = count.saturating_sub(now.get(file).copied().unwrap_or(0));
+        (gone > 0 && is_shown(file)).then_some((file, gone))
+    });
+    fewer
+        .map(|(file, gone)| NeedsHuman {
+            kind: MarkKind::Test.name(),
+            file: file.as_str().to_owned(),
+            line: 0,
+            message: format!(
+                "the parser reads less of it than before, and it has {gone} fewer tests: they cannot be counted"
+            ),
+        })
+        .collect()
+}
+
+fn per_file(marks: &[Mark]) -> BTreeMap<&RepoPath, usize> {
+    let mut per_file = BTreeMap::new();
+    for mark in marks {
+        *per_file.entry(&mark.file).or_default() += 1;
+    }
+    per_file
 }
 
 const CONFIGURATION: &str = "pierzu.toml";

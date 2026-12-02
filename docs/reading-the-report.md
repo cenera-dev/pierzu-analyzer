@@ -260,8 +260,8 @@ an example. `summary` and `files` are not in it.
 | `comparison.base` | The full id of the commit in common. |
 | `comparison.new` | The number of findings that the change adds. |
 | `comparison.worse` | The number of findings that the change makes worse. |
-| `comparison.failing` | The number of those findings with severity `Warning` or `Error`. They give exit code `1`. |
-| `comparison.information` | The number of those findings with severity `Info`. |
+| `comparison.failing` | The number of those findings that give exit code `1`: severity `Warning` or `Error`, and more `unreadable_code` outside test files. |
+| `comparison.information` | The number of the other findings, with severity `Info`. They do not fail. |
 | `findings[].status` | `"new"` or `"worse"`. |
 | `findings[].base_value` | The value before the change, or `null` for a new finding or when there is no single value. |
 | `needs_human[].kind` | What the change does, for example `pierzu_ignore`. [Checking a change](checking-a-change.md#changes-that-a-person-must-look-at) lists the kinds. |
