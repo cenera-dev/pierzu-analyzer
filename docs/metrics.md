@@ -451,13 +451,13 @@ rules.cpp:11: Warning unsafe_code bytes: `reinterpret_cast` / `const_cast` bypas
 |---|---|---|
 | `unsafe { }` block, `unsafe fn`, `unsafe impl` | `reinterpret_cast`, `const_cast`, C-style cast `(T)x`, `asm` | Warning |
 | `transmute`, `transmute_copy` | | Error |
-| `as` cast to a number type (`u8`, `i32`, `f64`, ...) | `static_cast` to an integer type (`int`, `long`, `size_t`, ...) | Info |
+| `as` cast to an integer type (`u8`, `i32`, `usize`, ...) | `static_cast` to an integer type (`int`, `long`, `size_t`, ...) | Info |
 
 An `as` cast to a pointer or a trait object is not reported. A cast to `void` in C++ is not reported here (see
 `swallowed_errors`).
 
-C++: a `static_cast` to `float`, `double` or `long double` is not reported. This exception is for C++ only. In
-Rust, an `as` cast to `f32` or `f64` is still an `Info`.
+A cast to a floating-point type is not reported: Rust `as f32` and `as f64`, C++ `static_cast` to `float`,
+`double` or `long double`.
 
 C++: the non-const overload of a function often calls the const overload and removes `const` from the result.
 Pierzu does not report this `const_cast`:

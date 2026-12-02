@@ -18,7 +18,8 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
 ## Choices where the counting rules are silent (conservative: fewer findings)
 
 - `unsafe trait` declarations are not reported (the rule lists only blocks, `unsafe fn`, `unsafe impl`).
-- `as char` and `as <type alias>` are not numeric-primitive casts.
+- `as char` and `as <type alias>` are not integer-primitive casts. `as f32` and `as f64` are not reported
+  (`negative/unsafe_code_cast_floating_point.rs`).
 - `dynamic_cast` is not reported; `static_cast` only to `int` is used for Info, so the fixtures don't depend on
   whether `long`, `unsigned`, `char` or `size_t` are "numeric primitives". A `static_cast` to `float`, `double` or
   `long double` is not reported (`negative/unsafe_code_static_cast_floating_point.cpp`).

@@ -36,7 +36,6 @@
   type: (primitive_type) @_type
   (#any-of? @_type
     "u8" "u16" "u32" "u64" "u128" "usize"
-    "i8" "i16" "i32" "i64" "i128" "isize"
-    "f32" "f64")) @match
+    "i8" "i16" "i32" "i64" "i128" "isize")) @match
   (#set! severity "Info")
   (#set! message "`as` cast to a number type can truncate the value"))
