@@ -5,7 +5,7 @@ mod json;
 mod text;
 
 pub use comparison::{ComparedReport, comparison_text};
-pub use json::json;
+pub use json::{comparison_json, json};
 pub use text::text;
 
 use pierzu_core::{Finding, Health, Severity};

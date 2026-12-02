@@ -8,6 +8,7 @@ const SHORT_ID: usize = 10;
 /// What a change makes new or worse. `regressions` are in the engine's order.
 #[derive(Debug, Clone, Copy)]
 pub struct ComparedReport<'a> {
+    pub tool_version: &'a str,
     /// What the user compares with, and the commit that it has in common with the change.
     pub reference: &'a str,
     pub base: &'a str,
@@ -48,6 +49,7 @@ mod tests {
     #[test]
     fn no_regression_is_only_the_total() {
         let report = ComparedReport {
+            tool_version: "0.0.0-test",
             reference: "main",
             base: "0123456789abcdef",
             regressions: &[],

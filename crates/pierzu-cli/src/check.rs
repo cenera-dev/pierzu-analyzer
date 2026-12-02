@@ -4,7 +4,7 @@ use crate::{print, tell};
 use clap::ValueEnum;
 use pierzu_core::{AnalyzedFile, BEST_SCORE, Finding, Health};
 use pierzu_lang::project_root;
-use pierzu_report::{Analysis, comparison_text, json, text};
+use pierzu_report::{Analysis, comparison_json, comparison_text, json, text};
 use std::path::PathBuf;
 
 #[derive(clap::Args)]
@@ -41,10 +41,12 @@ pub fn run(args: &Args) -> Result<Outcome, String> {
         print(&report)?;
         return Ok(outcome(args, Some(health.score)));
     };
-    if let Format::Json = args.format {
-        return Err("--format json does not work with --changed-since yet".to_owned());
-    }
-    let comparison = compare_with(&args.path, reference, |report| Ok(comparison_text(report)))?;
+    let comparison = compare_with(&args.path, reference, |report| match args.format {
+        Format::Text => Ok(comparison_text(report)),
+        Format::Json => {
+            comparison_json(report).map_err(|error| format!("cannot write JSON: {error}"))
+        }
+    })?;
     let score = match args.min_health {
         Some(_) if comparison.has_files => {
             let root = project_root(&args.path);

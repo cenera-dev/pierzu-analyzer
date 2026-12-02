@@ -323,8 +323,6 @@ fn what_cannot_be_compared_is_an_error() {
         &["check", "missing", "--changed-since", "main"],
     );
     assert_error(&path, "missing");
-    let json = sandbox.check(&["--changed-since", "main", "--format", "json"]);
-    assert_error(&json, "--format");
     sandbox.git(&["checkout", "--quiet", "--orphan", "unrelated"]);
     sandbox.write("b.rs", "fn g() {}\n");
     sandbox.commit();
@@ -750,6 +748,45 @@ fn a_configuration_of_the_base_that_is_not_valid_is_named() {
     let output = sandbox.check(&["--changed-since", "main"]);
     assert_error(&output, "pierzu: pierzu.toml: unknown metric");
     assert!(stderr(&output).contains("in the base"), "{output:?}");
+}
+
+#[test]
+fn the_json_report_has_the_status_and_the_value_in_the_base() {
+    let sandbox = Sandbox::new(&[("a.rs", &function("f", COMPLEX))]);
+    let base = sandbox.git(&["rev-parse", "HEAD"]);
+    sandbox.write("a.rs", &function("f", COMPLEX + 2));
+    sandbox.write("b.rs", "fn g(x: Option<u8>) { x.expect(\"it\"); }\n");
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["version"], 9);
+    let comparison = &report["comparison"];
+    assert_eq!(comparison["reference"], "main");
+    assert_eq!(comparison["base"], base.as_str());
+    let counts =
+        ["new", "worse", "failing", "information"].map(|key| comparison[key].as_u64().unwrap());
+    assert_eq!(counts, [1, 1, 1, 1]);
+    let findings = report["findings"].as_array().unwrap();
+    let fields = |at: usize| {
+        let finding = &findings[at];
+        (
+            finding["file"].as_str().unwrap(),
+            finding["status"].as_str().unwrap(),
+            finding["base_value"].as_f64(),
+        )
+    };
+    assert_eq!(fields(0), ("a.rs", "worse", Some(11.0)));
+    assert_eq!(fields(1), ("b.rs", "new", None));
+    assert_eq!(findings[0]["fingerprint"].as_str().unwrap().len(), 40);
+    assert_eq!(report["needs_human"], serde_json::json!([]));
+    assert!(report.get("summary").is_none());
+    let text = String::from_utf8(output.stdout).unwrap();
+    let order =
+        ["\"fingerprint\"", "\"status\"", "\"base_value\""].map(|key| text.find(key).unwrap());
+    assert!(
+        order.is_sorted(),
+        "the fields of a finding come first, the comparison after: {text}"
+    );
 }
 
 #[test]

@@ -3,7 +3,7 @@
 use crate::analysis::{Analyzed, analyze_project};
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, RepoPath, compare_shown};
-use pierzu_git::{Export, NotFiles, Repository};
+use pierzu_git::{Export, Index, NotFiles, Repository};
 use pierzu_lang::{language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::ComparedReport;
@@ -31,10 +31,7 @@ pub fn compare_with(
     let real_root = real(&root)?;
     let shown = path_in_project(path, &real_root)?;
     let repository = open(&root, &real_root)?;
-    let index = repository.index().map_err(|error| error.to_string())?;
-    if index.has_conflicts {
-        return Err("there are unmerged files; resolve the conflicts first".to_owned());
-    }
+    let index = index_without_conflicts(&repository)?;
     let commit = repository
         .merge_base(reference)
         .map_err(|error| error.to_string())?;
@@ -61,6 +58,7 @@ pub fn compare_with(
         is_shown(finding.file())
     });
     let report = ComparedReport {
+        tool_version: env!("CARGO_PKG_VERSION"),
         reference,
         base: commit.id(),
         regressions: &regressions,
@@ -108,6 +106,14 @@ impl Side {
             blocks: &self.blocks,
         }
     }
+}
+
+fn index_without_conflicts(repository: &Repository) -> Result<Index, String> {
+    let index = repository.index().map_err(|error| error.to_string())?;
+    if index.has_conflicts {
+        return Err("there are unmerged files; resolve the conflicts first".to_owned());
+    }
+    Ok(index)
 }
 
 fn real(path: &Path) -> Result<PathBuf, String> {

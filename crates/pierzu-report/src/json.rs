@@ -1,9 +1,9 @@
-use crate::Analysis;
-use pierzu_core::{FileHealth, Finding};
+use crate::{Analysis, ComparedReport};
+use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
 /// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 8;
+const JSON_VERSION: u32 = 9;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -76,6 +76,80 @@ impl<'a> From<&'a Finding> for JsonFinding<'a> {
     }
 }
 
+#[derive(Serialize)]
+struct ComparedOutput<'a> {
+    version: u32,
+    tool_version: &'a str,
+    comparison: Comparison<'a>,
+    findings: Vec<ComparedFinding<'a>>,
+    /// Changes that a person has to look at.
+    needs_human: [(); 0],
+}
+
+#[derive(Serialize)]
+struct Comparison<'a> {
+    reference: &'a str,
+    base: &'a str,
+    new: usize,
+    worse: usize,
+    failing: usize,
+    information: usize,
+}
+
+#[derive(Serialize)]
+struct ComparedFinding<'a> {
+    #[serde(flatten)]
+    finding: JsonFinding<'a>,
+    status: &'static str,
+    base_value: Option<f64>,
+}
+
+impl<'a> From<&Regression<'a>> for ComparedFinding<'a> {
+    fn from(regression: &Regression<'a>) -> Self {
+        Self {
+            finding: JsonFinding::from(regression.finding()),
+            status: status_name(regression.status()),
+            base_value: regression.base_value(),
+        }
+    }
+}
+
+fn status_name(status: Status) -> &'static str {
+    match status {
+        Status::New => "new",
+        Status::Worse => "worse",
+    }
+}
+
+/// What a change makes new or worse: pretty-printed JSON ending in a newline, like [`json`].
+pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
+    let regressions = report.regressions;
+    let count = |status: Status| {
+        regressions
+            .iter()
+            .filter(|one| one.status() == status)
+            .count()
+    };
+    let failing = regressions.iter().filter(|one| one.fails()).count();
+    let output = ComparedOutput {
+        version: JSON_VERSION,
+        tool_version: report.tool_version,
+        comparison: Comparison {
+            reference: report.reference,
+            base: report.base,
+            new: count(Status::New),
+            worse: count(Status::Worse),
+            failing,
+            information: regressions.len() - failing,
+        },
+        findings: regressions.iter().map(ComparedFinding::from).collect(),
+        needs_human: [],
+    };
+    let mut text = serde_json::to_string_pretty(&output)?;
+    text.push('\n');
+    Ok(text)
+}
+
 /// Pretty-printed JSON ending in a newline; no timestamps or machine paths, so the same code always gives the
 /// same bytes.
 pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
@@ -111,5 +185,19 @@ mod tests {
         let findings = sample::findings();
         let health = sample::health(&findings);
         insta::assert_snapshot!(json(&sample::analysis(&findings, &health)).unwrap());
+    }
+
+    #[test]
+    fn a_comparison_has_the_status_and_the_value_in_the_base() {
+        let report = ComparedReport {
+            tool_version: "0.0.0-test",
+            reference: "main",
+            base: "0123456789abcdef",
+            regressions: &[],
+        };
+        let expected = "{\n  \"version\": 9,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
+                        \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0\n  },\n  \
+                        \"findings\": [],\n  \"needs_human\": []\n}\n";
+        assert_eq!(comparison_json(&report).unwrap(), expected);
     }
 }

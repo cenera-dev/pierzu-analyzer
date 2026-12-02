@@ -145,7 +145,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 8,
+  "version": 9,
   "tool_version": "0.1.0",
   "summary": {
     "files": 3,
@@ -209,7 +209,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `8` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `9` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
