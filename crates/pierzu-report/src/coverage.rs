@@ -1,5 +1,6 @@
 //! What the reports say about the code that Pierzu did not measure, and what `pierzu.toml` changes.
 
+use crate::RoundedDownPercent;
 use pierzu_core::RepoPath;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -21,25 +22,23 @@ pub struct FileMeasured {
 }
 
 impl Measured {
-    /// The share in tenths of a percent, rounded down, so that it never shows 100% while a line was not measured.
-    fn tenths_of_a_percent(&self) -> usize {
-        if self.lines == 0 {
-            return 1000;
-        }
-        self.measured_lines * 1000 / self.lines
+    fn rounded_share(&self) -> RoundedDownPercent {
+        RoundedDownPercent::of(self.measured_lines, self.lines, 1)
     }
 
     /// `96.4%`, or `100%` when every line was measured.
     pub fn share_text(&self) -> String {
-        match self.tenths_of_a_percent() {
-            1000 => "100%".to_owned(),
-            tenths => format!("{}.{}%", tenths / 10, tenths % 10),
+        let share = self.rounded_share();
+        if share.is_all() {
+            "100%".to_owned()
+        } else {
+            share.to_string()
         }
     }
 
     /// The share as a number for JSON, with one decimal.
     pub fn share(&self) -> f64 {
-        f64::from(u32::try_from(self.tenths_of_a_percent()).unwrap_or(1000)) / 10.0
+        self.rounded_share().value()
     }
 
     /// Exactly, not rounded: whether less than `minimum` percent of the lines was measured.

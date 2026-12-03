@@ -3,12 +3,14 @@
 mod comparison;
 mod coverage;
 mod json;
+mod percent;
 mod sarif;
 mod text;
 
 pub use comparison::{ComparedReport, NeedsHuman, comparison_text};
 pub use coverage::{ConfigurationEffect, FileMeasured, Measured};
 pub use json::{comparison_json, json};
+pub use percent::RoundedDownPercent;
 pub use sarif::{SARIF_RESULT_LIMIT, comparison_sarif, sarif};
 pub use text::text;
 

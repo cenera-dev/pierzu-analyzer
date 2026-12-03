@@ -4,6 +4,7 @@ use crate::pierzu_run::{CheckReport, TIME_LIMIT, check_json, over_time_limit, wo
 use pierzu_config::Config;
 use pierzu_core::BUILT_IN_METRICS;
 use pierzu_metrics::Coverage;
+use pierzu_report::RoundedDownPercent;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -129,7 +130,7 @@ impl Project {
             self.source.replace('|', "\\|"),
             self.files.to_string(),
             coverage.lines.to_string(),
-            percent(coverage.measured_lines, coverage.lines),
+            RoundedDownPercent::of(coverage.measured_lines, coverage.lines, 2).to_string(),
             format!("{}/{}", coverage.measured_functions, coverage.functions),
             format!("{:.2} s", self.time.as_secs_f64()),
         ];
@@ -238,23 +239,4 @@ fn table(projects: &[Project]) -> String {
         }
     }
     text
-}
-
-/// Rounded down, so that only full coverage shows 100.00%.
-fn percent(part: usize, whole: usize) -> String {
-    let hundredths = (part * 10_000).checked_div(whole).unwrap_or(10_000);
-    format!("{}.{:02}%", hundredths / 100, hundredths % 100)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn percentages_are_rounded_down() {
-        assert_eq!(percent(1, 3), "33.33%");
-        assert_eq!(percent(99_999, 100_000), "99.99%");
-        assert_eq!(percent(5, 5), "100.00%");
-        assert_eq!(percent(0, 0), "100.00%");
-    }
 }
