@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 
 pub struct ReimplementedHelpers;
 
-const MIN_SIMILARITY_PERCENT: usize = 80;
+const MIN_SIMILARITY_PERCENT: usize = 75;
 const MIN_TOKENS: usize = 30;
 const SHINGLE_TOKENS: usize = 5;
 
@@ -351,8 +351,8 @@ mod tests {
         assert_eq!(similarity.percent(), 87);
         assert_eq!(Similarity { shared: 2, all: 3 }.percent(), 66);
         assert!(similarity.is_above(Similarity { shared: 4, all: 5 }));
-        assert!(is_near(80, 100) && !is_near(79, 100));
-        assert!(is_near(4, 5) && !is_near(3, 4));
+        assert!(is_near(75, 100) && !is_near(74, 100));
+        assert!(is_near(3, 4) && !is_near(2, 3));
     }
 
     #[test]
@@ -361,11 +361,12 @@ mod tests {
         let functions = files[0].units().iter().skip(1);
         let body = bodies(&files[0], functions).pop().unwrap();
         assert_eq!(body.similarity(&body).unwrap().percent(), 100);
-        let three_quarters = Body {
-            shingles: body.shingles[..body.shingles.len() * 3 / 4].to_vec(),
+        let prefix = |percent: usize| Body {
+            shingles: body.shingles[..body.shingles.len() * percent / 100].to_vec(),
             ..body
         };
-        assert!(body.similarity(&three_quarters).is_none());
+        assert!(body.similarity(&prefix(74)).is_none());
+        assert!(body.similarity(&prefix(76)).is_some());
     }
 
     #[test]
@@ -377,6 +378,19 @@ mod tests {
                 "a.rs:20 Info a::total_minus_tax: looks like `a::total` (a.rs:1, 85% similar); reuse it"
             ]
         );
+    }
+
+    #[test]
+    fn a_copy_three_quarters_similar_is_reported_and_one_less_similar_is_not() {
+        let with_lines = |lines: &str| {
+            let first = "let mut sum = 0;";
+            let copy = near_copy("total_minus_tax").replacen(first, &format!("{first}{lines}"), 1);
+            format!("{TOTAL}\n{copy}")
+        };
+        let found = rust(TOTAL, &with_lines("\n    let _ = 1;"));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("77% similar"), "{found:?}");
+        assert!(rust(TOTAL, &with_lines("\n    let _ = 1;\n    let _ = 2;")).is_empty());
     }
 
     #[test]

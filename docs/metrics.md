@@ -486,7 +486,7 @@ Pierzu reports a function when all of these are true:
 
 - The function is new: the code before your change has no function with its full name. A function that you move
   or rename is not new. A new overload of a name that the code already has is not new.
-- An old function has a similarity of 80% or more. An old function is a function of the code before your change
+- An old function has a similarity of 75% or more. An old function is a function of the code before your change
   that is still in the same file, with the same name, in the same language. Pierzu compares it as it is after your
   change. When more functions are similar, the message names the most similar one.
 - Both bodies have 30 tokens or more.
@@ -504,7 +504,7 @@ Not reported:
 - A function that is similar only to a function that your change deletes or renames.
 - A function that gets the body of an old function, when the old function now only calls it.
 
-**Settings:** the rule has no thresholds. The similarity (80%) and the size (30 tokens) are fixed. To switch the rule
+**Settings:** the rule has no thresholds. The similarity (75%) and the size (30 tokens) are fixed. To switch the rule
 off, write this in `pierzu.toml`:
 
 ```toml
