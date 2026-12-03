@@ -223,7 +223,8 @@ Rules:
 - Write the full name of the macro. Uppercase and lowercase letters are different.
 - Use only the letters `A` to `Z` and `a` to `z`, digits and `_`. Do not start with a digit. Do not list a C++ keyword.
 - Pierzu ignores the macro only directly before a name, a keyword, `~` or `[[`: `class MYLIB_API Sink`,
-  `MYLIB_API void close();`.
+  `MYLIB_API void close();`. Pierzu also ignores it after the type and the `(` of a pointer to a function, before
+  the `*`: `void (MYLIB_API *callback)(int)`.
 - Pierzu does not change the macro in other places: `DECLARE(MYLIB_API, Foo)`, `int x = MYLIB_API;`, `[[MYLIB_API]]`,
   `void close() MYLIB_API;`.
 - List only macros that expand to nothing or to an attribute. Do not list a type, a value or the name of a variable. If
@@ -245,6 +246,55 @@ there. If the result is still worse, Pierzu keeps the macros in the complete fil
 
 A new name in the list can give new findings, because Pierzu now reads code that it did not read before. In the example
 above, the finding on line 6 was not in the first report.
+
+### C++ calling conventions that Pierzu knows
+
+Example: a Windows program starts a thread. This is `src/worker.cpp`:
+
+```cpp
+#include <windows.h>
+#include <cstdlib>
+
+typedef void (CALLBACK *done_callback)(int);
+
+DWORD WINAPI run_worker(LPVOID parameter) {
+    if (parameter == nullptr) {
+        abort();
+    }
+    return 0;
+}
+```
+
+Run the check without a configuration:
+
+```sh
+pierzu check .
+```
+
+```text
+src/worker.cpp:8: Warning panicking_shortcuts run_worker: the call ends the program
+src/worker.cpp: health 97/100
+1 finding (0 errors, 1 warning, 0 info) in 1 file
+measured 100% of the code lines
+health 97/100
+```
+
+Pierzu reads `CALLBACK` and `WINAPI` as blank space. You do not list them in `ignored_macros`. Pierzu knows these
+names in every project:
+
+- Windows: `WINAPI`, `APIENTRY`, `CALLBACK`, `NTAPI`, `PASCAL`, `APIPRIVATE`, `STDMETHODCALLTYPE`
+- Vulkan: `VKAPI_ATTR`, `VKAPI_CALL`, `VKAPI_PTR`
+- Microsoft C++: `__stdcall`, `__cdecl`, `__fastcall`, `__vectorcall`
+
+Rules:
+
+- Pierzu uses the same rules as for the names in `ignored_macros`.
+- Pierzu also ignores these names after the type and the `(` of a pointer to a function, before the `*`:
+  `typedef void (CALLBACK *done_callback)(int);`. This is also true for the names in `ignored_macros`.
+- A `#define` of the name in your project does not change this. Example: with `#define CALLBACK __stdcall` in the
+  project, Pierzu still reads `CALLBACK` as blank space.
+- The names are not in the line `export macros found`, and not in the JSON report.
+- You can also list a name in `ignored_macros`. This changes nothing.
 
 ### C++ export macros that Pierzu finds
 

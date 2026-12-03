@@ -20,6 +20,37 @@ pub fn stderr(output: &Output) -> String {
     String::from_utf8(output.stderr.clone()).unwrap()
 }
 
+/// The JSON report of `pierzu check <path>`, which must exit with `0`.
+pub fn json_report(repo: &TempRepo, path: &str) -> serde_json::Value {
+    let output = pierzu(repo, &["check", path, "--format", "json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    serde_json::from_str(&stdout(&output)).unwrap()
+}
+
+/// `line metric` of each finding of `report`.
+pub fn lines_and_metrics(report: &serde_json::Value) -> Vec<String> {
+    report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| {
+            format!(
+                "{} {}",
+                finding["line"],
+                finding["metric"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+/// The export macros found by `pierzu check <path>`, and `line metric` of each finding.
+pub fn found_and_findings(repo: &TempRepo, path: &str) -> (Vec<String>, Vec<String>) {
+    let report = json_report(repo, path);
+    let names = report["summary"]["export_macros"].as_array().unwrap();
+    let names = names.iter().map(|name| name.as_str().unwrap().to_owned());
+    (names.collect(), lines_and_metrics(&report))
+}
+
 /// A Rust function with cyclomatic complexity 1 + `ifs`.
 pub fn branching(name: &str, ifs: usize) -> String {
     let body = "    if a {}\n".repeat(ifs);

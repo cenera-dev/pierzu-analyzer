@@ -1,6 +1,6 @@
 //! `[cpp] ignored_macros`: listed names are read as blank space.
 
-use crate::support::{TempRepo, pierzu, rows, stderr, stdout};
+use crate::support::{TempRepo, json_report, lines_and_metrics, pierzu, rows, stderr};
 use serde_json::Value;
 
 const SETTING: &str = "[cpp]\nignored_macros = [\"MYLIB_API\", \"MYLIB_UNUSED\"]\n";
@@ -13,25 +13,11 @@ fn repo_with(name: &str, path: &str, source: impl AsRef<[u8]>) -> TempRepo {
 }
 
 fn report(repo: &TempRepo) -> Value {
-    let output = pierzu(repo, &["check", ".", "--format", "json"]);
-    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    serde_json::from_str(&stdout(&output)).unwrap()
+    json_report(repo, ".")
 }
 
-/// `line metric` of each finding.
 fn findings(repo: &TempRepo) -> Vec<String> {
-    report(repo)["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|finding| {
-            format!(
-                "{} {}",
-                finding["line"],
-                finding["metric"].as_str().unwrap()
-            )
-        })
-        .collect()
+    lines_and_metrics(&report(repo))
 }
 
 #[track_caller]

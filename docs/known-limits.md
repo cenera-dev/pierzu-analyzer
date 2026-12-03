@@ -67,6 +67,9 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a macro with arguments: `MYLIB_EXPORT(1) int run();`. `ignored_macros` does not change it.
 - a listed macro that is not directly before a name, a keyword, `~` or `[[`: `void close() MYLIB_API { stop(); }`,
   `if MYLIB_API (ready) {}`, `enum { A MYLIB_API, B };`
+- a listed or built-in macro in a pointer to a function, other than `void (CALLBACK *name)(int)` with an optional array
+  size: a reference `void (CALLBACK &name)(int)`, a function that returns a pointer to a function
+  `void (CALLBACK *find(int))(int)`, or a member `void (CALLBACK *Holder::hook)(int)`
 - a listed macro that a backslash divides between two lines
 - some functions whose parameter has values in braces as its default: `int f(T* a = {nullptr})`
 - a pointer to a member before parentheses, `*` or `&`: `(reporter->*(ready ? a : b))()`, `reporter->**events`
@@ -102,6 +105,10 @@ With `MYLIB_API` in `ignored_macros`, this finding is gone.
 With `ignored_macros`, Pierzu does not change the macro in `template class MYLIB_API Sink<int>;`, because the parser can
 also read it with the macro. Pierzu does not change a macro after `return`, `requires`, `&&`, `||` and similar code,
 where the name can be a value.
+
+Pierzu reads the [calling conventions that it knows](configuration.md#c-calling-conventions-that-pierzu-knows) as blank
+space also when your project uses the name for something else. Example: your project has a type `CALLBACK`. Pierzu
+reads `CALLBACK done = finish;` in a function as `done = finish;` and does not give `unreadable_code`. Rename the type.
 
 If two macros stand next to each other and you list only one, Pierzu can miss findings and not give `unreadable_code`.
 Example: with only `MYLIB_API` in the list, Pierzu does not report `abort()` in

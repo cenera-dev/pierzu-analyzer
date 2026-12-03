@@ -1,11 +1,11 @@
-//! Where C++ code uses the macros the project asks Pierzu to ignore. Nothing is preprocessed.
+//! Where C++ code uses the macros Pierzu ignores: built-in calling conventions and listed names. Nothing is preprocessed.
 
 use super::lexer::{Lexer, Token};
 use crate::IgnoredMacros;
 use std::ops::Range;
 
-/// The listed names in `source` directly before what an export macro decorates, in source order. A name anywhere else
-/// is part of the code, and blanking it could make that code unreadable.
+/// The names of `macros` in `source` directly before what an export macro decorates, or before the `*` of a pointer to a
+/// function, in source order. A name anywhere else is part of the code, and blanking it could make that code unreadable.
 pub(super) fn ignored_macro_uses(source: &str, macros: &IgnoredMacros) -> Vec<Range<usize>> {
     if !macros.may_occur_in(source) {
         return Vec::new();
@@ -72,7 +72,7 @@ impl<'a> Code<'a> {
 
     /// Whether the listed names from `start` up to `decorated` decorate what stands there.
     fn is_ignored(&self, start: usize, decorated: usize) -> bool {
-        self.can_be_decorated(decorated)
+        (self.can_be_decorated(decorated) || self.declares_function_pointer(start, decorated))
             && !self.follows_value_syntax(start)
             && !self.is_explicit_instantiation(start)
             && !self.names_final_class(start, decorated)
@@ -84,6 +84,43 @@ impl<'a> Code<'a> {
             || self
                 .word(at)
                 .is_some_and(|word| word != "else" && !OPERATOR_WORDS.contains(&word))
+    }
+
+    /// `void (CALLBACK *callback)(int)`, `void (CALLBACK *)(int)`, `void (CALLBACK * const table[2])(int)`: where a
+    /// calling convention stands in a pointer to a function.
+    fn declares_function_pointer(&self, start: usize, decorated: usize) -> bool {
+        let after_type = start.checked_sub(2).is_some_and(|type_end| {
+            self.is(type_end + 1, '(')
+                && (self.is(type_end, '>') || self.can_be_decorated(type_end))
+                && !self.follows_value_syntax(type_end + 1)
+        });
+        if !after_type || !self.is(decorated, '*') {
+            return false;
+        }
+        let mut at = decorated + 1;
+        while self.is(at, '*') || matches!(self.word(at), Some("const" | "volatile")) {
+            at += 1;
+        }
+        at += usize::from(self.word(at).is_some());
+        if self.is(at, '[') {
+            let Some(close) = self.closing_bracket(at) else {
+                return false;
+            };
+            at = close + 1;
+        }
+        self.are(at, [')', '('])
+    }
+
+    /// The `]` of the array size that opens at `open`, when nothing but a size stands between them.
+    fn closing_bracket(&self, open: usize) -> Option<usize> {
+        let size = self.tokens.get(open + 1..)?.iter().position(|token| {
+            !matches!(
+                token,
+                Token::Identifier(_) | Token::Other | Token::Punctuation('+' | '-' | '*')
+            )
+        })?;
+        let close = open + 1 + size;
+        self.is(close, ']').then_some(close)
     }
 
     fn follows_value_syntax(&self, at: usize) -> bool {
@@ -506,6 +543,64 @@ mod tests {
             ("public: API void f();", "public: ___ void f();"),
             ("} API void f();", "} ___ void f();"),
         ]);
+    }
+
+    #[test]
+    fn a_name_before_the_star_of_a_pointer_to_a_function_is_read_as_blank_space() {
+        assert_marked(&[
+            (
+                "typedef void (API *callback)(int);",
+                "typedef void (___ *callback)(int);",
+            ),
+            (
+                "void set(void (API R *callback)(int));",
+                "void set(void (___ _ *callback)(int));",
+            ),
+            (
+                "using F = void (API *)(int);",
+                "using F = void (___ *)(int);",
+            ),
+            (
+                "void (API **callbacks)(int);",
+                "void (___ **callbacks)(int);",
+            ),
+            (
+                "void (API * const volatile callback)(int);",
+                "void (___ * const volatile callback)(int);",
+            ),
+            (
+                "void (API *table[COUNT + 1])(int);",
+                "void (___ *table[COUNT + 1])(int);",
+            ),
+            ("void (API *table[])(int);", "void (___ *table[])(int);"),
+            (
+                "std::vector<int> (API *make)(int);",
+                "std::vector<int> (___ *make)(int);",
+            ),
+        ]);
+        assert_untouched(&[
+            "x = (API * y)(z);",
+            "return (API * y)(z);",
+            "g((API * y)(z));",
+            "x = (API * y);",
+            "x = (API * y)[0];",
+            "x = (API) * (y);",
+            "x = (API * y[f(0)])(z);",
+            "x = (API * y[0];",
+            "void (API &f)(int);",
+            "void (*API)(int);",
+        ]);
+    }
+
+    #[test]
+    fn calling_conventions_are_built_in() {
+        let built_in = IgnoredMacros::default();
+        let read = |source: &str| ignored_macro_uses(source, &built_in).len();
+        assert_eq!(read("VOID NTAPI pass_on(PVOID value) {}"), 1);
+        assert_eq!(read("VKAPI_ATTR VkBool32 VKAPI_CALL f(int s);"), 2);
+        assert_eq!(read("typedef LRESULT (CALLBACK *WNDPROC)(HWND);"), 1);
+        assert_eq!(read("struct S { int __stdcall f(int); };"), 1);
+        assert_eq!(read("int MY_WINAPI f();"), 0);
     }
 
     #[test]

@@ -1,7 +1,6 @@
 //! Export macros that Pierzu finds by itself: read like the names in `[cpp] ignored_macros`.
 
-use crate::support::{TempRepo, pierzu, stderr, stdout};
-use serde_json::Value;
+use crate::support::{TempRepo, found_and_findings, pierzu, stdout};
 
 const EXPORT_HEADER: &str = "\
 #ifndef MYLIB_EXPORT_H
@@ -49,31 +48,6 @@ fn library(name: &str) -> TempRepo {
     repo.write("include/mylib/export.h", EXPORT_HEADER);
     repo.write("src/api.h", API_HEADER);
     repo
-}
-
-fn report(repo: &TempRepo, path: &str) -> Value {
-    let output = pierzu(repo, &["check", path, "--format", "json"]);
-    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    serde_json::from_str(&stdout(&output)).unwrap()
-}
-
-/// The macros found, and `line metric` of each finding.
-fn found_and_findings(repo: &TempRepo, path: &str) -> (Vec<String>, Vec<String>) {
-    let report = report(repo, path);
-    let names = report["summary"]["export_macros"].as_array().unwrap();
-    let names = names.iter().map(|name| name.as_str().unwrap().to_owned());
-    let findings = report["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|finding| {
-            format!(
-                "{} {}",
-                finding["line"],
-                finding["metric"].as_str().unwrap()
-            )
-        });
-    (names.collect(), findings.collect())
 }
 
 const READ: [&str; 1] = ["7 panicking_shortcuts"];
