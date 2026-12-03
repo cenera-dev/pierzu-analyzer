@@ -102,7 +102,11 @@ fn bad_configuration_is_a_tool_error() {
         (
             "unknown-metric",
             "[metrics.no_such_metric]\nwarn = 1\n",
-            "pierzu.toml: unknown metric \"no_such_metric\"",
+            "pierzu.toml: unknown metric \"no_such_metric\" in [metrics.no_such_metric]; the metrics you can \
+             configure are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, \
+             file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, \
+             parameter_count, reimplemented_helpers, renamed_clones, skipped_tests, stubs, swallowed_errors, \
+             tests_without_assertions, unsafe_code",
         ),
         (
             "diff-size",

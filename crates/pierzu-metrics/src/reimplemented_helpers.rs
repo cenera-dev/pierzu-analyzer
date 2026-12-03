@@ -1,0 +1,590 @@
+//! Reimplemented helpers: a function that a change adds although its base has one that is nearly the same. Functions
+//! are compared by the shingles of five tokens of their bodies, with names and literals replaced as for renamed clones,
+//! so the measure is the share of the shingles that both have. Only a comparison with a base reports it.
+
+use crate::clones::{self, blanked_in, within};
+use crate::fake_implementations::may_override_unseen;
+use crate::presence::{LineMatch, numbered_findings};
+use pierzu_core::{
+    AnalyzedFile, Ctx, Finding, Metric, RepoPath, Scope, Severity, Unit, UnitKind, new_functions,
+    shared_parts, without_number,
+};
+use pierzu_lang::{Language, Stream, Token, file_tokens, language_named};
+use rayon::prelude::*;
+use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::LazyLock;
+
+pub struct ReimplementedHelpers;
+
+const MIN_SIMILARITY_PERCENT: usize = 80;
+const MIN_TOKENS: usize = 30;
+const SHINGLE_TOKENS: usize = 5;
+
+impl Metric for ReimplementedHelpers {
+    fn id(&self) -> &'static str {
+        "reimplemented_helpers"
+    }
+
+    fn hint(&self) -> &'static str {
+        "Call the existing function, with what differs as a parameter, instead of adding a near copy of it."
+    }
+
+    fn version(&self) -> u32 {
+        1
+    }
+
+    fn scope(&self) -> Scope {
+        Scope::CrossFile
+    }
+
+    fn reads_the_base(&self) -> bool {
+        true
+    }
+
+    fn run(&self, ctx: &Ctx) -> Vec<Finding> {
+        let Some(base) = ctx.base_files else {
+            return Vec::new();
+        };
+        let added = new_functions(base, ctx.all_files);
+        let added: Vec<Body> = added
+            .chunk_by(|(one, _), (other, _)| std::ptr::eq(*one, *other))
+            .flat_map(|functions| {
+                let file = functions[0].0;
+                bodies(file, functions.iter().map(|&(_, unit)| unit))
+            })
+            .filter(|body| !may_override_unseen(body.language, body.file, body.unit, ctx.all_files))
+            .collect();
+        if added.is_empty() {
+            return Vec::new();
+        }
+        let languages: HashSet<&str> = added.iter().map(|body| body.language.name()).collect();
+        let existing: Vec<Body> = ctx
+            .all_files
+            .par_iter()
+            .filter(|file| languages.contains(file.parsed().language()))
+            .flat_map_iter(|file| existing_functions(file, base))
+            .collect();
+        let mut blocks = Blocks::default();
+        added
+            .iter()
+            .filter_map(|body| self.finding(body, &existing, &mut blocks))
+            .collect()
+    }
+}
+
+impl ReimplementedHelpers {
+    /// On the most similar existing function; none when a clone metric already puts the new one in a group with one of
+    /// those that are similar.
+    fn finding<'a>(
+        &self,
+        added: &Body<'a>,
+        existing: &[Body<'a>],
+        blocks: &mut Blocks<'a>,
+    ) -> Option<Finding> {
+        let near: Vec<(&Body, Similarity)> = existing
+            .iter()
+            .filter(|existing| existing.language.name() == added.language.name())
+            .filter_map(|existing| Some((existing, added.similarity(existing)?)))
+            .collect();
+        let (closest, similarity) =
+            near.iter().copied().reduce(
+                |best, next| {
+                    if next.1.is_above(best.1) { next } else { best }
+                },
+            )?;
+        let blocks_of_added = blocks.of(added).clone();
+        let mut is_a_clone =
+            |existing: &Body<'a>| !blocks.of(existing).is_disjoint(&blocks_of_added);
+        if near.iter().any(|(existing, _)| is_a_clone(existing)) {
+            return None;
+        }
+        let message = format!(
+            "looks like `{}` ({}:{}, {}% similar); reuse it",
+            closest.unit.name,
+            closest.file.path(),
+            closest.unit.name_line,
+            similarity.percent()
+        );
+        let found = LineMatch {
+            line: added.unit.name_line,
+            key: "near copy",
+            severity: Severity::Info,
+            message,
+        };
+        numbered_findings(self, added.file, added.unit, vec![found]).pop()
+    }
+}
+
+/// The functions of `file` in the change that its base already had, in the file with the same path and under the same
+/// name, as they are now: a function whose body moved into a new one is not similar to it any more.
+fn existing_functions<'a>(file: &'a AnalyzedFile, base: &[AnalyzedFile]) -> Vec<Body<'a>> {
+    let Some(before) = AnalyzedFile::position(base, file.path()).map(|at| &base[at]) else {
+        return Vec::new();
+    };
+    let Some(language) = language_named(before.parsed().language()) else {
+        return Vec::new();
+    };
+    let names: HashSet<&str> = before
+        .units()
+        .iter()
+        .filter(|unit| is_compared(language, before, unit))
+        .map(|unit| without_number(&unit.name))
+        .collect();
+    let functions = file.units().iter();
+    bodies(
+        file,
+        functions.filter(|unit| names.contains(without_number(&unit.name))),
+    )
+}
+
+/// A function that can be compared: production code without parse errors that does not implement a method that other
+/// code declares.
+fn is_compared(language: &dyn Language, file: &AnalyzedFile, unit: &Unit) -> bool {
+    let source = file.parsed().source();
+    unit.kind == UnitKind::Function
+        && file.is_measurable(unit)
+        && !language
+            .syntax()
+            .implements_an_interface(file.node(unit), source)
+}
+
+/// By file, the blocks of each function that the clone metrics compare. A file is read only when a function of it is
+/// similar to a new one.
+#[derive(Default)]
+struct Blocks<'a> {
+    of_files: HashMap<&'a RepoPath, HashMap<&'a str, HashSet<clones::Hash>>>,
+}
+
+impl<'a> Blocks<'a> {
+    fn of(&mut self, body: &Body<'a>) -> &HashSet<clones::Hash> {
+        static NONE: LazyLock<HashSet<clones::Hash>> = LazyLock::new(HashSet::new);
+        let file = body.file;
+        let of_file = self
+            .of_files
+            .entry(file.path())
+            .or_insert_with(|| clones::blocks_by_function(file));
+        of_file.get(body.unit.name.as_str()).unwrap_or(&NONE)
+    }
+}
+
+/// The bodies of those of `functions` of `file` that can be compared, with enough tokens. The file is tokenized once.
+fn bodies<'a>(file: &'a AnalyzedFile, functions: impl Iterator<Item = &'a Unit>) -> Vec<Body<'a>> {
+    let Some(language) = language_named(file.parsed().language()) else {
+        return Vec::new();
+    };
+    let mut functions = functions
+        .filter(|unit| is_compared(language, file, unit))
+        .peekable();
+    if functions.peek().is_none() {
+        return Vec::new();
+    }
+    let tokens = file_tokens(language, file.parsed());
+    functions
+        .filter_map(|unit| Body::of(file, unit, language, &tokens))
+        .collect()
+}
+
+/// A function's body as it is compared: its shingles, each the hash of five tokens in a row, sorted. A repeated shingle
+/// counts each time, so that ten similar statements are not like two.
+struct Body<'a> {
+    file: &'a AnalyzedFile,
+    unit: &'a Unit,
+    language: &'static dyn Language,
+    shingles: Vec<u64>,
+}
+
+impl<'a> Body<'a> {
+    /// `None` for a function without a body or with fewer than the tokens needed; `tokens` are those of the file.
+    fn of(
+        file: &'a AnalyzedFile,
+        unit: &'a Unit,
+        language: &'static dyn Language,
+        tokens: &[Token],
+    ) -> Option<Self> {
+        let parsed = file.parsed();
+        let body = file.node(unit).child_by_field_name("body")?.byte_range();
+        let tokens = within(tokens, &body);
+        if tokens.len() - blanked_in(parsed, &body) < MIN_TOKENS {
+            return None;
+        }
+        let hashes: Vec<u64> = tokens
+            .iter()
+            .map(|token| hash(&token.parts(Stream::Normalized)))
+            .collect();
+        let mut shingles: Vec<u64> = hashes
+            .windows(SHINGLE_TOKENS)
+            .map(|run| hash(&run))
+            .collect();
+        shingles.sort_unstable();
+        Some(Self {
+            file,
+            unit,
+            language,
+            shingles,
+        })
+    }
+
+    /// `None` below the similarity that makes a near copy. Two sets cannot share more than the smaller one has, so bodies
+    /// whose sizes differ too much are not compared.
+    fn similarity(&self, other: &Body) -> Option<Similarity> {
+        let (small, large) = if self.shingles.len() <= other.shingles.len() {
+            (&self.shingles, &other.shingles)
+        } else {
+            (&other.shingles, &self.shingles)
+        };
+        if !is_near(small.len(), large.len()) {
+            return None;
+        }
+        let shared = shared_parts(small, large);
+        let all = small.len() + large.len() - shared;
+        Some(Similarity { shared, all })
+            .filter(|similarity| is_near(similarity.shared, similarity.all))
+    }
+}
+
+fn is_near(part: usize, whole: usize) -> bool {
+    part * 100 >= whole * MIN_SIMILARITY_PERCENT
+}
+
+fn hash(value: &impl Hash) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// The shingles that two bodies share, of all that either has.
+#[derive(Debug, Clone, Copy)]
+struct Similarity {
+    shared: usize,
+    all: usize,
+}
+
+impl Similarity {
+    /// Rounded down, so that a near copy just below a hundred is not shown as an equal one.
+    fn percent(self) -> usize {
+        self.shared * 100 / self.all
+    }
+
+    fn is_above(self, other: Self) -> bool {
+        self.shared * other.all > other.shared * self.all
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{analyzed, registry_of};
+    use pierzu_core::{run_metrics, run_metrics_with_base};
+    use pierzu_lang::{Cpp, Rust};
+
+    const TOTAL: &str = "pub fn total(items: &[u32], discount: u32) -> u32 {
+    let mut sum = 0;
+    for item in items {
+        if *item > 100 {
+            sum += item / 2;
+        } else {
+            sum += item * 2;
+        }
+    }
+    if sum > discount {
+        sum -= discount;
+    }
+    let floor = discount / 4;
+    if sum < floor {
+        sum = floor;
+    }
+    sum + sum / 10
+}
+";
+
+    fn named(source: &str, name: &str) -> String {
+        source.replacen("total(", &format!("{name}("), 1)
+    }
+
+    /// `total` with one operator changed.
+    fn near_copy(name: &str) -> String {
+        named(TOTAL, name).replace("sum + sum / 10", "sum - sum / 10")
+    }
+
+    fn messages(
+        language: &dyn Language,
+        base: &[(&str, &str)],
+        change: &[(&str, &str)],
+    ) -> Vec<String> {
+        let (base, change) = (analyzed(language, base), analyzed(language, change));
+        let registry = registry_of(ReimplementedHelpers);
+        let findings = run_metrics_with_base(&registry, &change, Some(&base));
+        let described = findings.iter().map(|finding| {
+            format!(
+                "{}:{} {} {}: {}",
+                finding.file(),
+                finding.line(),
+                finding.severity().as_str(),
+                finding.unit(),
+                finding.message()
+            )
+        });
+        described.collect()
+    }
+
+    fn rust(base: &str, change: &str) -> Vec<String> {
+        messages(&Rust, &[("a.rs", base)], &[("a.rs", change)])
+    }
+
+    #[test]
+    fn similarity_is_the_share_of_the_shingles_that_both_bodies_have() {
+        let similarity = Similarity {
+            shared: 87,
+            all: 100,
+        };
+        assert_eq!(similarity.percent(), 87);
+        assert_eq!(Similarity { shared: 2, all: 3 }.percent(), 66);
+        assert!(similarity.is_above(Similarity { shared: 4, all: 5 }));
+        assert!(is_near(80, 100) && !is_near(79, 100));
+        assert!(is_near(4, 5) && !is_near(3, 4));
+    }
+
+    #[test]
+    fn bodies_of_very_different_sizes_are_not_compared() {
+        let files = analyzed(&Rust, &[("a.rs", TOTAL)]);
+        let functions = files[0].units().iter().skip(1);
+        let body = bodies(&files[0], functions).pop().unwrap();
+        assert_eq!(body.similarity(&body).unwrap().percent(), 100);
+        let three_quarters = Body {
+            shingles: body.shingles[..body.shingles.len() * 3 / 4].to_vec(),
+            ..body
+        };
+        assert!(body.similarity(&three_quarters).is_none());
+    }
+
+    #[test]
+    fn a_new_near_copy_of_an_existing_function_is_reported_at_its_name() {
+        let change = format!("{TOTAL}\n{}", near_copy("total_minus_tax"));
+        assert_eq!(
+            rust(TOTAL, &change),
+            [
+                "a.rs:20 Info a::total_minus_tax: looks like `a::total` (a.rs:1, 85% similar); reuse it"
+            ]
+        );
+    }
+
+    #[test]
+    fn without_a_base_nothing_is_reported() {
+        let change = format!("{TOTAL}\n{}", near_copy("total_minus_tax"));
+        let files = analyzed(&Rust, &[("a.rs", &change)]);
+        assert!(run_metrics(&registry_of(ReimplementedHelpers), &files).is_empty());
+    }
+
+    #[test]
+    fn copies_that_a_clone_metric_reports_are_not_reported_again() {
+        let exact = format!("{TOTAL}\n{}", named(TOTAL, "total_again"));
+        assert!(rust(TOTAL, &exact).is_empty());
+        let renamed = named(TOTAL, "total_renamed").replace("sum", "acc");
+        assert!(rust(TOTAL, &format!("{TOTAL}\n{renamed}")).is_empty());
+    }
+
+    #[test]
+    fn a_short_copy_is_not_reported_but_one_too_short_for_the_clone_metrics_is() {
+        let short = "pub fn short(a: u32, b: u32) -> u32 {\n    if a > b { a - b + 1 } else { b - a + 2 }\n}\n";
+        let copy = short.replace("short(", "short_again(");
+        assert!(rust(short, &format!("{short}{copy}")).is_empty());
+        let longer = "pub fn longer(a: u32, b: u32) -> u32 {
+    let c = a * 2 + b;
+    if a > b { a - b + c * 3 } else { b - a + c * 4 }
+}
+";
+        let copy = longer.replace("longer(", "longer_again(");
+        assert_eq!(
+            rust(longer, &format!("{longer}{copy}")),
+            [
+                "a.rs:5 Info a::longer_again: looks like `a::longer` (a.rs:1, 100% similar); reuse it"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_function_that_is_not_new_is_not_reported() {
+        let pair = format!("{TOTAL}\n{}", near_copy("total_minus_tax"));
+        assert!(rust(&pair, &pair).is_empty());
+        let edited = pair.replace("sum -= discount", "sum -= discount / 2");
+        assert!(rust(&pair, &edited).is_empty());
+        let renamed = pair.replace("total_minus_tax", "total_after_tax");
+        assert!(rust(&pair, &renamed).is_empty());
+        let moved = [("a.rs", TOTAL), ("b.rs", &near_copy("total_minus_tax"))];
+        assert!(messages(&Rust, &[("a.rs", &pair)], &moved).is_empty());
+    }
+
+    #[test]
+    fn a_body_moved_into_a_new_function_is_not_reported() {
+        let wrapper = "pub fn total(items: &[u32], discount: u32) -> u32 {\n    total_with_tax(items, discount)\n}\n";
+        let change = format!("{wrapper}\n{}", named(TOTAL, "total_with_tax"));
+        assert!(rust(TOTAL, &change).is_empty());
+    }
+
+    #[test]
+    fn trait_methods_are_not_compared() {
+        let method = |of: &str| {
+            let body = TOTAL.replace(
+                "pub fn total(items: &[u32], discount: u32)",
+                "fn total(&self, items: &[u32], discount: u32)",
+            );
+            format!("pub struct {of};\nimpl Priced for {of} {{\n{body}}}\n")
+        };
+        let base = format!(
+            "pub trait Priced {{\n    fn total(&self, items: &[u32], discount: u32) -> u32;\n}}\n{}",
+            method("A")
+        );
+        let change = format!(
+            "{base}{}",
+            method("B").replace("sum + sum / 10", "sum - sum / 10")
+        );
+        assert!(rust(&base, &change).is_empty());
+    }
+
+    #[test]
+    fn a_function_moved_to_another_file_and_edited_is_not_new() {
+        let pair = format!("{TOTAL}\n{}", near_copy("total_minus_tax"));
+        let edited =
+            near_copy("total_minus_tax").replace("sum -= discount;", "sum -= discount / 2;");
+        let change = [("a.rs", TOTAL), ("b.rs", edited.as_str())];
+        assert!(messages(&Rust, &[("a.rs", &pair)], &change).is_empty());
+    }
+
+    #[test]
+    fn repeated_statements_count_each_time() {
+        let calls = |count: usize| -> String {
+            (0..count)
+                .map(|n| format!("    if a > {n} {{ go(a, {n}); }}\n"))
+                .collect()
+        };
+        let function =
+            |name: &str, count: usize| format!("pub fn {name}(a: u8) {{\n{}}}\n", calls(count));
+        let base = function("few", 8);
+        let change = format!("{base}{}", function("many", 16));
+        assert!(rust(&base, &change).is_empty());
+    }
+
+    #[test]
+    fn a_function_that_the_change_deletes_is_not_offered() {
+        assert!(rust(TOTAL, &near_copy("total_minus_tax")).is_empty());
+    }
+
+    #[test]
+    fn test_code_is_left_out_on_both_sides() {
+        let in_tests = |code: &str| format!("#[cfg(test)]\nmod tests {{\n{code}}}\n");
+        let test_copy = in_tests(&near_copy("total_minus_tax"));
+        assert!(rust(TOTAL, &format!("{TOTAL}\n{test_copy}")).is_empty());
+        let helper = in_tests(TOTAL);
+        let change = format!("{helper}\n{}", near_copy("total_minus_tax"));
+        assert!(rust(&helper, &change).is_empty());
+    }
+
+    #[test]
+    fn the_most_similar_function_is_named() {
+        let farther = named(TOTAL, "farther").replace("sum -= discount;", "sum -= discount * 2;");
+        let base = format!("{farther}\n{TOTAL}");
+        let change = format!("{base}\n{}", near_copy("total_minus_tax"));
+        let found = rust(&base, &change);
+        assert_eq!(found.len(), 1);
+        assert!(
+            found[0].contains("looks like `a::total` (a.rs:20,"),
+            "{found:?}"
+        );
+    }
+
+    const CPP_TOTAL: &str = "#include <vector>
+int total(const std::vector<int>& items, int discount) {
+    int sum = 0;
+    for (int item : items) {
+        if (item > 100) {
+            sum += item / 2;
+        } else {
+            sum += item * 2;
+        }
+    }
+    if (sum > discount) {
+        sum -= discount;
+    }
+    int floor = discount / 4;
+    if (sum < floor) {
+        sum = floor;
+    }
+    return sum + sum / 10;
+}
+";
+
+    #[test]
+    fn a_cpp_near_copy_in_another_file_is_reported() {
+        let copy = CPP_TOTAL
+            .replace("total(", "total_minus_tax(")
+            .replace("sum + sum / 10", "sum - sum / 10");
+        let found = messages(
+            &Cpp,
+            &[("a.cpp", CPP_TOTAL)],
+            &[("a.cpp", CPP_TOTAL), ("b.cpp", &copy)],
+        );
+        assert_eq!(
+            found,
+            ["b.cpp:2 Info total_minus_tax: looks like `total` (a.cpp:2, 87% similar); reuse it"]
+        );
+    }
+
+    #[test]
+    fn a_new_cpp_overload_is_not_new_wherever_it_is() {
+        let overload = CPP_TOTAL
+            .replace("#include <vector>\n", "")
+            .replace("int discount)", "long discount)")
+            .replace("sum + sum / 10", "sum - sum / 10");
+        let after = format!("{CPP_TOTAL}{overload}");
+        let before = CPP_TOTAL.replacen("int total(", &format!("{overload}int total("), 1);
+        for change in [after, before] {
+            assert!(messages(&Cpp, &[("a.cpp", CPP_TOTAL)], &[("a.cpp", &change)]).is_empty());
+        }
+    }
+
+    #[test]
+    fn a_cpp_member_defined_outside_its_class_is_not_compared_unless_it_is_plain() {
+        let class = |head: &str, member: &str| {
+            format!(
+                "struct {head} {{\n    int total(const std::vector<int>& items, int discount) const{member};\n}};\n"
+            )
+        };
+        let defined_in_b = CPP_TOTAL
+            .replace("#include <vector>\n", "")
+            .replace("int total(", "int B::total(")
+            .replace("int discount) {", "int discount) const {")
+            .replace("sum + sum / 10", "sum - sum / 10");
+        let base = format!(
+            "{CPP_TOTAL}struct Priced {{\n    virtual ~Priced() = default;\n    \
+             virtual int total(const std::vector<int>& items, int discount) const = 0;\n}};\n"
+        );
+        let with = |class_b: String| {
+            let change = format!("{base}{class_b}{defined_in_b}");
+            messages(&Cpp, &[("a.cpp", &base)], &[("a.cpp", &change)])
+        };
+        assert!(with(class("B : Priced", " override")).is_empty());
+        assert_eq!(with(class("B", "")).len(), 1);
+    }
+
+    #[test]
+    fn cpp_overrides_are_not_compared() {
+        let method = |class: &str| {
+            let body = CPP_TOTAL
+                .replace("#include <vector>\n", "")
+                .replace("int total(", "    int total(")
+                .replace("int discount) {", "int discount) const override {");
+            format!("struct {class} : Priced {{\n{body}}};\n")
+        };
+        let base = format!(
+            "#include <vector>\nstruct Priced {{\n    virtual ~Priced() = default;\n    \
+             virtual int total(const std::vector<int>& items, int discount) const = 0;\n}};\n{}",
+            method("A")
+        );
+        let change = format!(
+            "{base}{}",
+            method("B").replace("sum + sum / 10", "sum - sum / 10")
+        );
+        assert!(messages(&Cpp, &[("a.cpp", &base)], &[("a.cpp", &change)]).is_empty());
+    }
+}

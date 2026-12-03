@@ -35,6 +35,7 @@ complexity.
 | [`parameter_count`](#parameter_count) | Parameter count | value, per function | 5 | 7 |
 | [`exact_clones`](#exact_clones) | Exact clones | value, across files | 2 | (none) |
 | [`renamed_clones`](#renamed_clones) | Renamed clones | value, across files | 2 | (none) |
+| [`reimplemented_helpers`](#reimplemented_helpers) | Reimplemented helpers | rule, only with `--changed-since` | | |
 | [`unsafe_code`](#unsafe_code) | Unsafe code and type escapes | rule | | |
 | [`lint_suppressions`](#lint_suppressions) | Lint suppressions | rule | | |
 | [`skipped_tests`](#skipped_tests) | Skipped tests | rule | | |
@@ -284,11 +285,13 @@ src/rules.rs:1: Warning parameter_count rules::send: parameter count 5 (threshol
 
 ## Duplication
 
-A duplication finding is about a group of copies. Each copy gets one finding. The value is the number of copies in
-the group. The message names the other copies.
+An `exact_clones` or `renamed_clones` finding is about a group of copies. Each copy gets one finding. The value is the
+number of copies in the group. The message names the other copies.
 
-Pierzu looks at function bodies and blocks with at least 6 lines of code and at least 50 tokens, outside test code.
-When a copied block is inside a copied function, Pierzu reports only the function.
+For these two metrics, Pierzu looks at function bodies and blocks with at least 6 lines of code and at least 50
+tokens, outside test code. When a copied block is inside a copied function, Pierzu reports only the function.
+
+`reimplemented_helpers` is a rule. It reports one new function that is almost a copy of an old one.
 
 ### exact_clones
 
@@ -405,6 +408,110 @@ src/rules.rs:55: Info renamed_clones rules::sum_weights: renamed clone of src/ru
   larger is an `Error`.
 
 **Defaults:** `warn = 2` (every group, as `Info`). No `error` threshold.
+
+### reimplemented_helpers
+
+**What it finds:** a new function that is almost a copy of a function that the project already has. Use the old
+function instead of the new copy. This rule runs only when you check a change with `--changed-since` (see
+[Checking a change](checking-a-change.md)). A plain `pierzu check` does not report it.
+
+**Example (Rust):** `main` has `total` in `src/prices.rs`:
+
+```rust
+pub fn total(prices: &[u32], discount: u32) -> u32 {
+    let mut sum = 0;
+    for price in prices {
+        if *price > 1000 {
+            sum += price * 9 / 10;
+        } else {
+            sum += price;
+        }
+    }
+    if sum > discount {
+        sum -= discount;
+    }
+    let minimum = discount / 4;
+    if sum < minimum {
+        sum = minimum;
+    }
+    sum + sum / 5
+}
+```
+
+Your branch adds `invoice_total` in `src/invoices.rs`. It has other names and one more `+ 1` at the end:
+
+```rust
+pub fn invoice_total(amounts: &[u32], rebate: u32) -> u32 {
+    let mut sum = 0;
+    for amount in amounts {
+        if *amount > 1000 {
+            sum += amount * 9 / 10;
+        } else {
+            sum += amount;
+        }
+    }
+    if sum > rebate {
+        sum -= rebate;
+    }
+    let minimum = rebate / 4;
+    if sum < minimum {
+        sum = minimum;
+    }
+    sum + sum / 5 + 1
+}
+```
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+src/invoices.rs:1: Info reimplemented_helpers invoices::invoice_total: looks like `prices::total` (src/prices.rs:1, 94% similar); reuse it, new
+  hint: Call the existing function, with what differs as a parameter, instead of adding a near copy of it.
+0 findings new or worse than main (4e8db6a8d1)
+1 more only for information
+measured 100% of the code lines
+```
+
+The finding points at the name of the new function. The message names the old function and the place where it is
+now. The exit code is `0`: an `Info` does not fail the check.
+
+**How Pierzu compares two functions:** Pierzu replaces the names and the literal values in the bodies, as for
+`renamed_clones`. Then it takes each run of 5 tokens in a row. The similarity is the number of runs that both bodies
+have, divided by the number of runs that one or both bodies have.
+
+Pierzu reports a function when all of these are true:
+
+- The function is new: the code before your change has no function with its full name. A function that you move
+  or rename is not new. A new overload of a name that the code already has is not new.
+- An old function has a similarity of 80% or more. An old function is a function of the code before your change
+  that is still in the same file, with the same name, in the same language. Pierzu compares it as it is after your
+  change. When more functions are similar, the message names the most similar one.
+- Both bodies have 30 tokens or more.
+- Neither function is test code.
+- Neither function implements a method that other code declares: a Rust trait method, a C++ `virtual`, `override`
+  or `final` method, or a method of a C++ class with a base class.
+- The new function is not a C++ function defined with its scope (`int Cart::total(...) {...}`), unless Pierzu finds
+  the class and the class declares the method as a plain member.
+
+Not reported:
+
+- A copy that `exact_clones` or `renamed_clones` reports: they already show it. Pierzu does not report the new
+  function when one block of it is in a clone group with a block of a similar old function.
+- A function that is similar only to another new function.
+- A function that is similar only to a function that your change deletes or renames.
+- A function that gets the body of an old function, when the old function now only calls it.
+
+**Settings:** the rule has no thresholds. The similarity (80%) and the size (30 tokens) are fixed. To switch the rule
+off, write this in `pierzu.toml`:
+
+```toml
+[metrics.reimplemented_helpers]
+enabled = false
+```
+
+To keep a near copy on purpose, put `// pierzu-ignore reimplemented_helpers: <reason>` directly above the new
+function. Pierzu never reports this comment as a suppression that suppresses nothing.
 
 ---
 

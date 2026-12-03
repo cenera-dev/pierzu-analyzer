@@ -57,6 +57,25 @@ findings, and they are not new.
 
 To fix the problem, make the function simpler. Then do the check again.
 
+## Find a new function that copies an old one
+
+Example: your branch adds `invoice_total`. The project already has `total`, which does almost the same.
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+src/invoices.rs:1: Info reimplemented_helpers invoices::invoice_total: looks like `prices::total` (src/prices.rs:1, 94% similar); reuse it, new
+  hint: Call the existing function, with what differs as a parameter, instead of adding a near copy of it.
+0 findings new or worse than main (4e8db6a8d1)
+1 more only for information
+measured 100% of the code lines
+```
+
+The exit code is `0`, because the finding is an `Info`. Use `total` in your code. Then delete `invoice_total`.
+Only a check with `--changed-since` gives this finding. See [Metrics](metrics.md#reimplemented_helpers).
+
 ## Changes that a person must look at
 
 Some changes can hide a problem instead of fixing it. Pierzu shows them, and the exit code is `3`.

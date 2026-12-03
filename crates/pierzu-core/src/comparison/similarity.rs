@@ -30,7 +30,7 @@ fn sorted_hashes<'a>(parts: impl Iterator<Item = &'a str>) -> Vec<u64> {
 pub(super) fn similarity(one: &[u64], other: &[u64]) -> usize {
     match one.len().max(other.len()) {
         0 => 0,
-        longer => common(one, other) * 1000 / longer,
+        longer => shared_parts(one, other) * 1000 / longer,
     }
 }
 
@@ -44,7 +44,7 @@ pub(super) fn similarity_from(min: usize, one: &[u64], other: &[u64]) -> Option<
 }
 
 /// How many parts two sorted lists share, each part counted once per copy.
-fn common(one: &[u64], other: &[u64]) -> usize {
+pub fn shared_parts(one: &[u64], other: &[u64]) -> usize {
     let mut other = other.iter().peekable();
     one.iter()
         .filter(|part| {
@@ -60,9 +60,9 @@ mod tests {
 
     #[test]
     fn common_parts_are_counted_once_per_copy() {
-        assert_eq!(common(&[1, 1, 2, 5], &[1, 2, 2, 5, 6]), 3);
-        assert_eq!(common(&[], &[1]), 0);
-        assert_eq!(common(&[1], &[]), 0);
+        assert_eq!(shared_parts(&[1, 1, 2, 5], &[1, 2, 2, 5, 6]), 3);
+        assert_eq!(shared_parts(&[], &[1]), 0);
+        assert_eq!(shared_parts(&[1], &[]), 0);
     }
 
     #[test]

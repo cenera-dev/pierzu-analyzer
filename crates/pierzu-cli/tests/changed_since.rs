@@ -167,8 +167,9 @@ fn new_and_worse_findings_fail() {
     sandbox.write("a.rs", &function("f", COMPLEX - 1));
     assert_eq!(sandbox.changed(), (0, vec![]));
     sandbox.write("b.rs", &function("g", COMPLEX));
-    let new = "b.rs:1 cyclomatic_complexity new".to_owned();
-    assert_eq!(sandbox.changed(), (1, vec![new]));
+    let new = ["cyclomatic_complexity", "reimplemented_helpers"]
+        .map(|metric| format!("b.rs:1 {metric} new"));
+    assert_eq!(sandbox.changed(), (1, new.to_vec()));
 }
 
 #[test]
@@ -1829,4 +1830,150 @@ fn a_plain_check_is_the_same_with_and_without_changes_and_git() {
         .output()
         .unwrap();
     assert_error(&without_git, "cannot run git");
+}
+
+const HELPER: &str = "pub fn total(items: &[u32], discount: u32) -> u32 {
+    let mut sum = 0;
+    for item in items {
+        if *item > 100 {
+            sum += item / 2;
+        } else {
+            sum += item * 2;
+        }
+    }
+    if sum > discount {
+        sum -= discount;
+    }
+    let floor = discount / 4;
+    if sum < floor {
+        sum = floor;
+    }
+    sum + sum / 10
+}
+";
+
+/// `HELPER` under another name, with one operator changed: 85% of its shingles are those of `HELPER`.
+fn near_copy_of_helper(name: &str) -> String {
+    HELPER
+        .replace("total(", &format!("{name}("))
+        .replace("sum + sum / 10", "sum - sum / 10")
+}
+
+#[test]
+fn a_new_near_copy_of_a_function_is_information_that_names_it() {
+    let sandbox = Sandbox::new(&[("src/prices.rs", HELPER)]);
+    sandbox.write("src/tax.rs", &near_copy_of_helper("after_tax"));
+    let new = "src/tax.rs:1 reimplemented_helpers new".to_owned();
+    assert_eq!(sandbox.changed(), (0, vec![new]));
+    let text = stdout(&sandbox.check(&["--changed-since", "main"]));
+    assert!(
+        text.contains(
+            "src/tax.rs:1: Info reimplemented_helpers tax::after_tax: looks like `prices::total` \
+             (src/prices.rs:1, 85% similar); reuse it, new"
+        ),
+        "{text}"
+    );
+    let plain = stdout(&sandbox.check(&[]));
+    assert!(!plain.contains("reimplemented_helpers"), "{plain}");
+}
+
+#[test]
+fn copies_that_the_clone_metrics_report_are_not_reported_again() {
+    let sandbox = Sandbox::new(&[("a.rs", HELPER)]);
+    sandbox.write("b.rs", &HELPER.replace("total(", "total_again("));
+    let exact = vec!["b.rs:1 exact_clones new".to_owned()];
+    assert_eq!(sandbox.changed(), (1, exact));
+    let renamed = HELPER
+        .replace("total(", "total_again(")
+        .replace("sum", "acc");
+    sandbox.write("b.rs", &renamed);
+    let renamed = vec!["b.rs:1 renamed_clones new".to_owned()];
+    assert_eq!(sandbox.changed(), (0, renamed));
+}
+
+#[test]
+fn a_function_with_fewer_than_30_tokens_is_not_compared() {
+    let short =
+        "pub fn short(a: u32, b: u32) -> u32 {\n    if a > b { a - b + 1 } else { b - a + 2 }\n}\n";
+    let sandbox = Sandbox::new(&[("a.rs", short)]);
+    sandbox.write("b.rs", &short.replace("short(", "short_again("));
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+fn a_renamed_function_is_not_new() {
+    let pair = format!("{HELPER}\n{}", near_copy_of_helper("total_minus_tax"));
+    let sandbox = Sandbox::new(&[("a.rs", &pair)]);
+    sandbox.write("a.rs", &pair.replace("total_minus_tax", "total_after_tax"));
+    assert_eq!(sandbox.changed(), (0, vec![]));
+}
+
+#[test]
+fn test_code_is_not_compared() {
+    let in_tests = |code: &str| format!("#[cfg(test)]\nmod tests {{\n{code}}}\n");
+    let production = Sandbox::new(&[("a.rs", HELPER)]);
+    production.write("c.rs", &in_tests(&near_copy_of_helper("after_tax")));
+    assert_eq!(production.changed(), (0, vec![]));
+    let tests = Sandbox::new(&[("b.rs", &in_tests(HELPER))]);
+    tests.write("c.rs", &near_copy_of_helper("after_tax"));
+    assert_eq!(tests.changed(), (0, vec![]));
+}
+
+#[test]
+fn a_new_near_copy_of_a_cpp_function_is_reported() {
+    let helper = "#include <vector>
+int total(const std::vector<int>& items, int discount) {
+    int sum = 0;
+    for (int item : items) {
+        if (item > 100) {
+            sum += item / 2;
+        } else {
+            sum += item * 2;
+        }
+    }
+    if (sum > discount) {
+        sum -= discount;
+    }
+    int floor = discount / 4;
+    if (sum < floor) {
+        sum = floor;
+    }
+    return sum + sum / 10;
+}
+";
+    let sandbox = Sandbox::new(&[("a.cpp", helper)]);
+    let copy = helper
+        .replace("total(", "after_tax(")
+        .replace("sum + sum / 10", "sum - sum / 10");
+    sandbox.write("b.cpp", &copy);
+    let new = "b.cpp:2 reimplemented_helpers new".to_owned();
+    assert_eq!(sandbox.changed(), (0, vec![new]));
+    let text = stdout(&sandbox.check(&["--changed-since", "main"]));
+    assert!(
+        text.contains("looks like `total` (a.cpp:2, 87% similar); reuse it, new"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_suppressed_near_copy_needs_a_human_once_and_its_suppression_is_never_unused() {
+    let sandbox = Sandbox::new(&[("a.rs", HELPER)]);
+    let suppression = "// pierzu-ignore reimplemented_helpers: rounds the other way\n";
+    let copy = near_copy_of_helper("after_tax");
+    sandbox.write("b.rs", &format!("{suppression}{copy}"));
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(!stdout(&output).contains("Info reimplemented_helpers"));
+    sandbox.commit();
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    let plain = stdout(&sandbox.check(&[]));
+    assert!(!plain.contains("suppresses nothing"), "{plain}");
+}
+
+#[test]
+fn the_configuration_of_the_base_can_switch_it_off() {
+    let config = "[metrics.reimplemented_helpers]\nenabled = false\n";
+    let sandbox = Sandbox::new(&[("a.rs", HELPER), ("pierzu.toml", config)]);
+    sandbox.write("b.rs", &near_copy_of_helper("after_tax"));
+    assert_eq!(sandbox.changed(), (0, vec![]));
 }

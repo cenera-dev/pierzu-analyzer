@@ -8,7 +8,7 @@ use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Commit, Export, Index, NotFiles, Repository};
-use pierzu_lang::{Loaded, ParseSettings, ProjectMacros, language_for_path, project_root};
+use pierzu_lang::{ParseSettings, ProjectMacros, language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
@@ -132,7 +132,8 @@ fn sides(
         let path = || as_on_disk(file.path().as_str());
         is_lfs_pointer(file) || (!had_pointer.is_empty() && had_pointer.contains(&path()))
     };
-    let base = Side::new(base, config, |file| !is_lfs_pointer(file), |_| false)?;
+    let base = analyze_loaded(base, config, None, |file| !is_lfs_pointer(file));
+    let base = Side::new(base, |_| false)?;
     let base_code = base.files().iter().map(AnalyzedFile::path);
     let others = OtherCode::new(root, not_files, base_code.chain(&pointers_in_base));
     let lfs_files_of_change: Vec<RepoPath> = change
@@ -145,7 +146,8 @@ fn sides(
     let is_compared =
         |file: &AnalyzedFile| !left_out_for_lfs.contains(file.path()) && !others.has(file.path());
     let is_left_out = |error: &str| others.has_error(error);
-    let change = Side::new(change, config, is_compared, is_left_out)?;
+    let change = analyze_loaded(change, config, Some(base.files()), is_compared);
+    let change = Side::new(change, is_left_out)?;
     let in_git_lfs = InGitLfs {
         base: pointers_in_base,
         change: lfs_files_of_change,
@@ -174,15 +176,9 @@ struct Side {
 }
 
 impl Side {
-    /// Only the files that `is_compared` accepts. A file that cannot be read leaves the comparison in doubt, unless it is
-    /// one that `is_left_out` says is not compared.
-    fn new(
-        loaded: Loaded,
-        config: &Config,
-        is_compared: impl Fn(&AnalyzedFile) -> bool,
-        is_left_out: impl Fn(&str) -> bool,
-    ) -> Result<Self, String> {
-        let analyzed = analyze_loaded(loaded, config, is_compared);
+    /// Of the files that the analysis compares. A file that cannot be read leaves the comparison in doubt, unless it is one
+    /// that `is_left_out` says is not compared.
+    fn new(analyzed: Analyzed, is_left_out: impl Fn(&str) -> bool) -> Result<Self, String> {
         let mut errors = analyzed.loaded.errors.iter();
         if let Some(error) = errors.find(|error| !is_left_out(error)) {
             return Err(error.clone());

@@ -147,6 +147,10 @@ impl Syntax for RustSyntax {
         constant_result::may_return_a_constant_on_purpose(function, source)
     }
 
+    fn implements_an_interface(&self, function: Node, _source: &str) -> bool {
+        constant_result::is_trait_method(function)
+    }
+
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "block"
     }

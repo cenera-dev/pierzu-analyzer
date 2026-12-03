@@ -190,6 +190,10 @@ impl Syntax for CppSyntax {
         constant_result::may_return_a_constant_on_purpose(function, source)
     }
 
+    fn implements_an_interface(&self, function: Node, source: &str) -> bool {
+        constant_result::implements_an_interface(function, source)
+    }
+
     fn is_defined_with_its_scope(&self, function: Node, source: &str) -> bool {
         constant_result::is_defined_with_its_scope(function, source)
     }

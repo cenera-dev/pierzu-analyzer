@@ -52,6 +52,14 @@ impl Registry {
         self.entries.iter().map(|entry| entry.metric.id())
     }
 
+    /// The metrics whose suppressions are unused when they cover no finding: not those that report only what a change
+    /// adds, which find nothing in the code as it is.
+    pub fn ids_checked_for_unused_suppressions(&self) -> impl Iterator<Item = &'static str> {
+        let entries = self.entries.iter();
+        let checked = entries.filter(|entry| !entry.metric.reads_the_base());
+        checked.map(|entry| entry.metric.id())
+    }
+
     fn of_scope(&self, scope: Scope) -> impl Iterator<Item = &Entry> {
         self.entries
             .iter()
@@ -84,12 +92,25 @@ impl Entry {
 /// [measures around errors](Metric::measures_around_errors). A file with parse errors gets one `unreadable_code` Info,
 /// and one more for each preprocessor line that swallows the code below it.
 pub fn run_metrics(registry: &Registry, files: &[AnalyzedFile]) -> Vec<Finding> {
+    run_metrics_with_base(registry, files, None)
+}
+
+/// Like [`run_metrics`]; with the files of a `base`, `files` are a change to it, and the cross-file metrics get both.
+pub fn run_metrics_with_base(
+    registry: &Registry,
+    files: &[AnalyzedFile],
+    base_files: Option<&[AnalyzedFile]>,
+) -> Vec<Finding> {
     let mut findings: Vec<Finding> = files
         .par_iter()
         .flat_map_iter(|file| run_on_file(registry, file, files))
         .collect();
     for entry in registry.of_scope(Scope::CrossFile) {
-        findings.extend(entry.run(unconfigured(None, None, files)));
+        let ctx = Ctx {
+            base_files,
+            ..unconfigured(None, None, files)
+        };
+        findings.extend(entry.run(ctx));
     }
     sort_findings(&mut findings);
     findings
@@ -114,6 +135,7 @@ fn unconfigured<'a>(
         file,
         unit,
         all_files,
+        base_files: None,
         config: &NONE,
     }
 }

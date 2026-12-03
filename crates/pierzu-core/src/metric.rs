@@ -54,15 +54,22 @@ pub trait Metric: Send + Sync {
     fn default_config(&self) -> MetricConfig {
         MetricConfig::default()
     }
+    /// Whether it reports only what a change adds to its base: without a base it finds nothing, so a suppression of it is
+    /// never unused.
+    fn reads_the_base(&self) -> bool {
+        false
+    }
     fn run(&self, ctx: &Ctx) -> Vec<Finding>;
 }
 
-/// The input of one metric run. `file` is set for `PerUnit` and `PerFile`, `unit` for `PerUnit` only.
+/// The input of one metric run. `file` is set for `PerUnit` and `PerFile`, `unit` for `PerUnit` only, `base_files` for
+/// `CrossFile` only and only when a change is compared with its base.
 #[derive(Debug, Clone, Copy)]
 pub struct Ctx<'a> {
     pub file: Option<&'a AnalyzedFile>,
     pub unit: Option<&'a Unit>,
     pub all_files: &'a [AnalyzedFile],
+    pub base_files: Option<&'a [AnalyzedFile]>,
     pub config: &'a MetricConfig,
 }
 

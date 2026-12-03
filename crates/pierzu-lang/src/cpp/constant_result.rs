@@ -28,11 +28,14 @@ pub(super) fn may_return_a_constant_on_purpose(function: Node, source: &str) -> 
     });
     runs_at_compile_time
         || written_name(function, source).is_some_and(|path| path == ["main"])
-        || is_declared_virtual(function, source)
-        || is_in_derived_class(function)
+        || implements_an_interface(function, source)
         || is_explicit_specialization(function)
         || std::iter::successors(function.parent(), Node::parent)
             .any(|node| node.kind() == "linkage_specification")
+}
+
+pub(super) fn implements_an_interface(function: Node, source: &str) -> bool {
+    is_declared_virtual(function, source) || is_in_derived_class(function)
 }
 
 /// `Cart::count`, `shop::tax`: the text does not tell a class from a namespace.

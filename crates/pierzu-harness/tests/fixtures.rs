@@ -93,3 +93,8 @@ fn skipped_tests() {
 fn tests_without_assertions() {
     assert_fixtures_pass(pierzu_metrics::TestsWithoutAssertions);
 }
+
+#[test]
+fn reimplemented_helpers() {
+    assert_fixtures_pass(pierzu_metrics::ReimplementedHelpers);
+}

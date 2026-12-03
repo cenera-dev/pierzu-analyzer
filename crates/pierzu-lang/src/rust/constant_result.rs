@@ -18,19 +18,21 @@ pub(super) fn returns_only_a_constant(function: Node, source: &str) -> bool {
 
 /// An `extern` function has a signature that foreign code sets, as a trait sets the signature of its methods.
 pub(super) fn may_return_a_constant_on_purpose(function: Node, source: &str) -> bool {
-    let owner = owner_item(function);
-    let is_trait_method = owner.is_some_and(|owner| match owner.kind() {
-        "trait_item" => true,
-        "impl_item" => owner.child_by_field_name("trait").is_some(),
-        _ => false,
-    });
-    let impl_block = owner.filter(|owner| owner.kind() == "impl_item");
-    is_trait_method
+    let impl_block = owner_item(function).filter(|owner| owner.kind() == "impl_item");
+    is_trait_method(function)
         || has_modifier(function, &["const", "extern_modifier"])
         || [Some(function), impl_block]
             .into_iter()
             .flatten()
             .any(|item| allows_unused_variables(item, source))
+}
+
+pub(super) fn is_trait_method(function: Node) -> bool {
+    owner_item(function).is_some_and(|owner| match owner.kind() {
+        "trait_item" => true,
+        "impl_item" => owner.child_by_field_name("trait").is_some(),
+        _ => false,
+    })
 }
 
 pub(super) fn name_of_parameter_to_read<'source>(

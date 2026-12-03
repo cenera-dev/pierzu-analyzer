@@ -95,7 +95,14 @@ pub(super) struct UnitPairs<'a> {
     claimed: HashSet<UnitId>,
     /// By base unit, the unit of the change with the same text.
     kept: HashMap<UnitId, UnitId>,
-    with_findings: HashSet<UnitId>,
+    /// The units of the change that get an origin also when their text is not the same; `None` for every unit.
+    followed: Option<HashSet<UnitId>>,
+}
+
+/// Which units of the change get an origin also when their text is not the same.
+pub(super) enum Followed<'f> {
+    WithFindings(&'f [Finding]),
+    Every,
 }
 
 /// The units of a file that differs from its origin, with what they are matched by.
@@ -108,18 +115,25 @@ struct OpenFile<'a> {
 }
 
 impl<'a> UnitPairs<'a> {
-    /// Only the units of the change that `findings` are on get an origin also when their text is not the same.
     pub(super) fn new(
         base: &'a [AnalyzedFile],
         change: &'a [AnalyzedFile],
         files: &[Option<usize>],
-        findings: &[Finding],
+        followed: Followed,
     ) -> Self {
         let change = UnitIndex::new(change);
-        let with_findings = findings.iter().filter_map(|one| change.unit_of(one));
+        let followed = match followed {
+            Followed::WithFindings(findings) => Some(
+                findings
+                    .iter()
+                    .filter_map(|one| change.unit_of(one))
+                    .collect(),
+            ),
+            Followed::Every => None,
+        };
         let mut pairs = Self {
             base: UnitIndex::new(base),
-            with_findings: with_findings.collect(),
+            followed,
             change,
             origins: HashMap::new(),
             used: HashSet::new(),
@@ -167,6 +181,11 @@ impl<'a> UnitPairs<'a> {
 
     pub(super) fn origin(&self, unit: UnitId) -> Origin {
         self.origins.get(&unit).copied().unwrap_or(Origin::None)
+    }
+
+    /// Whether the unit at those positions of the change comes from one of the base.
+    pub(super) fn has_origin(&self, file: usize, unit: usize) -> bool {
+        self.origins.contains_key(&UnitId { file, unit })
     }
 
     pub(super) fn base_unit(&self, finding: &Finding) -> Option<UnitId> {
@@ -287,7 +306,11 @@ impl<'a> UnitPairs<'a> {
             if self.is_taken(from) || !paired.insert(id) {
                 continue;
             }
-            if self.with_findings.contains(&id) {
+            if self
+                .followed
+                .as_ref()
+                .is_none_or(|followed| followed.contains(&id))
+            {
                 self.origins.insert(id, Origin::Changed(from));
                 self.used.insert(from);
             } else {
@@ -423,7 +446,7 @@ fn are_equal(base: &AnalyzedFile, change: &AnalyzedFile) -> bool {
 
 /// The name of `unit` without that of its file, so that a renamed file does not rename its units, and without the number
 /// of a repeated name, which says only its position. The file itself has the empty name.
-fn local_name<'a>(file: &'a AnalyzedFile, unit: &'a Unit) -> &'a str {
+pub(super) fn local_name<'a>(file: &'a AnalyzedFile, unit: &'a Unit) -> &'a str {
     if unit.kind == UnitKind::File {
         return "";
     }

@@ -122,6 +122,11 @@ pub trait Syntax: Send + Sync {
     /// [`Language::declares_plain_member`](crate::Language::declares_plain_member).
     fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool;
 
+    /// Whether `function` implements a method that other code declares, so it cannot be replaced by a call of a similar
+    /// function: a Rust trait method; a C++ `virtual`, `override` or `final` method, or a method of a class with a base
+    /// class.
+    fn implements_an_interface(&self, function: Node, source: &str) -> bool;
+
     /// Whether `function` is written with the scope it belongs to, outside that scope (C++ `int Cart::count(int) {..}`,
     /// `int shop::tax(int) {..}`). Default: no.
     fn is_defined_with_its_scope(&self, _function: Node, _source: &str) -> bool {

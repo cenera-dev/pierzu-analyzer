@@ -5,6 +5,7 @@ mod block_counts;
 mod clone_groups;
 mod file_pairs;
 mod needs_human;
+mod new_functions;
 mod similarity;
 mod unit_pairs;
 mod unit_text;
@@ -13,6 +14,8 @@ mod weakened_tests;
 pub use became_test_code::{MadeTestCode, became_test_code};
 pub use block_counts::BlockCounts;
 pub use needs_human::{Mark, MarkKind, needs_human};
+pub use new_functions::new_functions;
+pub use similarity::shared_parts;
 pub use weakened_tests::{
     Assertion, FileTests, TestAssertions, WeakenedTest, Weakening, weakened_tests,
 };
@@ -22,7 +25,7 @@ use crate::finding::FindingKind;
 use crate::{AnalyzedFile, Finding, Occurrence, Severity};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
-use unit_pairs::{Origin, UnitId, UnitPairs};
+use unit_pairs::{Followed, Origin, UnitId, UnitPairs};
 
 /// One side of a comparison. `files` are sorted by path, as loaded; `findings` are those left after suppressing.
 #[derive(Debug, Clone, Copy)]
@@ -100,7 +103,8 @@ pub fn compare_shown<'a>(
     is_shown: impl Fn(&Finding) -> bool,
 ) -> Vec<Regression<'a>> {
     let files = file_pairs::pair(base.files, change.files);
-    let units = UnitPairs::new(base.files, change.files, &files, change.findings);
+    let followed = Followed::WithFindings(change.findings);
+    let units = UnitPairs::new(base.files, change.files, &files, followed);
     let before = FindingsByUnit::new(base, |finding| {
         units
             .base_unit(finding)

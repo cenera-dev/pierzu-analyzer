@@ -63,24 +63,31 @@ pub(crate) const CLONE_BLOCK: &str = r#"{
         println!("{}", total);
     }"#;
 
-/// The findings of `metric` run by the engine on the `language` `files` (`(path, source)`), which must parse
-/// without errors.
-fn findings(
-    language: &dyn Language,
-    metric: impl Metric + 'static,
-    files: &[(&str, &str)],
-) -> Vec<Finding> {
-    let files: Vec<_> = files
+/// The `language` `files` (`(path, source)`) ready for the engine; they must parse without errors.
+pub(crate) fn analyzed(language: &dyn Language, files: &[(&str, &str)]) -> Vec<AnalyzedFile> {
+    files
         .iter()
         .map(|&(path, source)| {
             let parsed = parse_source(language, path.into(), source.to_string()).unwrap();
             assert!(!parsed.has_parse_errors(), "{source}");
             language.analyze(RepoPath::new(path).unwrap(), parsed)
         })
-        .collect();
+        .collect()
+}
+
+pub(crate) fn registry_of(metric: impl Metric + 'static) -> Registry {
     let mut registry = Registry::new();
     registry.register(Box::new(metric));
-    run_metrics(&registry, &files)
+    registry
+}
+
+/// The findings of `metric` run by the engine on the `language` `files`.
+fn findings(
+    language: &dyn Language,
+    metric: impl Metric + 'static,
+    files: &[(&str, &str)],
+) -> Vec<Finding> {
+    run_metrics(&registry_of(metric), &analyzed(language, files))
 }
 
 pub(crate) fn cpp_findings(metric: impl Metric + 'static, files: &[(&str, &str)]) -> Vec<Finding> {

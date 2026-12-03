@@ -1,7 +1,10 @@
 //! Fake implementations: a function that ignores its input and returns a constant looks done but does nothing.
 
 use crate::presence::{LineMatch, file_and_language, numbered_findings};
-use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, UnitKind, without_number};
+use pierzu_core::{
+    AnalyzedFile, Ctx, Finding, Metric, Scope, Severity, Unit, UnitKind, without_number,
+};
+use pierzu_lang::Language;
 
 pub struct FakeImplementations;
 
@@ -44,11 +47,7 @@ impl Metric for FakeImplementations {
             .map(|name| format!("`{name}`"))
             .collect();
         // The lookup reads every file, so it runs last, for the few functions that are left.
-        let signature_may_be_set_elsewhere = || {
-            syntax.is_defined_with_its_scope(function, source)
-                && !language.declares_plain_member(without_number(&unit.name), ctx.all_files)
-        };
-        if ignored.is_empty() || signature_may_be_set_elsewhere() {
+        if ignored.is_empty() || may_override_unseen(language, file, unit, ctx.all_files) {
             return Vec::new();
         }
         // At most one finding per function: a renamed parameter keeps the fingerprint.
@@ -60,6 +59,22 @@ impl Metric for FakeImplementations {
         };
         numbered_findings(self, file, unit, vec![found])
     }
+}
+
+/// Whether `unit` is a C++ member defined outside its class (`int B::total() {..}`) that can override a virtual method
+/// which only its class declares: unless a class of the project declares it as a plain member. The lookup reads every
+/// file, so callers run it last.
+pub(crate) fn may_override_unseen(
+    language: &dyn Language,
+    file: &AnalyzedFile,
+    unit: &Unit,
+    all_files: &[AnalyzedFile],
+) -> bool {
+    let source = file.parsed().source();
+    language
+        .syntax()
+        .is_defined_with_its_scope(file.node(unit), source)
+        && !language.declares_plain_member(without_number(&unit.name), all_files)
 }
 
 #[cfg(test)]

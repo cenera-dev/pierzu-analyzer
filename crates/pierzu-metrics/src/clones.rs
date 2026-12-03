@@ -11,7 +11,7 @@ use pierzu_lang::{
 };
 use rayon::prelude::*;
 use sha1::{Digest, Sha1};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 const MIN_LINES_OF_CODE: usize = 6;
@@ -23,7 +23,7 @@ pub(crate) const THRESHOLDS: Thresholds = Thresholds {
     error: f64::INFINITY,
 };
 
-type Hash = [u8; 20];
+pub(crate) type Hash = [u8; 20];
 
 /// A clone candidate.
 pub(crate) struct Fragment<'a> {
@@ -90,6 +90,20 @@ pub fn block_counts(files: &[AnalyzedFile]) -> BlockCounts {
         let identity = |stream| hex(fragment.hash(stream));
         (identity(Stream::Exact), identity(Stream::Normalized))
     }))
+}
+
+/// By function name, the renamed-clone identities of the candidates of `file`: two functions that share one are in a
+/// group of a clone metric, unless it rejects the group.
+pub(crate) fn blocks_by_function(file: &AnalyzedFile) -> HashMap<&str, HashSet<Hash>> {
+    let mut blocks: HashMap<&str, HashSet<Hash>> = HashMap::new();
+    for fragment in fragments(std::slice::from_ref(file)) {
+        let unit = fragment.unit.name.as_str();
+        blocks
+            .entry(unit)
+            .or_default()
+            .insert(fragment.normalized_hash);
+    }
+    blocks
 }
 
 /// The candidates of `files`, file by file in source order.
@@ -162,14 +176,14 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
 }
 
 /// How many of the tokens inside `bytes` are blank space for the parser.
-fn blanked_in(file: &ParsedFile, bytes: &Range<usize>) -> usize {
+pub(crate) fn blanked_in(file: &ParsedFile, bytes: &Range<usize>) -> usize {
     let blanked = file.blanked_code();
     let before = |end: usize| blanked.partition_point(|code| code.start < end);
     before(bytes.end) - before(bytes.start)
 }
 
 /// The tokens starting inside `bytes`; `tokens` are in source order.
-fn within<'t, 'a>(tokens: &'t [Token<'a>], bytes: &Range<usize>) -> &'t [Token<'a>] {
+pub(crate) fn within<'t, 'a>(tokens: &'t [Token<'a>], bytes: &Range<usize>) -> &'t [Token<'a>] {
     let from = tokens.partition_point(|token| token.start < bytes.start);
     let to = tokens.partition_point(|token| token.start < bytes.end);
     &tokens[from..to]

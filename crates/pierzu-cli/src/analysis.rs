@@ -2,7 +2,7 @@
 
 use crate::tell;
 use pierzu_config::Config;
-use pierzu_core::{AnalyzedFile, Finding, MetricIds, apply_suppressions, run_metrics};
+use pierzu_core::{AnalyzedFile, Finding, MetricIds, apply_suppressions, run_metrics_with_base};
 use pierzu_lang::{Loaded, ParseSettings};
 use pierzu_metrics::Coverage;
 use pierzu_report::{ConfigurationEffect, FileMeasured, Measured};
@@ -28,7 +28,7 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
         &config,
         &config.parsing.for_project(path, &config.ignore),
     )?;
-    let analyzed = analyze_loaded(loaded, &config, |_| true);
+    let analyzed = analyze_loaded(loaded, &config, None, |_| true);
     for error in &analyzed.loaded.errors {
         tell(&format!("warning: {error}"));
     }
@@ -50,18 +50,19 @@ pub fn load_project(
 }
 
 /// Only the files that `is_analyzed` accepts: the others are still found and parsed, so that the order of the files
-/// and their names do not depend on it.
+/// and their names do not depend on it. With the files of a `base`, the analysis is that of a change to it.
 pub fn analyze_loaded(
     mut loaded: Loaded,
     config: &Config,
+    base: Option<&[AnalyzedFile]>,
     is_analyzed: impl Fn(&AnalyzedFile) -> bool,
 ) -> Analyzed {
     let metrics = pierzu_metrics::all();
     loaded.files.retain(is_analyzed);
     let known: Vec<&'static str> = metrics.iter().map(|metric| metric.id()).collect();
     let registry = config.registry(metrics);
-    let metric_ids = MetricIds::new(known, registry.ids());
-    let mut findings = run_metrics(&registry, &loaded.files);
+    let metric_ids = MetricIds::new(known, registry.ids_checked_for_unused_suppressions());
+    let mut findings = run_metrics_with_base(&registry, &loaded.files, base);
     // Before suppressing, so a finding `allow_in` hides is never counted as suppressed; after, so it also
     // applies to the suppression warnings.
     findings.retain(|finding| config.reports(finding));
