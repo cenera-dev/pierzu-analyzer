@@ -57,7 +57,7 @@ fn kind_of(lint: &str) -> SuppressionKind {
 /// The lints that the attribute `name(arguments)` switches off. Only the exact paths `allow` and `expect` count
 /// (`my_tool::allow` is another attribute); in `cfg_attr(condition, attributes..)` every attribute after the
 /// condition is read the same way.
-fn lints_in(name: &str, arguments: Node, source: &str) -> Vec<String> {
+pub(super) fn lints_in(name: &str, arguments: Node, source: &str) -> Vec<String> {
     match name {
         "allow" | "expect" => elements(arguments)
             .iter()

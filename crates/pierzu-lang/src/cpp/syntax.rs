@@ -1,5 +1,6 @@
 use super::accepted_forms::has_unread_callee;
 use super::const_overload::removes_const_from_const_overload;
+use super::constant_result;
 use super::names::{Names, parameter_list};
 use super::units::outermost_template;
 use crate::walk::{descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree};
@@ -171,6 +172,22 @@ impl Syntax for CppSyntax {
             return Vec::new();
         }
         parameters
+    }
+
+    fn name_of_parameter_to_read<'source>(
+        &self,
+        parameter: Node,
+        source: &'source str,
+    ) -> Option<&'source str> {
+        constant_result::name_of_parameter_to_read(parameter, source)
+    }
+
+    fn returns_only_a_constant(&self, function: Node, source: &str) -> bool {
+        constant_result::returns_only_a_constant(function, source)
+    }
+
+    fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool {
+        constant_result::may_return_a_constant_on_purpose(function, source)
     }
 
     fn is_block(&self, node: Node) -> bool {

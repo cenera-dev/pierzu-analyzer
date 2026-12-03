@@ -140,6 +140,27 @@ pub(crate) fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node
         .find(|child| child.kind() == kind)
 }
 
+/// The one named child of `node` that is not a comment; `None` when there are none or several.
+pub(crate) fn only_named_code_child<'tree>(
+    node: Node<'tree>,
+    is_comment: impl Fn(Node) -> bool,
+) -> Option<Node<'tree>> {
+    let mut cursor = node.walk();
+    let mut code = node
+        .named_children(&mut cursor)
+        .filter(|child| !is_comment(*child));
+    match (code.next(), code.next()) {
+        (Some(only), None) => Some(only),
+        _ => None,
+    }
+}
+
+pub(crate) fn has_named_code_child(node: Node, is_comment: impl Fn(Node) -> bool) -> bool {
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
+        .any(|child| !is_comment(child))
+}
+
 pub(crate) fn has_parent_of_kind(node: Node, kind: &str) -> bool {
     node.parent().is_some_and(|parent| parent.kind() == kind)
 }

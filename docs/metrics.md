@@ -40,6 +40,7 @@ complexity.
 | [`swallowed_errors`](#swallowed_errors) | Swallowed errors | rule | | |
 | [`panicking_shortcuts`](#panicking_shortcuts) | Panicking shortcuts | rule | | |
 | [`stubs`](#stubs) | Stubs and placeholders | rule | | |
+| [`fake_implementations`](#fake_implementations) | Fake implementations | rule | | |
 | [`unreadable_code`](#unreadable_code) | Parse errors | built in | | |
 | [`suppression_problem`](#suppression_problem) | Suppression problems | built in | | |
 
@@ -742,6 +743,85 @@ rules.cpp:26: Error stubs report: unfinished code (throws "not implemented")
 - C++: a `throw` with a text that contains `not implemented` or `unimplemented`, in any case (Error).
 - Both: a comment with the word `TODO`, `FIXME`, `XXX` or `HACK`, in capital letters (Info). Comments in test code
   are not reported.
+
+### fake_implementations
+
+**What it finds:** a function that ignores its parameters and returns a constant. The function looks finished, but
+it does nothing with its input. This metric does not run on test code.
+
+**Example (Rust):**
+
+```rust
+pub struct Order {
+    pub items: Vec<u32>,
+}
+
+pub fn shipping_cost(order: &Order) -> u32 {
+    0
+}
+
+pub fn find_customer(id: u64) -> Option<String> {
+    None
+}
+
+pub fn default_weight(_order: &Order) -> u32 {
+    1
+}
+```
+
+```text
+src/stock.rs:5: Info fake_implementations stock::shipping_cost: returns a constant and ignores `order`
+src/stock.rs:9: Info fake_implementations stock::find_customer: returns a constant and ignores `id`
+```
+
+`default_weight` is not reported. The name `_order` tells that the function does not use the parameter on purpose.
+
+**Example (C++):**
+
+```cpp
+struct Shape {
+    virtual ~Shape() = default;
+    virtual int corners(int side) const { return 0; }
+};
+
+bool is_closed(const Shape& shape) { return true; }
+
+int count(int) { return 0; }
+```
+
+```text
+src/shapes.cpp:6: Info fake_implementations is_closed: returns a constant and ignores `shape`
+```
+
+`corners` is `virtual`, and the parameter of `count` has no name. Pierzu does not report them.
+
+**Patterns (all Info):** the body of the function is only one constant, and the function has a parameter with a
+name.
+
+| Rust | C++ |
+|---|---|
+| a literal (`0`, `0.5`, `""`, `'a'`, `true`) | `return` of a literal (`0`, `0.5`, `""`, `'a'`, `true`, `false`) |
+| `None`, `Ok(())`, `Ok` of a literal | `return nullptr;` |
+| `Vec::new()`, `String::new()`, `Default::default()`, `T::default()` | `return {};`, `return T{};` |
+| an empty struct `T {}` | |
+| each of these with `return` | |
+
+Not reported:
+
+- A parameter that does not count: `self` and `this`; in Rust, `_` and a name that starts with `_`; in C++, a
+  parameter without a name or with `[[maybe_unused]]`. A function with only such parameters is not reported.
+- Rust: a method of a trait (a default method or a method in `impl Trait for Type`), a `const fn`, an `extern`
+  function, a function with `#[allow(...)]` or `#[expect(...)]` of an `unused` lint, and a destructured parameter
+  (`(x, y): (i32, i32)`).
+- Rust: `default()` of a module (`config::default()`). `default()` of a type (`T::default()`) is a constant.
+- C++: a `virtual`, `override` or `final` method, a method of a class with a base class (it can override a
+  `virtual` method without `override`), a `constexpr` or `consteval` function, an explicit specialization
+  (`template <>`), and a function defined with its scope (`int Cart::count(int kind) const { ... }`). Its
+  declaration in the class can be `virtual`.
+- A negative number (`-1`), `Some(0)`, `T()`, an empty body, and a body with more than one statement.
+
+An interface often needs a function that returns a constant. If the constant is correct, write `_` before the name
+of the parameter (Rust), or remove the name (C++).
 
 ---
 

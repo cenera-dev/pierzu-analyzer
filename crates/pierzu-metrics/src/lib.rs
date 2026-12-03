@@ -6,6 +6,7 @@ mod construct_walk;
 mod coverage;
 mod cyclomatic_complexity;
 mod exact_clones;
+mod fake_implementations;
 mod file_length;
 mod function_length;
 mod lint_suppressions;
@@ -26,6 +27,7 @@ pub use cognitive_complexity::Cognitive;
 pub use coverage::Coverage;
 pub use cyclomatic_complexity::Cyclomatic;
 pub use exact_clones::ExactClones;
+pub use fake_implementations::FakeImplementations;
 pub use file_length::FileLength;
 pub use function_length::FunctionLength;
 pub use lint_suppressions::LintSuppressions;
@@ -55,6 +57,7 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(PanickingShortcuts),
         Box::new(RenamedClones),
         Box::new(Stubs),
+        Box::new(FakeImplementations),
     ]
 }
 
@@ -65,7 +68,7 @@ mod tests {
     #[test]
     fn metric_ids_are_distinct() {
         let metrics = all();
-        assert_eq!(metrics.len(), 14);
+        assert_eq!(metrics.len(), 15);
         let mut ids: Vec<&str> = metrics.iter().map(|metric| metric.id()).collect();
         ids.sort_unstable();
         ids.dedup();

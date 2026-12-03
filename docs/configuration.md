@@ -230,7 +230,7 @@ warn = 12
 ```
 
 ```text
-pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unsafe_code
+pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unsafe_code
 ```
 
 A `warn` above the `error`:

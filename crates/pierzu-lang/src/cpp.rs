@@ -1,6 +1,7 @@
 mod accepted_errors;
 mod accepted_forms;
 mod const_overload;
+mod constant_result;
 mod ignored_macro_uses;
 mod lexer;
 mod names;

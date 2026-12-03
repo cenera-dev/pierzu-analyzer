@@ -99,6 +99,28 @@ pub trait Syntax: Send + Sync {
     /// `...` is one (a Rust C-variadic is not counted). `source` is the file's text.
     fn parameters<'tree>(&self, function: Node<'tree>, source: &str) -> Vec<Node<'tree>>;
 
+    /// The name by which the body of a function is expected to read `parameter`, one of [`Syntax::parameters`].
+    /// `None` for a parameter without a name, a destructured one, and one marked unused on purpose (Rust `_`,
+    /// `_name`; C++ `[[maybe_unused]]`).
+    fn name_of_parameter_to_read<'source>(
+        &self,
+        parameter: Node,
+        source: &'source str,
+    ) -> Option<&'source str>;
+
+    /// Whether the body of `function` is one constant result and nothing else, which reads no parameter. Rust: a
+    /// literal, `None`, `Ok(())`, `Ok` of a literal, `Vec::new()`, `String::new()`, `T::default()` or an empty
+    /// `T {}`, with or without `return`. C++: `return` of a literal, `true`, `false`, `nullptr`, `{}` or `T{}`. A
+    /// negative number is not a literal here.
+    fn returns_only_a_constant(&self, function: Node, source: &str) -> bool;
+
+    /// Whether a constant result of `function` can have a reason outside the function. Other code sets its signature:
+    /// a Rust trait method or `extern` function; a C++ `virtual`, `override` or `final` method, a method of a class
+    /// with a base class, a member defined outside its class, an explicit specialization, `main`, or a function in
+    /// `extern "C"`. Or it runs at compile time (`const fn`, `constexpr`, `consteval`). Or the author allows it
+    /// (Rust `#[allow(unused_variables)]` on the function or its `impl` block).
+    fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool;
+
     /// The declaration of `function` (everything before its body, a `template <...>` header too), in a language
     /// where a function can have a const and a non-const overload (C++). `None` in other languages.
     fn const_declaration(&self, _function: Node, _source: &str) -> Option<ConstDeclaration> {

@@ -1,4 +1,5 @@
 mod attributes;
+mod constant_result;
 mod skipped_tests;
 mod suppressions;
 mod syntax;

@@ -35,6 +35,11 @@ fn function_length() {
 }
 
 #[test]
+fn fake_implementations() {
+    assert_fixtures_pass(pierzu_metrics::FakeImplementations);
+}
+
+#[test]
 fn file_length() {
     assert_fixtures_pass(pierzu_metrics::FileLength);
 }

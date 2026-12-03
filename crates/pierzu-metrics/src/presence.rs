@@ -43,7 +43,7 @@ pub(crate) fn file_findings(
 }
 
 /// One finding per match on `unit`, numbered among the matches with the same key.
-fn numbered_findings(
+pub(crate) fn numbered_findings(
     metric: &impl Metric,
     file: &AnalyzedFile,
     unit: &Unit,

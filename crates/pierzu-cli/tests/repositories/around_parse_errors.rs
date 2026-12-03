@@ -53,6 +53,30 @@ fn code_outside_functions_keeps_its_findings() {
 }
 
 #[test]
+fn a_parameter_read_in_unreadable_code_is_not_called_ignored() {
+    assert_findings(
+        "fake",
+        "src/a.cpp",
+        "int f(int x) {\n#define ENABLED \n    use(x);\n    return 0;\n}\n",
+        &[
+            ("file_length", 1),
+            ("function_length", 1),
+            ("unreadable_code", 2),
+        ],
+    );
+    assert_findings(
+        "fake-blanked",
+        "src/a.cpp",
+        "int f(R* r, int x) {\n    (r->*(event))(x);\n    return 0;\n}\n",
+        &[
+            ("function_length", 1),
+            ("parameter_count", 1),
+            ("unreadable_code", 2),
+        ],
+    );
+}
+
+#[test]
 fn metrics_of_the_whole_file_are_measured() {
     assert_findings(
         "whole-file",
@@ -623,10 +647,12 @@ fn blank_code_for_the_parser_counts_as_lines_of_code() {
         repo.write("src/a.cpp", code);
         let output = pierzu(&repo, &["check", ".", "--format", "json"]);
         let report: serde_json::Value = serde_json::from_str(&stdout(&output)).unwrap();
-        report["findings"][0]["message"]
-            .as_str()
-            .unwrap()
-            .to_owned()
+        let findings = report["findings"].as_array().unwrap();
+        let file_length = findings
+            .iter()
+            .find(|finding| finding["metric"] == "file_length")
+            .unwrap();
+        file_length["message"].as_str().unwrap().to_owned()
     };
     assert_eq!(length(qualifier), length("int a;\nint b;\nint c;\n"));
     assert_eq!(
@@ -744,7 +770,8 @@ auto l = [](S b = {}) { abort(); };\nint global = (abort(), 1);\n";
     );
 }
 
-const PRESENCE: [&str; 6] = [
+const PRESENCE: [&str; 7] = [
+    "fake_implementations",
     "lint_suppressions",
     "panicking_shortcuts",
     "skipped_tests",

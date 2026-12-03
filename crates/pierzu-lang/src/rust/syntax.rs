@@ -1,3 +1,4 @@
+use super::constant_result;
 use crate::walk::{child_of_kind, if_construct_kind};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
@@ -130,6 +131,22 @@ impl Syntax for RustSyntax {
             .collect()
     }
 
+    fn name_of_parameter_to_read<'source>(
+        &self,
+        parameter: Node,
+        source: &'source str,
+    ) -> Option<&'source str> {
+        constant_result::name_of_parameter_to_read(parameter, source)
+    }
+
+    fn returns_only_a_constant(&self, function: Node, source: &str) -> bool {
+        constant_result::returns_only_a_constant(function, source)
+    }
+
+    fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool {
+        constant_result::may_return_a_constant_on_purpose(function, source)
+    }
+
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "block"
     }
@@ -201,8 +218,10 @@ fn placeholder(kind: &str) -> Option<Placeholder> {
 }
 
 fn is_method(function: Node) -> bool {
-    function
-        .parent()
-        .and_then(|items| items.parent())
-        .is_some_and(|owner| matches!(owner.kind(), "impl_item" | "trait_item"))
+    owner_item(function).is_some_and(|owner| matches!(owner.kind(), "impl_item" | "trait_item"))
+}
+
+/// The item whose body holds `function`: an `impl`, a `trait`, a `mod`, or none for a top-level function.
+pub(super) fn owner_item(function: Node) -> Option<Node> {
+    function.parent().and_then(|items| items.parent())
 }
