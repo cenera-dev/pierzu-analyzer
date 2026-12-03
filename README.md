@@ -86,6 +86,28 @@ Start with the `Error` findings and the files with a low health. Fix a finding. 
 | [Known limits](docs/known-limits.md) | What this version cannot do yet. |
 | [Health score](docs/health-score.md) | How Pierzu calculates the 1–100 score. |
 
+## Work on Pierzu
+
+Run the checks of every change:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo run -q -p pierzu-cli -- check .
+```
+
+Fuzz the reading, the metrics and the comparison for one hour. The test changes the fixtures at random. It stops after five inputs that make
+Pierzu panic, and writes each of them to `target/tmp/fuzz-failures/`. If the process stops, `last-input` and `last-case`
+in that folder are the input that stopped it:
+
+```sh
+PIERZU_FUZZ_SECONDS=3600 cargo test --release -p pierzu-metrics --test fuzz -- --ignored fuzz --nocapture
+```
+
+Set `PIERZU_FUZZ_SEEDS` to a folder to add its Rust and C++ files to the fixtures. Set `PIERZU_FUZZ_SEED` to start at
+another seed.
+
 ## License
 
 See [LICENSE](LICENSE).
