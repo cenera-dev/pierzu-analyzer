@@ -55,10 +55,11 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 
 Pierzu does not compare files in Git LFS. Their code is not in Git. The report tells how many files it did not compare.
 A file that leaves Git LFS in your change is not compared either. Pierzu does not show its problems. After the merge,
-its problems are in the commit in common, and Pierzu does not show them as new. Pierzu finds a new or renamed file in Git LFS by
-the pointer in the Git index. Before you add a new file with `git add`, or a renamed file with `git mv` or `git add`, the
-index does not have it: Pierzu compares the file and shows its problems as new.
-Only the text and JSON reports give the number of files in Git LFS. The SARIF report does not give it.
+its problems are in the commit in common, and Pierzu does not show them as new. Pierzu finds a new or renamed file in
+Git LFS by the pointer in the Git index. `git mv` writes the pointer into the index. Before you add a new file, or a
+file that you renamed without `git mv`, with `git add`, the index does not have it: Pierzu compares the file and shows
+its problems as new. Only the text and JSON reports give the number of files in Git LFS. The SARIF report does not give
+it.
 
 ## Projects that you do not trust
 

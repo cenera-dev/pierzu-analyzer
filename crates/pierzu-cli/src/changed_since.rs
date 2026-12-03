@@ -126,9 +126,16 @@ impl<'a> StoredInGitLfs<'a> {
         pointers.map(|file| file.path().clone()).collect()
     }
 
-    fn with_pointers_of_index(&self, pointers_in_base: &[RepoPath]) -> PathsOnDisk {
+    /// Without the files over a limit in the base: that limit leaves them out, also when the index has a pointer now.
+    fn and_index_pointers(
+        &self,
+        pointers_in_base: &[RepoPath],
+        over_base_limit: &PathsOnDisk,
+    ) -> PathsOnDisk {
         let base = pointers_in_base.iter().map(RepoPath::as_str);
-        base.chain(self.index.iter().map(String::as_str)).collect()
+        let index = self.index.iter().map(String::as_str);
+        base.chain(index.filter(|path| !over_base_limit.contains(path)))
+            .collect()
     }
 }
 
@@ -147,7 +154,6 @@ fn sides(
     let base = load_project(base_root, config, &settings)?;
     let mut change = load_project(root, config, &settings)?;
     let pointers_in_base = stored_in_lfs.pointers_of_base(&base.files);
-    let stored_as_pointer = stored_in_lfs.with_pointers_of_index(&pointers_in_base);
     let base = analyze_loaded(base, config, None, |file| !stored_in_lfs.is_in_base(file));
     let base = Side::new(base, |_| false)?;
     let over_limit_in_base = base.analyzed.loaded.over_limit.clone();
@@ -158,6 +164,7 @@ fn sides(
     // counted as one.
     change.leave_out_over_limit(|file| others.has(&file.file));
     let over_base_limit: PathsOnDisk = over_limit_in_base.iter().map(|file| &file.file).collect();
+    let stored_as_pointer = stored_in_lfs.and_index_pointers(&pointers_in_base, &over_base_limit);
     let lfs_over_limit = change.leave_out_over_limit(|file| stored_as_pointer.has(&file.file));
     let over_limit_now = change
         .over_limit

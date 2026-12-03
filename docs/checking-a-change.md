@@ -150,8 +150,8 @@ The exit code is `3`. A reviewer makes sure that the new value is correct.
 
 Pierzu shows a changed value only when your change also changes production code. A change that corrects a test and
 changes no production code is not shown. A change to comments or white space only is not a change to production code.
-Pierzu compares each assertion with the assertion at the same position in the
-test. It compares the values only when the rest of the two assertions is the same.
+Pierzu compares each assertion with the assertion at the same position in the test. It compares the values only when the
+rest of the two assertions is the same.
 
 You keep the old price and remove the second assertion from the test instead:
 
@@ -317,9 +317,10 @@ measured 100% of the code lines
 The exit code is `0`. Pierzu does not analyze the two files, before or after your change. Pierzu does not show a problem
 in them. The JSON report gives the number in `comparison.files_in_git_lfs`.
 
-Pierzu finds a file in Git LFS by its pointer: in the commit in common, in the Git index, or in your working tree when Git
-did not download the file. Pierzu also does not compare a file in Git LFS that you rename with `git mv` or add with `git add`. If you move a file with
-findings into Git LFS, Pierzu shows it as `no_longer_analyzed`, and a person must look.
+Pierzu finds a file in Git LFS by its pointer: in the commit in common, in the Git index, or in your working tree when
+Git did not download the file. Pierzu also does not compare a file in Git LFS that you rename with `git mv` or add with
+`git add`. If you move a file with findings into Git LFS, Pierzu shows it as `no_longer_analyzed`, and a person must
+look.
 
 ### Files over a safety limit
 

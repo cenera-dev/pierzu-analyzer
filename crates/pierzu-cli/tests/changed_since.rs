@@ -469,6 +469,44 @@ fn a_file_in_lfs_over_a_limit_is_counted_as_in_lfs() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
 }
 
+/// As Git LFS stores a file: a pointer in the index, whatever the working tree has.
+fn store_as_pointer(sandbox: &Sandbox, path: &str) {
+    sandbox.write("pointer.txt", LFS_POINTER);
+    let blob = sandbox.git(&["hash-object", "-w", "pointer.txt"]);
+    let entry = format!("100644,{blob},{path}");
+    sandbox.git(&["update-index", "--add", "--cacheinfo", &entry]);
+}
+
+#[test]
+fn a_file_over_a_limit_with_a_pointer_in_the_index_is_counted_once() {
+    let sandbox = Sandbox::new(&[
+        ("a.rs", &too_deep("f")),
+        (
+            "b.rs",
+            "fn g() {}
+",
+        ),
+    ]);
+    store_as_pointer(&sandbox, "a.rs");
+    store_as_pointer(&sandbox, "added.rs");
+    sandbox.write("added.rs", &too_deep("h"));
+    let output = sandbox.check(&["--changed-since", "main"]);
+    let text = stdout(&output);
+    assert!(
+        text.contains(TOO_DEEP),
+        "over the limit of the base: {output:?}"
+    );
+    assert!(
+        text.contains(
+            "1 file in Git LFS not compared
+"
+        ),
+        "only the added file: {output:?}"
+    );
+    assert!(!text.contains("added.rs"), "{output:?}");
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+}
+
 #[test]
 fn a_file_of_another_repository_over_a_limit_is_not_named_nor_counted() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
@@ -526,10 +564,7 @@ fn files_in_lfs_that_git_downloaded_are_left_out_also_after_a_rename() {
     let sandbox = Sandbox::new(&[("a.rs", LFS_POINTER), ("b.rs", "fn f() {}\n")]);
     sandbox.git(&["mv", "a.rs", "renamed.rs"]);
     sandbox.write("renamed.rs", &function("f", COMPLEX));
-    sandbox.write("pointer.txt", LFS_POINTER);
-    let blob = sandbox.git(&["hash-object", "-w", "pointer.txt"]);
-    let entry = format!("100644,{blob},added.rs");
-    sandbox.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    store_as_pointer(&sandbox, "added.rs");
     sandbox.write("added.rs", &function("g", COMPLEX));
     let output = sandbox.check(&["--changed-since", "main"]);
     assert!(
