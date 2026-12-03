@@ -47,7 +47,7 @@ impl Metric for SwallowedErrors {
     }
 
     fn version(&self) -> u32 {
-        1
+        2
     }
 
     fn scope(&self) -> Scope {

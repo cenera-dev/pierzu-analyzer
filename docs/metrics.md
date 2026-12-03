@@ -761,6 +761,8 @@ Not reported:
 
 - `let _ = writeln!(...)` and other macros.
 - `let _guard = ...` (a named binding).
+- `let _ = parse("").expect_err("must fail");` and `let _ = parse("").unwrap_err();`. These calls stop the program
+  when there is no error, so they check the error.
 - A block with only a comment, for example `Err(_) => { /* the file can be missing */ }`. The comment tells why.
 
 ### panicking_shortcuts

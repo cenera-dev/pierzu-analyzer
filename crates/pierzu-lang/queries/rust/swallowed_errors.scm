@@ -1,5 +1,6 @@
 ; Swallowed errors. A macro call (`let _ = write!(..)`) is not a call: its result is opaque.
-; `.await` of a call is a call. A block holding only a comment is not empty: the comment documents why the error is ignored.
+; `.await` of a call is a call. `let _ = x.expect_err(..)` / `.unwrap_err()` panics when there is no error: a check, not a
+; swallowed error. A block holding only a comment is not empty: the comment documents why the error is ignored.
 
 ((let_declaration
   pattern: "_"
@@ -7,7 +8,8 @@
     (call_expression function: (_) @callee)
     (await_expression (call_expression function: (_) @callee))
     (parenthesized_expression (call_expression function: (_) @callee))
-  ]) @match
+  ]
+  (#not-match? @callee "\\.\\s*(expect_err|unwrap_err)$")) @match
   (#set! severity "Warning")
   (#set! message "`let _ =` discards the result of a call"))
 
