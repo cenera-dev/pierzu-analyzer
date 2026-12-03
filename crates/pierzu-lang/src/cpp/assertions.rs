@@ -37,6 +37,10 @@ const ASSERTION_NAMES: &[&str] = &[
     "SUEVE_FAIL",
     "SUEVE_ADD_FAILURE",
     "assert",
+    // The test says on purpose that it passes when it runs to its end.
+    "SUCCEED",
+    "GTEST_SUCCEED",
+    "SUEVE_SUCCEED",
 ];
 /// They end the program, so the test fails, as with Rust's `panic!`. Only free functions: `scope.exit()` is another
 /// function.

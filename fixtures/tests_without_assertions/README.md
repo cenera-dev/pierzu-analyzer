@@ -34,7 +34,8 @@ Presence rule, PerFile, **runs on test code only**. Rust (`.rs`) and C++ (`.cpp`
 
 ## Cases the rule decides
 
-- `SUCCEED()` is not an assertion (`edge/tests/tests_without_assertions_edge_cpp_cases.cpp`).
+- `SUCCEED()`, `GTEST_SUCCEED()` and `SUEVE_SUCCEED()` count as assertions: the test says on purpose that it passes
+  when it runs to its end (`negative/tests/tests_without_assertions_cpp_succeed.cpp`).
 - An assertion in a nested function or in a method of a local class does not count for the test around it.
 - A skipped test (`#[ignore]`, `DISABLED_`, `GTEST_SKIP()`, a hidden Catch2 tag, `doctest::skip()`) and a test with an
   empty body are not reported (`negative/`).

@@ -885,6 +885,15 @@ To correct the finding, add an assertion that checks the result. If the test has
 
 The finding points at the first line of the test: its first attribute (Rust) or its test macro (C++). To keep a test
 that checks nothing on purpose, put `// pierzu-ignore tests_without_assertions: <reason>` directly above that line.
+In a C++ test that only has to run to its end (for example, a test that only checks that the code compiles), you can
+also write `SUCCEED();` in the body:
+
+```cpp
+TEST(Shapes, Compiles) {
+    Rect rect{2, 3};
+    SUCCEED();
+}
+```
 
 **Tests:**
 
@@ -902,7 +911,8 @@ that checks nothing on purpose, put `// pierzu-ignore tests_without_assertions: 
   `CHECK`, `REQUIRE`, `STATIC_CHECK`, `STATIC_REQUIRE`, `BOOST_CHECK`, `BOOST_REQUIRE`, `BOOST_TEST`, `SUEVE_EXPECT_` or
   `SUEVE_ASSERT_`; `FAIL()`, `FAIL_CHECK()`, `GTEST_FAIL()`, `BOOST_FAIL()`, `BOOST_ERROR()`, `SUEVE_FAIL()`,
   `SUEVE_ADD_FAILURE()`; `assert`, `static_assert` and `throw`; a call of the function `abort`, `exit`, `terminate`,
-  `quick_exit` or `_Exit` (also with `std::`), because it ends the program. `SUCCEED()` is not an assertion.
+  `quick_exit` or `_Exit` (also with `std::`), because it ends the program; `SUCCEED()`, `GTEST_SUCCEED()` and
+  `SUEVE_SUCCEED()`, because the test says that it passes when it runs to its end.
 - Both: a call of a function whose name starts with the word `check`, `expect` or `verify` (for example
   `expect_sum(..)` or `CheckSum(..)`, but not `expected_sum(..)`); a call of a function or a macro of the same file
   whose code has an assertion, also through other functions and macros of the same file. A test is not such a
