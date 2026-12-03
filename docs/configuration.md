@@ -351,8 +351,9 @@ that Pierzu found. The line is not in the report when Pierzu finds none. The JSO
 Pierzu finds a macro when all these conditions are true:
 
 - Each `#define` of the name in the project has no arguments.
-- Each `#define` of the name is empty, or contains only `__declspec(...)` and `__attribute__((...))`. A comment after
-  them is permitted.
+- Each `#define` of the name is empty, or contains only `__declspec(...)`, `__attribute__((...))`, standard attributes
+  `[[...]]` and the calling conventions `__cdecl`, `__stdcall`, `__fastcall` and `__vectorcall`. A comment after them
+  is permitted. Examples: `#define MYLIB_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]`, `#define MYLIB_CALL __cdecl`.
 - The C++ code that you analyze uses the name. Generated files do not count.
 - The name is not `final`, `override`, `import` or `module`.
 

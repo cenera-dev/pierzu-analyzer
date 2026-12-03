@@ -2,13 +2,14 @@
 //! exports.
 
 use super::lexer::{Lexer, Token};
+use crate::ignored_macros::CALLING_CONVENTION_KEYWORDS;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct MacroDefinitions {
     /// Each defined name, and whether every one of its definitions in the file is an export mark: object-like, with
-    /// only `__declspec(...)` and `__attribute__((...))` in it, or nothing.
+    /// only `__declspec(...)`, `__attribute__((...))`, `[[...]]` and calling conventions in it, or nothing.
     pub(crate) only_export_marks: BTreeMap<String, bool>,
     /// The names in the code, outside the preprocessor lines, comments and literals.
     pub(crate) used_in_code: BTreeSet<String>,
@@ -76,37 +77,47 @@ fn definition(line: &str) -> Option<(String, bool)> {
     Some((directive[name].to_owned(), is_export_mark))
 }
 
-/// Whether the tokens are nothing, or only `__declspec(...)` and `__attribute__((...))`.
+/// Whether the tokens are nothing, or only `__declspec(...)`, `__attribute__((...))`, `[[...]]` and calling conventions.
 fn is_export_mark(text: &str, mut tokens: impl Iterator<Item = Token>) -> bool {
     loop {
-        let parentheses = match tokens.next() {
+        let (open, close, depth) = match tokens.next() {
             None => return true,
             Some(Token::Identifier(name)) => match &text[name] {
-                "__declspec" => 1,
-                "__attribute__" => 2,
+                "__declspec" => ('(', ')', 1),
+                "__attribute__" => ('(', ')', 2),
+                word if CALLING_CONVENTION_KEYWORDS.contains(&word) => continue,
                 _ => return false,
             },
+            Some(Token::Punctuation('[')) => ('[', ']', 2),
             Some(_) => return false,
         };
-        if !opens(&mut tokens, parentheses) || !closes(&mut tokens, parentheses) {
+        let already_open = usize::from(open == '[');
+        if !opens(&mut tokens, open, depth - already_open)
+            || !closes(&mut tokens, open, close, depth)
+        {
             return false;
         }
     }
 }
 
-fn opens(tokens: &mut impl Iterator<Item = Token>, count: usize) -> bool {
-    (0..count).all(|_| tokens.next() == Some(Token::Punctuation('(')))
+fn opens(tokens: &mut impl Iterator<Item = Token>, open: char, count: usize) -> bool {
+    (0..count).all(|_| tokens.next() == Some(Token::Punctuation(open)))
 }
 
-/// Reads up to the `)` that closes the first of the `open` ones already read.
-fn closes(tokens: &mut impl Iterator<Item = Token>, mut open: usize) -> bool {
+/// Reads up to the `close` that ends the first of the `open` ones already read.
+fn closes(
+    tokens: &mut impl Iterator<Item = Token>,
+    open: char,
+    close: char,
+    mut depth: usize,
+) -> bool {
     for token in tokens {
         match token {
-            Token::Punctuation('(') => open += 1,
-            Token::Punctuation(')') => open -= 1,
+            Token::Punctuation(c) if c == open => depth += 1,
+            Token::Punctuation(c) if c == close => depth -= 1,
             _ => {}
         }
-        if open == 0 {
+        if depth == 0 {
             return true;
         }
     }
@@ -153,6 +164,30 @@ mod tests {
     }
 
     #[test]
+    fn standard_attributes_and_calling_conventions_are_export_marks() {
+        let source = "#define BRACKETS [[gnu::visibility(\"default\")]]
+                      #define NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+                      #define TWO [[nodiscard]] [[deprecated(\"use g\")]]
+                      #define CALL __cdecl
+                      #define FAST __fastcall
+                      #define MIXED __declspec(dllexport) __stdcall
+                      #define VECTOR [[nodiscard]] __vectorcall
+";
+        assert_eq!(
+            only_export_marks(source),
+            marks(&[
+                ("BRACKETS", true),
+                ("CALL", true),
+                ("FAST", true),
+                ("MIXED", true),
+                ("NO_UNIQUE_ADDRESS", true),
+                ("TWO", true),
+                ("VECTOR", true),
+            ])
+        );
+    }
+
+    #[test]
     fn every_definition_of_a_name_must_be_an_export_mark() {
         let source = "#if defined(_WIN32)\n\
                       #define API __declspec(dllexport)\n\
@@ -183,7 +218,10 @@ mod tests {
             "#define BARE __declspec",
             "#define ONE_PARENTHESIS __attribute__(used)",
             "#define AFTER __declspec(dllexport) static",
-            "#define BRACKETS [[gnu::visibility(\"default\")]]",
+            "#define HALF_BRACKETS [[nodiscard]",
+            "#define ONE_BRACKET [nodiscard]",
+            "#define INDEX [[nodiscard]][0]",
+            "#define LOOKALIKE _cdecl",
         ] {
             let definitions = only_export_marks(line);
             assert_eq!(definitions.len(), 1, "{line}");

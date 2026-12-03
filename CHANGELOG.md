@@ -95,7 +95,8 @@ Pierzu reads more valid C++ code. Each of these was a parse error before:
 
 - export macros that you list in `ignored_macros` in `pierzu.toml`, for example `MYLIB_API`;
 - export macros that the project defines, for example `#define MYLIB_API __declspec(dllexport)`. Pierzu finds them by
-  itself. You do not list them in `ignored_macros`;
+  itself. You do not list them in `ignored_macros`. A macro defined as a standard attribute or a calling convention
+  is also found, for example `#define MYLIB_NO_UNIQUE_ADDRESS [[no_unique_address]]` and `#define MYLIB_CALL __cdecl`;
 - the Windows and Vulkan calling conventions, for example `WINAPI`, `CALLBACK` and `VKAPI_CALL`, in every project;
 - default arguments in braces (`= {}`) and deleted functions;
 - functions that return an array;

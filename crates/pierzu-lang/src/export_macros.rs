@@ -78,9 +78,9 @@ impl ProjectMacros {
         self
     }
 
-    /// In name order, the object-like macros that every `#define` of the project defines as nothing,
-    /// `__declspec(...)` or `__attribute__((...))`, and that the analyzed code here or in one of `also_used_in` uses,
-    /// without the names of `configured`.
+    /// In name order, the object-like macros that every `#define` of the project defines as nothing, `__declspec(...)`,
+    /// `__attribute__((...))`, `[[...]]` or calling conventions, and that the analyzed code here or in one of
+    /// `also_used_in` uses, without the names of `configured`.
     pub fn export_macros(
         &self,
         also_used_in: &[&ProjectMacros],

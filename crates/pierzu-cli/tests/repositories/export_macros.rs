@@ -118,6 +118,38 @@ fn a_file_over_the_size_limit_does_not_stop_the_search() {
     assert_eq!(findings, READ);
 }
 
+const ATTRIBUTE_AND_CALL_HEADER: &str = "\
+#include <cstdint>
+#include <cstdlib>
+#if defined(_MSC_VER)
+#  define MYLIB_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#  define MYLIB_CALL __cdecl
+#else
+#  define MYLIB_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#  define MYLIB_CALL
+#endif
+struct Empty {};
+typedef std::uint64_t(MYLIB_CALL* mylib_callback)(void* instance, int value);
+std::uint64_t MYLIB_CALL mylib_call(mylib_callback callback);
+class Holder {
+public:
+    void run() {
+        abort();
+    }
+private:
+    MYLIB_NO_UNIQUE_ADDRESS Empty _empty;
+};
+";
+
+#[test]
+fn standard_attributes_and_calling_conventions_are_found() {
+    let repo = TempRepo::new("export-macros-attributes");
+    repo.write("include/mylib/holder.h", ATTRIBUTE_AND_CALL_HEADER);
+    let (found, findings) = found_and_findings(&repo, ".");
+    assert_eq!(found, ["MYLIB_CALL", "MYLIB_NO_UNIQUE_ADDRESS"]);
+    assert_eq!(findings, ["16 panicking_shortcuts"]);
+}
+
 #[test]
 fn without_any_found_the_reports_name_none() {
     let repo = TempRepo::new("export-macros-none");

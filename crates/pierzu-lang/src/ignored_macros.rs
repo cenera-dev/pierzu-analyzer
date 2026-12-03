@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-/// Read like listed names in every project: the calling conventions of the Windows and Vulkan headers, and the compiler
-/// words behind them, which the parser cannot read in a member declaration.
+/// Read like listed names in every project, with [`CALLING_CONVENTION_KEYWORDS`]: the calling conventions of the Windows
+/// and Vulkan headers, which the parser cannot read in a member declaration.
 const BUILT_IN_MACROS: &[&str] = &[
     "APIENTRY",
     "APIPRIVATE",
@@ -15,11 +15,11 @@ const BUILT_IN_MACROS: &[&str] = &[
     "VKAPI_CALL",
     "VKAPI_PTR",
     "WINAPI",
-    "__cdecl",
-    "__fastcall",
-    "__stdcall",
-    "__vectorcall",
 ];
+
+/// The compiler words behind the calling conventions.
+pub(crate) const CALLING_CONVENTION_KEYWORDS: &[&str] =
+    &["__cdecl", "__fastcall", "__stdcall", "__vectorcall"];
 
 #[derive(Debug, Clone)]
 pub struct IgnoredMacros {
@@ -31,14 +31,14 @@ pub struct IgnoredMacros {
 impl Default for IgnoredMacros {
     fn default() -> Self {
         Self {
-            names: BUILT_IN_MACROS.iter().copied().map(String::from).collect(),
+            names: built_in_names().map(String::from).collect(),
             found: Vec::new(),
         }
     }
 }
 
 impl IgnoredMacros {
-    /// These names and [`BUILT_IN_MACROS`]. Fails on a name that is not a plain ASCII identifier, or is a C++ keyword.
+    /// These names and the built-in ones. Fails on a name that is not a plain ASCII identifier, or is a C++ keyword.
     pub fn new(names: impl IntoIterator<Item = String>) -> Result<Self, String> {
         let mut macros = Self::default();
         for name in names {
@@ -74,6 +74,13 @@ impl IgnoredMacros {
     pub(crate) fn is_macro_name(name: &str) -> bool {
         is_plain_identifier(name) && !KEYWORDS.contains(&name)
     }
+}
+
+fn built_in_names() -> impl Iterator<Item = &'static str> {
+    BUILT_IN_MACROS
+        .iter()
+        .chain(CALLING_CONVENTION_KEYWORDS)
+        .copied()
 }
 
 /// Fails on a name that is not a plain ASCII identifier.
@@ -234,7 +241,7 @@ mod tests {
     fn built_in_names_are_always_read_and_can_also_be_listed() {
         let listed = IgnoredMacros::new(["WINAPI".to_owned(), "API".to_owned()]).unwrap();
         for macros in [IgnoredMacros::default(), listed.clone()] {
-            for &name in BUILT_IN_MACROS {
+            for name in built_in_names() {
                 assert!(macros.contains(name), "{name}");
                 assert!(IgnoredMacros::is_macro_name(name), "{name}");
             }
