@@ -69,9 +69,10 @@ The new metrics have the severity `Info`. Thus they do not change the health sco
 - `fake_implementations`: a function that ignores its parameters and returns a constant. A C++ member function that is
   defined outside its class is reported when Pierzu finds the class.
 - `tests_without_assertions`: a test that has code but no assertion. In C++, `SUCCEED()`, `GTEST_SUCCEED()` and
-  `SUEVE_SUCCEED()` count as an assertion.
-- `reimplemented_helpers`: a new function that is almost a copy of a function that the project already has. Only a
-  check with `--changed-since` gives this finding.
+  `SUEVE_SUCCEED()` count as an assertion, and so do the failure calls of sueve's own tests (`report_failure`).
+- `reimplemented_helpers`: a new function that is almost a copy of a function that the project already has (75% or
+  more). Pierzu compares the two functions with their local variables, parameters and type names renamed. Called
+  functions, fields and enum values must be the same. Only a check with `--changed-since` gives this finding.
 
 ### Rule changes that change scores
 
@@ -82,7 +83,12 @@ Update your thresholds or your expectations after these changes:
 - `renamed_clones` has the severity `Info` instead of `Warning`. It does not cost points any more.
 - `exact_clones`: the `const` and non-`const` overloads of a C++ function are not clones.
 - `unsafe_code`: the C++ `const_cast` in a non-`const` overload that calls the `const` overload of the same name is not
-  reported. A C++ `static_cast` to a floating-point type and a Rust `as f32` or `as f64` are not reported.
+  reported. A C++ `static_cast` to a floating-point type is not reported. A Rust `as` cast is reported only to an
+  integer type of 32 bits or less. Rust `unsafe` code with a `// SAFETY:` comment directly above it has the severity
+  `Info` instead of `Warning`.
+- `swallowed_errors`: `let _ = x.expect_err(..)` and `let _ = x.unwrap_err()` are not reported. They stop the program
+  when there is no error, so they check something.
+- `lint_suppressions`: a `NOLINT` comment inside a multi-line `#define` is not counted.
 - `skipped_tests`: each test of a Google Test suite that `DISABLED_` switches off is reported as skipped.
 - A parse error no longer skips the whole file. Pierzu measures the code around it: the other functions, the code
   outside functions, the length of the file and of the function, the parameters and the readable statements of the
@@ -111,7 +117,8 @@ Pierzu reads more valid C++ code. Each of these was a parse error before:
 - a namespace opened in two preprocessor branches and closed one time;
 - an enum whose values come from a list macro, and a list macro of `case` labels;
 - a cast to the type of a `decltype`;
-- a macro call without a semicolon at file or namespace scope.
+- a macro call without a semicolon at file or namespace scope;
+- a block comment inside a multi-line `#define`, and an `#undef` line between the values of an enum.
 
 ### Reading Rust
 
