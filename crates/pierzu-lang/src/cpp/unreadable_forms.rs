@@ -102,22 +102,31 @@ enum Step {
 struct Code<'a> {
     source: &'a str,
     tokens: Vec<(Token, Range<usize>)>,
+    /// The preprocessor lines, which are no tokens.
+    directives: Vec<Range<usize>>,
 }
 
 impl<'a> Code<'a> {
     fn new(source: &'a str) -> Self {
         let mut lexer = Lexer::new(source);
-        let mut tokens = Vec::new();
+        let (mut tokens, mut directives) = (Vec::new(), Vec::new());
         loop {
             let start = lexer.position();
             let Some(token) = lexer.next() else {
                 break;
             };
+            let bytes = start..lexer.position();
             if token != Token::Space {
-                tokens.push((token, start..lexer.position()));
+                tokens.push((token, bytes));
+            } else if source[start..].starts_with(['#', '%']) {
+                directives.push(bytes);
             }
         }
-        Self { source, tokens }
+        Self {
+            source,
+            tokens,
+            directives,
+        }
     }
 
     /// The tokens between `;` and braces; the braces of a default argument do not end its statement.
@@ -739,6 +748,31 @@ mod tests {
         let source = "struct S {};\ntemplate <class T> struct V {};\nextern int V<int S::*>::*q;";
         let blanked = "struct S {};\ntemplate <class T> struct V {};\nextern int _____________*q;";
         assert_read(source, blanked);
+    }
+
+    #[test]
+    fn a_block_comment_inside_a_long_define_is_read_as_blank_space() {
+        let sources = [
+            "#define REGISTER(a) \\\n  int a; \\\n  /* NOLINTNEXTLINE(x) */ \\\n  static int b\nint f() { return 1; }\n",
+            "#define SUM \\\n  1 /* first */ + 2\nint g() { return SUM; }\n",
+        ];
+        for source in sources {
+            let comment = &source[source.find("/*").unwrap()..source.find("*/").unwrap() + 2];
+            let blanked = source.replace(comment, &"_".repeat(comment.len()));
+            assert_read(source, &blanked);
+        }
+    }
+
+    #[test]
+    fn a_comment_that_ends_a_long_define_or_spans_lines_stays() {
+        for source in [
+            "#define A \\\n  1 /* last */\nint f() { return A; }\n",
+            "#define B \\\n  1 /* two\n  lines */ + 2\nint f() { return B; }\n",
+            "#define C \\\n  1 // note \\\n  + 2\nint f() { return C; }\n",
+            "#define D \\\n  1 /* two\n  lines */ + 2 /* NOLINT(x) */ + 3\nint f() { return D; }\n",
+        ] {
+            assert!(parse(source).blanked_code().is_empty(), "{source}");
+        }
     }
 
     #[test]

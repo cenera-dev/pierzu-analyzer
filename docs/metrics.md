@@ -677,6 +677,9 @@ rules.cpp:7: Warning lint_suppressions rules.cpp: `bugprone-narrowing-conversion
 - C++ (all Warning): `#pragma warning(disable: ...)`, `#pragma warning(suppress: ...)`,
   `#pragma GCC diagnostic ignored "..."`, `#pragma clang diagnostic ignored "..."`, `_Pragma(...)`, `__pragma(...)`,
   and `NOLINT`, `NOLINTNEXTLINE`, `NOLINTBEGIN` comments.
+- C++: Pierzu does not count a `/* NOLINT... */` comment in a `#define` of more than one line when the parser can read
+  the macro only without the comment. Pierzu then reads that comment as blank space. See
+  [Known limits](known-limits.md#c).
 
 ### skipped_tests
 

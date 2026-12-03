@@ -1,7 +1,7 @@
 //! Forms that stand on lines of their own between preprocessor directives.
 
 use super::{Code, MOST_TOKENS_BACK};
-use crate::cpp::lexer::Token;
+use crate::cpp::lexer::{Lexer, Token, without_splices_at_end};
 use std::ops::{Range, RangeInclusive};
 
 /// The lines of a source, to find the line of a byte and read a preprocessor line.
@@ -84,7 +84,57 @@ impl Code<'_> {
         let lines = Lines::new(self.source);
         let mut forms = self.extern_c_guards(&lines);
         forms.extend(self.namespaces_opened_in_two_branches(&lines, errors));
+        forms.extend(self.comments_inside_long_defines(errors));
         forms
+    }
+
+    /// The block comments on one line inside a `#define` of more than one line with one of the `errors`, before more of
+    /// its text: the grammar ends the directive at such a comment and reads the rest of the macro as code. One form each.
+    fn comments_inside_long_defines(&self, errors: &[Range<usize>]) -> Vec<Vec<Range<usize>>> {
+        let has_error = |directive: &&Range<usize>| {
+            errors
+                .iter()
+                .any(|error| error.start <= directive.end && error.end >= directive.start)
+        };
+        self.directives
+            .iter()
+            .filter(|directive| is_continued(&self.source[(*directive).clone()]))
+            .filter(has_error)
+            .flat_map(|directive| self.comments_before_more_text(directive.clone()))
+            .collect()
+    }
+
+    /// Nothing after a comment on more than one line or a `//` comment, which the grammar does not read as one directive
+    /// either; nothing in a directive other than `#define`.
+    fn comments_before_more_text(&self, directive: Range<usize>) -> Vec<Vec<Range<usize>>> {
+        let marker = if self.source[directive.start..].starts_with('#') {
+            1
+        } else {
+            2
+        };
+        let body_start = directive.start + marker;
+        let body = &self.source[body_start..directive.end];
+        let mut lexer = Lexer::new(body);
+        let keyword = lexer.find(|token| *token != Token::Space);
+        if !matches!(&keyword, Some(Token::Identifier(word)) if lexer.word(word) == "define") {
+            return Vec::new();
+        }
+        let (mut comments, mut before_more_text) = (Vec::new(), Vec::new());
+        loop {
+            let start = lexer.position();
+            let Some(token) = lexer.next() else {
+                return before_more_text;
+            };
+            let text = without_splices_at_end(&body[start..lexer.position()]);
+            if token != Token::Space {
+                before_more_text.append(&mut comments);
+            } else if text.starts_with("//") || (text.starts_with("/*") && text.contains('\n')) {
+                return before_more_text;
+            } else if text.starts_with("/*") {
+                let comment = body_start + start..body_start + start + text.len();
+                comments.push(vec![comment]);
+            }
+        }
     }
 
     /// The guard of a C header, whose `extern "C" {` and `}` stand in two `#ifdef __cplusplus` blocks, which the grammar
@@ -231,4 +281,8 @@ impl Code<'_> {
             && &self.source[self.tokens[start + 1].1.clone()] == "\"C\"";
         (self.is_word(start, &["extern"]) && is_c).then_some(start..=brace)
     }
+}
+
+fn is_continued(directive: &str) -> bool {
+    directive.contains("\\\n") || directive.contains("\\\r\n")
 }
