@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 pierzu-config.workspace = true
 pierzu-core.workspace = true
+pierzu-git.workspace = true
 pierzu-lang.workspace = true
 pierzu-metrics.workspace = true
 serde.workspace = true

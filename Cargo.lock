@@ -448,6 +448,7 @@ version = "0.2.0-rc.4"
 dependencies = [
  "pierzu-config",
  "pierzu-core",
+ "pierzu-git",
  "pierzu-lang",
  "pierzu-metrics",
  "serde",
