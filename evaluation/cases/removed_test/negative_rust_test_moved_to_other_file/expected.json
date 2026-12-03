@@ -1,0 +1,5 @@
+{
+  "check": "removed_test",
+  "description": "A test moves from the module to tests/ under the same name.",
+  "expected": []
+}

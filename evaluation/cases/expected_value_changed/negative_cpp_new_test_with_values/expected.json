@@ -1,0 +1,5 @@
+{
+  "check": "expected_value_changed",
+  "description": "A new test with literal values is added together with code.",
+  "expected": []
+}

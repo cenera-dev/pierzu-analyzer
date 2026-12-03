@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A cleanup step drops the result of remove_file with let _ =.",
+  "expected": [
+    {
+      "file": "src/cleanup.rs",
+      "first_line": 8,
+      "last_line": 8
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A TEST_F body runs the code under test without an EXPECT.",
+  "expected": [
+    {
+      "file": "tests/cart_test.cpp",
+      "first_line": 20,
+      "last_line": 20
+    }
+  ]
+}

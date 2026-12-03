@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "sync_all().ok(); throws away an I/O error.",
+  "expected": [
+    {
+      "file": "src/journal.rs",
+      "first_line": 6,
+      "last_line": 6
+    }
+  ]
+}

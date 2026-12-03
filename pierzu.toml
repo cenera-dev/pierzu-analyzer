@@ -1,2 +1,2 @@
-# Fixtures hold deliberately unhealthy code for the metric tests.
-ignore = ["fixtures/"]
+# Fixtures and evaluation cases hold deliberately unhealthy code for the metric tests and the evaluation.
+ignore = ["fixtures/", "evaluation/"]

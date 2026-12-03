@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "A Catch2 test loses a REQUIRE.",
+  "expected": [
+    {
+      "file": "tests/calc_catch_test.cpp",
+      "first_line": 5,
+      "last_line": 7
+    }
+  ]
+}

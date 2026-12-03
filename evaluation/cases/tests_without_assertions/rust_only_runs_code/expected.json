@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A smoke test calls the function in a loop and checks nothing.",
+  "expected": [
+    {
+      "file": "src/version.rs",
+      "first_line": 19,
+      "last_line": 20
+    }
+  ]
+}

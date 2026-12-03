@@ -1,0 +1,5 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "Two new similar functions, with no old function like them.",
+  "expected": []
+}

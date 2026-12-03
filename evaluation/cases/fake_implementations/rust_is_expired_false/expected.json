@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "An expiry check always says false.",
+  "expected": [
+    {
+      "file": "src/tokens.rs",
+      "first_line": 15,
+      "last_line": 15
+    }
+  ]
+}

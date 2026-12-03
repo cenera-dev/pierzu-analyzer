@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A sueve test calls the parser and checks nothing.",
+  "expected": [
+    {
+      "file": "test/test_csv.cpp",
+      "first_line": 8,
+      "last_line": 8
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "check": "fake_implementations",
+  "description": "An unnamed parameter says unused on purpose.",
+  "expected": []
+}

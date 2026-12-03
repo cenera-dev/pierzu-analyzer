@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new evaluator leaves the minus operator unimplemented!().",
+  "expected": [
+    {
+      "file": "src/parser.rs",
+      "first_line": 20,
+      "last_line": 31
+    }
+  ]
+}

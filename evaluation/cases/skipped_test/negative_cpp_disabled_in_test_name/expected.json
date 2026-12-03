@@ -1,0 +1,5 @@
+{
+  "check": "skipped_test",
+  "description": "A test about a disabled feature has \"Disabled\" in its name.",
+  "expected": []
+}

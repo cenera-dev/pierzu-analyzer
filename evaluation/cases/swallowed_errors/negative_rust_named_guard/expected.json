@@ -1,0 +1,5 @@
+{
+  "check": "swallowed_errors",
+  "description": "let _guard = mutex.lock() keeps the guard; nothing is discarded.",
+  "expected": []
+}

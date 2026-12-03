@@ -1,0 +1,5 @@
+{
+  "check": "skipped_test",
+  "description": "The change runs a test that was ignored before.",
+  "expected": []
+}

@@ -1,0 +1,5 @@
+{
+  "check": "stubs",
+  "description": "An exception text \"operation not permitted\" is not a stub.",
+  "expected": []
+}

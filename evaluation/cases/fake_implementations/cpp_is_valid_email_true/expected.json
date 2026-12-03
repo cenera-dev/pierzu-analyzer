@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "An e-mail check returns true and ignores the text.",
+  "expected": [
+    {
+      "file": "src/account.cpp",
+      "first_line": 8,
+      "last_line": 8
+    }
+  ]
+}

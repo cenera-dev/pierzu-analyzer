@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A compression option throws std::logic_error(\"Not implemented yet\").",
+  "expected": [
+    {
+      "file": "src/archive.cpp",
+      "first_line": 7,
+      "last_line": 11
+    }
+  ]
+}

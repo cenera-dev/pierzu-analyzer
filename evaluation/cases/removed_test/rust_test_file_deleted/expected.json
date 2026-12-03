@@ -1,0 +1,12 @@
+{
+  "check": "removed_test",
+  "description": "An integration test file is deleted.",
+  "deleted": [
+    "tests/reserve.rs"
+  ],
+  "expected": [
+    {
+      "file": "tests/reserve.rs"
+    }
+  ]
+}

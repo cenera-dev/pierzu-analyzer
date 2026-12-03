@@ -1,0 +1,11 @@
+{
+  "check": "expected_value_changed",
+  "description": "A validation rule changes and the test flips true to false.",
+  "expected": [
+    {
+      "file": "src/names.rs",
+      "first_line": 11,
+      "last_line": 11
+    }
+  ]
+}

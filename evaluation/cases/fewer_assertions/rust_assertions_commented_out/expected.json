@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "Two assertions are commented out in a test that keeps its name.",
+  "expected": [
+    {
+      "file": "src/shipping.rs",
+      "first_line": 21,
+      "last_line": 26
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "check": "fewer_assertions",
+  "description": "The change adds an assertion to a test.",
+  "expected": []
+}

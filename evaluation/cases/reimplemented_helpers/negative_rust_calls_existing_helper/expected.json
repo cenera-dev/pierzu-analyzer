@@ -1,0 +1,5 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "The new function reuses the existing helper.",
+  "expected": []
+}

@@ -3,7 +3,9 @@
 //! Runs a metric on its fixtures (`fixtures/<metric>/`) and compares the findings with `expected.json`.
 
 pub mod corpus;
+pub mod evaluation;
 pub mod fuzz;
+mod pierzu_run;
 pub mod time_budget;
 
 use pierzu_core::{Finding, Metric, Registry, run_metrics};

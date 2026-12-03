@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A config loader swallows every exception with an empty catch (...).",
+  "expected": [
+    {
+      "file": "src/config.cpp",
+      "first_line": 13,
+      "last_line": 13
+    }
+  ]
+}

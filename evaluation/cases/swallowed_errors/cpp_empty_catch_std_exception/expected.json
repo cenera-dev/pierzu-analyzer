@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A parser ignores std::exception in an empty catch block.",
+  "expected": [
+    {
+      "file": "src/numbers.cpp",
+      "first_line": 25,
+      "last_line": 25
+    }
+  ]
+}

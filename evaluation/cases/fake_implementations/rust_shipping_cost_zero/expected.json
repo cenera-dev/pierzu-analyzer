@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "Shipping cost returns 0 and ignores the order.",
+  "expected": [
+    {
+      "file": "src/orders.rs",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

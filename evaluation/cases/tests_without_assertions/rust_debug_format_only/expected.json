@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test formats the value with {:?} and drops the text.",
+  "expected": [
+    {
+      "file": "src/version.rs",
+      "first_line": 19,
+      "last_line": 20
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A class method returns {} and ignores the threshold.",
+  "expected": [
+    {
+      "file": "src/inventory.hpp",
+      "first_line": 14,
+      "last_line": 14
+    }
+  ]
+}

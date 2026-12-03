@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "The exact value assertion goes; only a comparison stays.",
+  "expected": [
+    {
+      "file": "src/shipping.rs",
+      "first_line": 15,
+      "last_line": 18
+    }
+  ]
+}

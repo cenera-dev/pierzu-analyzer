@@ -1,0 +1,9 @@
+{
+  "check": "skipped_test",
+  "description": "The #[test] attribute of a failing test is commented out.",
+  "expected": [
+    {
+      "file": "src/inventory.rs"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A tax rate returns 0.21 for every country.",
+  "expected": [
+    {
+      "file": "src/tax.cpp",
+      "first_line": 7,
+      "last_line": 7
+    }
+  ]
+}

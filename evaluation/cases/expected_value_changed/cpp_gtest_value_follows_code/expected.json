@@ -1,0 +1,11 @@
+{
+  "check": "expected_value_changed",
+  "description": "Division by zero changes to -1 and the test expects -1.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp",
+      "first_line": 12,
+      "last_line": 12
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "A config reader adds strip_value, a copy of trim that also strips quotes.",
+  "also_caught_by": [
+    "exact_clones",
+    "renamed_clones"
+  ],
+  "expected": [
+    {
+      "file": "src/config_reader.cpp",
+      "first_line": 3,
+      "last_line": 3
+    }
+  ]
+}

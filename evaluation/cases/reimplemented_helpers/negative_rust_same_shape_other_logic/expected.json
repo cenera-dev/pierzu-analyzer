@@ -1,0 +1,5 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "A new function with a loop and a match like an old one, but other logic.",
+  "expected": []
+}

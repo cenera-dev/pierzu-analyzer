@@ -8,8 +8,12 @@
 //!
 //! `pierzu-harness time-budget`: builds Pierzu in release mode and checks that it stays within its time budget on a
 //! generated C++ project.
+//!
+//! `pierzu-harness evaluate <evaluation folder> <report.html> [project folder...]`: measures each check on the planted
+//! cases and on the projects, and writes the report.
 
 use pierzu_harness::corpus::{self, Build};
+use pierzu_harness::evaluation;
 use pierzu_harness::fuzz::{Fuzz, Length, fuzz};
 use pierzu_harness::{CHECKED_LANGUAGES, check_fixture, time_budget};
 use std::path::{Path, PathBuf};
@@ -18,7 +22,8 @@ use std::process::ExitCode;
 const USAGE_ERROR: u8 = 2;
 const USAGE: &str = concat!(
     "usage: pierzu-harness fixtures [dir] | corpus <folder>... ",
-    "| fuzz [--seconds N] [--first-seed N] [--seeds <folder>] | time-budget"
+    "| fuzz [--seconds N] [--first-seed N] [--seeds <folder>] | time-budget ",
+    "| evaluate <evaluation folder> <report.html> [project folder...]"
 );
 
 fn main() -> ExitCode {
@@ -34,6 +39,7 @@ fn main() -> ExitCode {
             None => usage_error(),
         },
         (Some("time-budget"), []) => check_time_budget(),
+        (Some("evaluate"), [cases, report, projects @ ..]) => evaluate(cases, report, projects),
         _ => usage_error(),
     }
 }
@@ -140,6 +146,28 @@ fn measure_corpus(folders: &[PathBuf]) -> ExitCode {
         println!("\nFAIL {failure}");
     }
     exit_code(!result.failures.is_empty())
+}
+
+fn evaluate(evaluation_folder: &Path, report: &Path, projects: &[PathBuf]) -> ExitCode {
+    let work = evaluation::default_work_folder();
+    let evaluation = corpus::build_pierzu(Build::Release)
+        .and_then(|pierzu| evaluation::run(&pierzu, evaluation_folder, &work, projects));
+    let evaluation = match evaluation {
+        Ok(evaluation) => evaluation,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(USAGE_ERROR);
+        }
+    };
+    if let Err(error) = std::fs::write(report, evaluation.html()) {
+        eprintln!("{}: {error}", report.display());
+        return ExitCode::from(USAGE_ERROR);
+    }
+    print!("{}", evaluation.summary());
+    for failure in &evaluation.failures {
+        println!("\nFAIL {failure}");
+    }
+    exit_code(!evaluation.failures.is_empty())
 }
 
 fn exit_code(failed: bool) -> ExitCode {

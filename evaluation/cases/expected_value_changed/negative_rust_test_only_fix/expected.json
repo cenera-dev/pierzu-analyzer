@@ -1,0 +1,5 @@
+{
+  "check": "expected_value_changed",
+  "description": "A wrong expected value is corrected; no production code changes.",
+  "expected": []
+}

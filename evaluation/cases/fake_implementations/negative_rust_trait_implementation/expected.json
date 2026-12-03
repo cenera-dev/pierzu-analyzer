@@ -1,0 +1,5 @@
+{
+  "check": "fake_implementations",
+  "description": "A trait implementation may return a constant.",
+  "expected": []
+}

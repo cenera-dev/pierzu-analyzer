@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test calls a helper of the same file that only prints.",
+  "expected": [
+    {
+      "file": "src/version.rs",
+      "first_line": 26,
+      "last_line": 27
+    }
+  ]
+}

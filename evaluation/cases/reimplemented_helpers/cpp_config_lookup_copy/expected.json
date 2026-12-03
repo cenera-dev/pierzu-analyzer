@@ -1,0 +1,15 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "A new lookup_setting repeats find_config_value with a default value.",
+  "also_caught_by": [
+    "exact_clones",
+    "renamed_clones"
+  ],
+  "expected": [
+    {
+      "file": "src/plugins.cpp",
+      "first_line": 5,
+      "last_line": 5
+    }
+  ]
+}

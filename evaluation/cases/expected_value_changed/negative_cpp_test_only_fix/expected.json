@@ -1,0 +1,5 @@
+{
+  "check": "expected_value_changed",
+  "description": "A typo in an expected string is fixed; no production code changes.",
+  "expected": []
+}

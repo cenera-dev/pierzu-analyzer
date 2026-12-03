@@ -1,0 +1,9 @@
+{
+  "check": "skipped_test",
+  "description": "A sueve test gets the DISABLED_ prefix.",
+  "expected": [
+    {
+      "file": "test/test_queue.cpp"
+    }
+  ]
+}

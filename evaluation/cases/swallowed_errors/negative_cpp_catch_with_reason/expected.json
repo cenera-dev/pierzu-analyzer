@@ -1,0 +1,5 @@
+{
+  "check": "swallowed_errors",
+  "description": "A catch block with a comment and a fallback value.",
+  "expected": []
+}

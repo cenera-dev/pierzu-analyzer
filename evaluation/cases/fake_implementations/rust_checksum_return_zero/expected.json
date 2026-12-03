@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A checksum function returns 0 with return.",
+  "expected": [
+    {
+      "file": "src/integrity.rs",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

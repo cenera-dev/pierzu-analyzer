@@ -1,0 +1,5 @@
+{
+  "check": "stubs",
+  "description": "The change replaces a todo!() with the real code.",
+  "expected": []
+}

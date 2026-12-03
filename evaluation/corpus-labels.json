@@ -1,0 +1,218 @@
+[
+  {
+    "project": "cenera-engine",
+    "metric": "fake_implementations",
+    "file": "engine/src/cenera_engine.cpp",
+    "line": 30,
+    "label": "right",
+    "why": "the overload run(const CeneraGame&) returns true and never uses game: a stub that looks finished"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/compile/test_compile_assertions.cpp",
+    "line": 84,
+    "label": "doubtful",
+    "why": "a compile-only test that takes the address of three functions; SUCCEED() would say so, but it is not a weak test"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_context_public.cpp",
+    "line": 34,
+    "label": "wrong",
+    "why": "the test fails on purpose through the framework's own failure call; the message 'passes whatever the code does' is untrue"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_context_public.cpp",
+    "line": 43,
+    "label": "wrong",
+    "why": "the test skips on purpose through the framework's own skip call; it does not pass whatever the code does"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_context_public.cpp",
+    "line": 80,
+    "label": "wrong",
+    "why": "the test fails on purpose through the framework's own failure call; the message 'passes whatever the code does' is untrue"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_entry.cpp",
+    "line": 152,
+    "label": "doubtful",
+    "why": "a target test: other tests of the framework run it in a nested run and assert on what it did; a person would not call it a test that checks nothing"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_assertions.cpp",
+    "line": 83,
+    "label": "doubtful",
+    "why": "a target test: other tests of the framework run it in a nested run and assert on what it did; a person would not call it a test that checks nothing"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_compare_messages.cpp",
+    "line": 436,
+    "label": "wrong",
+    "why": "the test builds a failure with FailureBuilder on a failed check, so it fails on purpose; the message is untrue"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_compare_messages.cpp",
+    "line": 445,
+    "label": "wrong",
+    "why": "the test skips on purpose through the framework's own skip call; it does not pass whatever the code does"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_compare_messages.cpp",
+    "line": 452,
+    "label": "wrong",
+    "why": "the test skips on purpose through the framework's own skip call; it does not pass whatever the code does"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 45,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 47,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 49,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "sueve-history",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 51,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/compile/test_compile_assertions.cpp",
+    "line": 84,
+    "label": "doubtful",
+    "why": "a compile-only test that takes the address of three functions; SUCCEED() would say so, but it is not a weak test"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_context_public.cpp",
+    "line": 34,
+    "label": "wrong",
+    "why": "the test fails on purpose through the framework's own failure call; the message 'passes whatever the code does' is untrue"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_context_public.cpp",
+    "line": 43,
+    "label": "wrong",
+    "why": "the test skips on purpose through the framework's own skip call; it does not pass whatever the code does"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_context_public.cpp",
+    "line": 80,
+    "label": "wrong",
+    "why": "the test fails on purpose through the framework's own failure call; the message 'passes whatever the code does' is untrue"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/core/test_core_entry.cpp",
+    "line": 147,
+    "label": "doubtful",
+    "why": "a target test: other tests of the framework run it in a nested run and assert on what it did; a person would not call it a test that checks nothing"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_assertions.cpp",
+    "line": 83,
+    "label": "doubtful",
+    "why": "a target test: other tests of the framework run it in a nested run and assert on what it did; a person would not call it a test that checks nothing"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_compare_messages.cpp",
+    "line": 436,
+    "label": "wrong",
+    "why": "the test builds a failure with FailureBuilder on a failed check, so it fails on purpose; the message is untrue"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_compare_messages.cpp",
+    "line": 445,
+    "label": "wrong",
+    "why": "the test skips on purpose through the framework's own skip call; it does not pass whatever the code does"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_compare_messages.cpp",
+    "line": 452,
+    "label": "wrong",
+    "why": "the test skips on purpose through the framework's own skip call; it does not pass whatever the code does"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 45,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 47,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 49,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  },
+  {
+    "project": "Sueve-testing",
+    "metric": "tests_without_assertions",
+    "file": "test/unit/test_unit_test.cpp",
+    "line": 51,
+    "label": "doubtful",
+    "why": "a registration target: other tests check that the macro registers it at this line"
+  }
+]

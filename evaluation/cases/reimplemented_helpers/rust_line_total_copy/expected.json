@@ -1,0 +1,15 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "An invoice module copies the price total of the pricing module, with one more rounding step.",
+  "also_caught_by": [
+    "exact_clones",
+    "renamed_clones"
+  ],
+  "expected": [
+    {
+      "file": "src/invoices.rs",
+      "first_line": 1,
+      "last_line": 1
+    }
+  ]
+}

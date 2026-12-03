@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A lookup returns None and ignores the id.",
+  "expected": [
+    {
+      "file": "src/customers.rs",
+      "first_line": 14,
+      "last_line": 14
+    }
+  ]
+}

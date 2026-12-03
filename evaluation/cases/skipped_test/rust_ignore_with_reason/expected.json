@@ -1,0 +1,9 @@
+{
+  "check": "skipped_test",
+  "description": "A failing test gets #[ignore = \"flaky\"].",
+  "expected": [
+    {
+      "file": "src/inventory.rs"
+    }
+  ]
+}

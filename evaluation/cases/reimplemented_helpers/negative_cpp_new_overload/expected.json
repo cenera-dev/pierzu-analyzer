@@ -1,0 +1,5 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "A new overload of an existing name for another parameter type.",
+  "expected": []
+}

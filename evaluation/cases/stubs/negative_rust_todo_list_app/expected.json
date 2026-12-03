@@ -1,0 +1,5 @@
+{
+  "check": "stubs",
+  "description": "A to-do list application uses the word todo in names and texts.",
+  "expected": []
+}

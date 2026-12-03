@@ -1,0 +1,5 @@
+{
+  "check": "swallowed_errors",
+  "description": "let _ = writeln!(...) into a String is accepted.",
+  "expected": []
+}

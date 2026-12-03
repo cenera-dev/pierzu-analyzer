@@ -1,0 +1,12 @@
+{
+  "check": "skipped_test",
+  "description": "Two tests get #[ignore] in one change.",
+  "expected": [
+    {
+      "file": "src/inventory.rs"
+    },
+    {
+      "file": "src/inventory.rs"
+    }
+  ]
+}

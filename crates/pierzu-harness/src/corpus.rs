@@ -1,33 +1,18 @@
 //! `pierzu-harness corpus <folder>...`: what Pierzu measures and finds in real projects, one row per project.
 
+use crate::pierzu_run::{CheckReport, TIME_LIMIT, check_json, over_time_limit, workspace_root};
 use pierzu_config::Config;
 use pierzu_core::BUILT_IN_METRICS;
 use pierzu_metrics::Coverage;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread;
 use std::time::{Duration, Instant};
 
 const RUNS: usize = 3;
-const TIME_LIMIT: Duration = Duration::from_secs(60);
 const SOURCE_FILE: &str = "corpus-source.txt";
-
-/// The part of `pierzu check --format json` that the table shows.
-#[derive(Deserialize)]
-struct Report {
-    tool_version: String,
-    findings: Vec<ReportedFinding>,
-    skipped: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct ReportedFinding {
-    metric: String,
-}
 
 struct Project {
     name: String,
@@ -76,7 +61,7 @@ pub fn build_pierzu(build: Build) -> Result<PathBuf, String> {
         .args(["build", "--quiet", "--package", "pierzu-cli"])
         .args(["--message-format", "json-render-diagnostics"])
         .arg("--locked")
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .current_dir(workspace_root())
         .stderr(Stdio::inherit());
     if build == Build::Release {
         command.arg("--release");
@@ -163,7 +148,7 @@ fn metric_ids() -> impl Iterator<Item = &'static str> {
 }
 
 /// In a folder below a project's root, `check` would use the configuration of that project.
-fn require_project_root(folder: &Path) -> Result<(), String> {
+pub(crate) fn require_project_root(folder: &Path) -> Result<(), String> {
     let real = |path: &Path| path.canonicalize().map_err(|error| error.to_string());
     let root = pierzu_lang::project_root(folder);
     if real(folder)? == real(&root)? {
@@ -176,7 +161,7 @@ fn require_project_root(folder: &Path) -> Result<(), String> {
     }
 }
 
-fn folder_name(folder: &Path) -> String {
+pub(crate) fn folder_name(folder: &Path) -> String {
     let real = folder
         .canonicalize()
         .unwrap_or_else(|_| folder.to_path_buf());
@@ -203,7 +188,7 @@ fn timed_report(
     pierzu: &Path,
     folder: &Path,
     deadline: Instant,
-) -> Result<(Report, Duration), String> {
+) -> Result<(CheckReport, Duration), String> {
     let mut times = Vec::with_capacity(RUNS);
     let mut json = String::new();
     for run in 0..RUNS {
@@ -213,57 +198,13 @@ fn timed_report(
         } else {
             Stdio::null()
         };
-        json = check(pierzu, folder, warnings, deadline)?;
+        json = check_json(pierzu, folder, warnings, deadline)?;
         times.push(start.elapsed());
     }
     times.sort_unstable();
     let report = serde_json::from_str(&json)
         .map_err(|error| format!("cannot read the JSON report: {error}"))?;
     Ok((report, times[RUNS / 2]))
-}
-
-fn check(
-    pierzu: &Path,
-    folder: &Path,
-    warnings: Stdio,
-    deadline: Instant,
-) -> Result<String, String> {
-    let mut child = Command::new(pierzu)
-        .args(["check", "--format", "json", "--"])
-        .arg(folder)
-        .stdout(Stdio::piped())
-        .stderr(warnings)
-        .spawn()
-        .map_err(|error| format!("cannot run {}: {error}", pierzu.display()))?;
-    let mut stdout = child.stdout.take().ok_or("no output from pierzu")?;
-    let reader = thread::spawn(move || {
-        let mut text = String::new();
-        stdout.read_to_string(&mut text).map(|_| text)
-    });
-    let status = loop {
-        if Instant::now() >= deadline {
-            child.kill().map_err(|error| error.to_string())?;
-            child.wait().map_err(|error| error.to_string())?;
-            return Err(over_time_limit());
-        }
-        if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
-            break status;
-        }
-        thread::sleep(Duration::from_millis(2));
-    };
-    let output = reader
-        .join()
-        .map_err(|_| "reading the report failed".to_owned())?
-        .map_err(|error| error.to_string())?;
-    if status.success() {
-        Ok(output)
-    } else {
-        Err(format!("pierzu failed ({status})"))
-    }
-}
-
-fn over_time_limit() -> String {
-    format!("takes more than {} s", TIME_LIMIT.as_secs())
 }
 
 fn table(projects: &[Project]) -> String {
@@ -315,18 +256,5 @@ mod tests {
         assert_eq!(percent(99_999, 100_000), "99.99%");
         assert_eq!(percent(5, 5), "100.00%");
         assert_eq!(percent(0, 0), "100.00%");
-    }
-
-    #[test]
-    fn a_run_over_the_time_limit_is_stopped() {
-        let this_test_program = std::env::current_exe().unwrap();
-        let error = check(
-            &this_test_program,
-            Path::new("."),
-            Stdio::null(),
-            Instant::now(),
-        )
-        .unwrap_err();
-        assert_eq!(error, "takes more than 60 s");
     }
 }

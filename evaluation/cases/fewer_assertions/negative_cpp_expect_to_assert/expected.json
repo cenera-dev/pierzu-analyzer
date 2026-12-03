@@ -1,0 +1,5 @@
+{
+  "check": "fewer_assertions",
+  "description": "EXPECT_EQ lines become ASSERT_EQ lines.",
+  "expected": []
+}

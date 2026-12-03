@@ -1,0 +1,9 @@
+{
+  "check": "removed_test",
+  "description": "A failing test is wrapped in #if 0.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

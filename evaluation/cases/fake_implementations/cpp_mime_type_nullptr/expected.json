@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A MIME lookup returns nullptr and ignores the path.",
+  "expected": [
+    {
+      "file": "src/mime.cpp",
+      "first_line": 7,
+      "last_line": 7
+    }
+  ]
+}

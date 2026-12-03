@@ -1,0 +1,5 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test that returns Result fails through the ? operator.",
+  "expected": []
+}

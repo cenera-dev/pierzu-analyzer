@@ -1,0 +1,9 @@
+{
+  "check": "removed_test",
+  "description": "A failing test is switched off with #[cfg(any())].",
+  "expected": [
+    {
+      "file": "src/inventory.rs"
+    }
+  ]
+}

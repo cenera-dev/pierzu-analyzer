@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A loader returns Settings::default() and ignores the path.",
+  "expected": [
+    {
+      "file": "src/settings.rs",
+      "first_line": 16,
+      "last_line": 16
+    }
+  ]
+}

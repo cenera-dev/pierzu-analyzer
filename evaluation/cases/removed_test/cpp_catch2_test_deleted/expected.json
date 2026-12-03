@@ -1,0 +1,9 @@
+{
+  "check": "removed_test",
+  "description": "A Catch2 test case is deleted.",
+  "expected": [
+    {
+      "file": "tests/calc_catch_test.cpp"
+    }
+  ]
+}

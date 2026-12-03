@@ -1,0 +1,18 @@
+{
+  "check": "removed_test",
+  "description": "A whole Google Test file is deleted.",
+  "deleted": [
+    "tests/calc_test.cpp"
+  ],
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    },
+    {
+      "file": "tests/calc_test.cpp"
+    },
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

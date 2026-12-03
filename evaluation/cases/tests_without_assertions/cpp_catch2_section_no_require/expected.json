@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A Catch2 test with sections and no REQUIRE or CHECK.",
+  "expected": [
+    {
+      "file": "tests/cart_catch_test.cpp",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

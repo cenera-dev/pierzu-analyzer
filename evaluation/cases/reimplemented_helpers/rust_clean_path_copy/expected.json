@@ -1,0 +1,15 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "A new clean_path repeats normalize_path and also drops a trailing slash.",
+  "also_caught_by": [
+    "exact_clones",
+    "renamed_clones"
+  ],
+  "expected": [
+    {
+      "file": "src/routes.rs",
+      "first_line": 1,
+      "last_line": 1
+    }
+  ]
+}

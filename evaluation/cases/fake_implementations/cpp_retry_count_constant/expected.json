@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A retry count returns 3 and ignores the config.",
+  "expected": [
+    {
+      "file": "src/client.cpp",
+      "first_line": 8,
+      "last_line": 8
+    }
+  ]
+}
