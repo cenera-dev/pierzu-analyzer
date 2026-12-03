@@ -1,20 +1,26 @@
-//! The `// SAFETY:` comment that says why unsafe code is sound, as clippy's `undocumented_unsafe_blocks` asks for it.
+//! The `// SAFETY:` comment that says why unsafe code is sound, as clippy's `undocumented_unsafe_blocks` asks for it, and
+//! the `# Safety` section of the doc of an `unsafe fn`, as `missing_safety_doc` asks for it.
 
 use super::Rust;
+use super::attributes::{attribute_of, comments_and_attributes_above, path};
 use crate::Language;
 use crate::walk::{child_of_kind, last_row, starts_its_line};
 use tree_sitter::Node;
 
 /// An `unsafe` block, `unsafe fn` or `unsafe impl` with a `SAFETY:` comment on its own line directly above it, where
 /// only attributes and other comments may stand between and no blank line; for a block, also above the `let`,
-/// assignment or expression statement that it is the value of, or as its first line inside.
+/// assignment or expression statement that it is the value of, or as its first line inside. An `unsafe fn` also with a
+/// `# Safety` heading in its doc comment, as clippy's `missing_safety_doc` asks for it.
 pub(super) fn has_safety_comment(unsafe_code: Node, source: &str) -> bool {
     match unsafe_code.kind() {
         "unsafe_block" => {
             opens_with_safety_comment(unsafe_code, source)
                 || safety_comment_above(statement_of(unsafe_code), source)
         }
-        "function_item" | "impl_item" => safety_comment_above(unsafe_code, source),
+        "function_item" => {
+            safety_comment_above(unsafe_code, source) || has_safety_section(unsafe_code, source)
+        }
+        "impl_item" => safety_comment_above(unsafe_code, source),
         _ => false,
     }
 }
@@ -40,13 +46,9 @@ fn statement_of(unsafe_block: Node) -> Node {
 
 fn safety_comment_above(node: Node, source: &str) -> bool {
     let mut below = node;
-    for above in std::iter::successors(node.prev_sibling(), Node::prev_sibling) {
+    for above in comments_and_attributes_above(node) {
         let is_next_line = last_row(above) + 1 >= below.start_position().row;
-        let may_stand_between = matches!(
-            above.kind(),
-            "line_comment" | "block_comment" | "attribute_item"
-        );
-        if !is_next_line || !may_stand_between || !starts_its_line(above, source) {
+        if !is_next_line || !starts_its_line(above, source) {
             return false;
         }
         if is_safety_comment(above, source) {
@@ -66,4 +68,54 @@ fn is_safety_comment(node: Node, source: &str) -> bool {
         _ => None,
     };
     after_opening.is_some_and(|rest| rest.trim_start().starts_with("SAFETY:"))
+}
+
+fn has_safety_section(function: Node, source: &str) -> bool {
+    let mut in_code_block = false;
+    documentation_lines(function, source).any(|line| {
+        if line.starts_with("```") || line.starts_with("~~~") {
+            in_code_block = !in_code_block;
+        }
+        !in_code_block && is_safety_heading(line)
+    })
+}
+
+/// The lines of the doc of `function`, in source order, trimmed, and without the `*` that starts a line of a `/** */`
+/// comment.
+fn documentation_lines<'a>(function: Node, source: &'a str) -> impl Iterator<Item = &'a str> {
+    let above: Vec<Node> = comments_and_attributes_above(function).collect();
+    above.into_iter().rev().flat_map(move |node| {
+        let text = documentation_text(node, source).unwrap_or_default();
+        let is_block_comment = node.kind() == "block_comment";
+        text.lines().map(move |line| {
+            let line = line.trim();
+            match line.strip_prefix('*') {
+                Some(rest) if is_block_comment => rest.trim(),
+                _ => line,
+            }
+        })
+    })
+}
+/// The text of an outer doc comment (`///`, `/** */`) or of a `#[doc = "..."]` attribute.
+fn documentation_text<'a>(node: Node, source: &'a str) -> Option<&'a str> {
+    let text = match node.kind() {
+        "attribute_item" => {
+            let attribute = attribute_of(node)?;
+            if path(attribute, source) != Some("doc") {
+                return None;
+            }
+            child_of_kind(attribute.child_by_field_name("value")?, "string_content")?
+        }
+        _ => node
+            .child_by_field_name("outer")
+            .and(node.child_by_field_name("doc"))?,
+    };
+    source.get(text.byte_range())
+}
+
+/// A Markdown heading of level 1 to 6 named `Safety`, without closing `#`s.
+fn is_safety_heading(line: &str) -> bool {
+    let title = line.trim_start_matches('#');
+    let level = line.len() - title.len();
+    (1..=6).contains(&level) && title.starts_with([' ', '\t']) && title.trim() == "Safety"
 }

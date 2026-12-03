@@ -612,6 +612,33 @@ src/rules.rs:3: Info unsafe_code rules::first_byte: `unsafe` block
 - `/* SAFETY: ... */` also counts. A doc comment (`/// SAFETY:`) and a comment at the end of a line of code do not
   count.
 
+Rust: for an `unsafe fn`, you can also write a `# Safety` section in its doc comment. This is the convention of the
+clippy lint `missing_safety_doc`. The section tells the caller what the caller must make sure of.
+
+```rust
+/// Reads the byte at `p`.
+///
+/// # Safety
+///
+/// `p` must point to a byte that is valid to read.
+pub unsafe fn read_byte(p: *const u8) -> u8 {
+    // SAFETY: the caller keeps the contract of `read_byte`.
+    unsafe { *p }
+}
+```
+
+```text
+src/bytes.rs:6: Info unsafe_code bytes::read_byte: `unsafe fn`
+src/bytes.rs:8: Info unsafe_code bytes::read_byte: `unsafe` block
+```
+
+- The heading can have any level, for example `## Safety`. It can be in `///` lines, in a `/** */` comment or in a
+  `#[doc = "..."]` attribute.
+- A `# Safety` line inside a code example of the doc does not count. Pierzu does not read a heading that ends with `#`, an
+  underlined heading (`Safety` above `------`), or a heading after an escape such as `\n` in `#[doc = "..."]`.
+- The section counts only for the `unsafe fn`. An `unsafe` block, also the block inside the function, and an
+  `unsafe impl` need a `// SAFETY:` comment.
+
 C++: the non-const overload of a function often calls the const overload and removes `const` from the result.
 Pierzu does not report this `const_cast`:
 

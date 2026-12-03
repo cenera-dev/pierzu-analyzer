@@ -25,6 +25,9 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
   above the `let`, assignment or expression statement whose value it is, or as its first line inside. A doc comment,
   a comment at the end of a line of code, a blank line, a statement between, or a comment above a statement with
   blocks deeper inside (match arms, arguments) keeps the Warning (`positive/unsafe_code_safety_comment.rs`).
+- A Rust `unsafe fn` whose outer doc comment (`///`, `/** */` or `#[doc = "..."]`) has a Markdown heading named `Safety`,
+  of any level (`# Safety`, `## Safety`), is Info. Without it the `unsafe fn` stays a Warning; the heading does not count
+  for an `unsafe` block (also one inside that function) or an `unsafe impl` (`positive/unsafe_code_safety_section.rs`).
 
 ## Choices where the counting rules are silent (conservative: fewer findings)
 

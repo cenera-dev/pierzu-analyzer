@@ -9,14 +9,19 @@ pub(super) fn first_attribute_or_itself(item: Node) -> Node {
 
 /// The `#[...]` items directly above `item`, nearest first; comments between them don't end the run.
 pub(super) fn attribute_items_above<'tree>(item: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-    std::iter::successors(item.prev_sibling(), |node| node.prev_sibling())
-        .take_while(|node| {
-            matches!(
-                node.kind(),
-                "attribute_item" | "line_comment" | "block_comment"
-            )
-        })
-        .filter(|node| node.kind() == "attribute_item")
+    comments_and_attributes_above(item).filter(|node| node.kind() == "attribute_item")
+}
+
+/// The `#[...]` items and comments directly above `item`, nearest first.
+pub(super) fn comments_and_attributes_above<'tree>(
+    item: Node<'tree>,
+) -> impl Iterator<Item = Node<'tree>> {
+    std::iter::successors(item.prev_sibling(), |node| node.prev_sibling()).take_while(|node| {
+        matches!(
+            node.kind(),
+            "attribute_item" | "line_comment" | "block_comment"
+        )
+    })
 }
 
 /// The `attribute` inside an `attribute_item` or `inner_attribute_item`.

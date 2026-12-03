@@ -86,7 +86,8 @@ Update your thresholds or your expectations after these changes:
 - `unsafe_code`: the C++ `const_cast` in a non-`const` overload that calls the `const` overload of the same name is not
   reported. A C++ `static_cast` to a floating-point type is not reported. A Rust `as` cast is reported only to an
   integer type of 32 bits or less. Rust `unsafe` code with a `// SAFETY:` comment directly above it has the severity
-  `Info` instead of `Warning`.
+  `Info` instead of `Warning`. A Rust `unsafe fn` whose doc comment has a `# Safety` heading also has the severity
+  `Info`.
 - `swallowed_errors`: `let _ = x.expect_err(..)` and `let _ = x.unwrap_err()` are not reported. They stop the program
   when there is no error, so they check something.
 - `lint_suppressions`: a `NOLINT` comment inside a multi-line `#define` is not counted.
