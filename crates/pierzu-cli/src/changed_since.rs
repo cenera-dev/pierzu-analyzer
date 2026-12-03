@@ -45,25 +45,19 @@ pub fn compare_with(
     let config = configuration(&export, commit.id())?;
     let (base, change, left_out) = sides([export.path(), &root], &config, &index.not_files)?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
-    let files = [&base, &change].into_iter().flat_map(Side::files);
-    let files = files.map(AnalyzedFile::path).chain(left_out.paths());
-    check_has_code(path, &shown, files, is_shown)?;
+    let paths = all_paths([&base, &change], &left_out);
+    check_has_code(path, &shown, paths, is_shown)?;
     let regressions = compare_shown(&base.code(), &change.code(), |one| is_shown(one.file()));
-    let is_compared_and_shown =
-        |file: &RepoPath| is_shown(file) && !left_out.is_over_a_limit_now(file);
+    let is_compared = |file: &RepoPath| is_shown(file) && !left_out.is_over_a_limit_now(file);
     let mut needs_human = left_out.over_a_limit_now(base.files(), is_shown);
     needs_human.extend(changes_for_a_human(
         [export.path(), &root],
         [&base, &change],
         (&export.ids, &index),
-        is_compared_and_shown,
+        is_compared,
     )?);
-    needs_human.extend(weakened(
-        [base.files(), change.files()],
-        &config,
-        is_compared_and_shown,
-    ));
-    let not_compared = left_out.over_limit_messages(is_shown);
+    let files = [base.files(), change.files()];
+    needs_human.extend(weakened(files, &config, is_compared));
     let report = ComparedReport {
         needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
@@ -71,7 +65,7 @@ pub fn compare_with(
         base: commit.id(),
         regressions: &regressions,
         files_in_git_lfs: left_out.lfs_shown_in_change(is_shown),
-        not_compared: &not_compared,
+        not_compared: &left_out.over_limit_messages(is_shown),
         measured: &change.analyzed.measured,
         configuration: &change.analyzed.configuration,
         export_macros: &change.analyzed.loaded.export_macros,
@@ -203,6 +197,15 @@ impl Side {
             blocks: &self.blocks,
         }
     }
+}
+
+/// The files of both sides, and those left out of the comparison.
+fn all_paths<'a>(
+    sides: [&'a Side; 2],
+    left_out: &'a LeftOut,
+) -> impl Iterator<Item = &'a RepoPath> {
+    let files = sides.into_iter().flat_map(Side::files);
+    files.map(AnalyzedFile::path).chain(left_out.paths())
 }
 
 /// A path other than the root without code on either side is a mistake, which must not look like a clean run.
