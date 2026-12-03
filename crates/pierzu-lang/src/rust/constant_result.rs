@@ -68,7 +68,7 @@ fn is_constant(value: Node, source: &str) -> bool {
     }
 }
 
-fn is_literal(value: Node) -> bool {
+pub(super) fn is_literal(value: Node) -> bool {
     matches!(
         value.kind(),
         "integer_literal"

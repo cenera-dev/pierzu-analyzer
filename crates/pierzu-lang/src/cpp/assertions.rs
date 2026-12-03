@@ -4,12 +4,14 @@
 use super::names::Names;
 use super::test_code::{MacroTest, macro_test_parts};
 use crate::test_assertions::{
-    AssertionNames, Helper, TestWithoutAssertion, asserting_helpers, is_empty,
+    AssertionNames, Helper, LiteralKinds, TestWithoutAssertion, asserting_helpers, assertion,
+    is_empty, outermost,
 };
 use crate::walk::{descendants, descendants_outside};
 use crate::{Cpp, Language};
-use pierzu_core::ParsedFile;
+use pierzu_core::{ParsedFile, TestAssertions};
 use std::collections::HashSet;
+use std::ops::Range;
 use tree_sitter::Node;
 
 const ASSERTION_PREFIXES: &[&str] = &[
@@ -66,6 +68,33 @@ pub(super) fn tests_without_assertions(
         .collect()
 }
 
+pub(super) fn test_assertions(
+    file: &ParsedFile,
+    added_assertions: &[String],
+) -> Vec<TestAssertions> {
+    let tests = macro_test_parts(file);
+    if tests.is_empty() {
+        return Vec::new();
+    }
+    let checks = Checks::of(file, added_assertions, &tests);
+    let source = file.source();
+    tests
+        .into_iter()
+        .filter(|test| file.first_unaccepted_error(test.body).is_none())
+        .map(|test| TestAssertions {
+            name: test.name(source),
+            line: test.call.start_position().row + 1,
+            assertions: outermost(
+                checks
+                    .assertions(test.body)
+                    .map(|node| (node, node.byte_range())),
+            )
+            .map(|place| assertion(&place, &checked_literals(place.0, source), source))
+            .collect(),
+        })
+        .collect()
+}
+
 struct Checks<'a> {
     file: &'a ParsedFile,
     names: AssertionNames<'a>,
@@ -99,16 +128,72 @@ impl<'a> Checks<'a> {
     /// A body with an assertion or a skip, an empty one, or one the parser could not read.
     fn is_not_reported(&self, body: Node) -> bool {
         let source = self.file.source();
+        let skips = |node: Node| {
+            called_name(node, source).is_some_and(|name| SKIPPING_MACROS.contains(&name))
+        };
         is_empty(body, |node| Cpp.is_comment(node))
             || self.file.first_unaccepted_error(body).is_some()
-            || descendants_outside(body, is_function).any(|node| {
-                let name = called_name(node, source);
-                asserts(node, name, &self.names)
-                    || name.is_some_and(|name| {
-                        self.asserting_helpers.contains(name) || SKIPPING_MACROS.contains(&name)
-                    })
-            })
+            || descendants_outside(body, is_function).any(|node| self.asserts(node) || skips(node))
     }
+
+    fn assertions<'tree>(&self, body: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+        descendants_outside(body, is_function).filter(move |node| self.asserts(*node))
+    }
+
+    fn asserts(&self, node: Node) -> bool {
+        let name = called_name(node, self.file.source());
+        asserts(node, name, &self.names)
+            || name.is_some_and(|name| self.asserting_helpers.contains(name))
+    }
+}
+
+const LITERALS: LiteralKinds = LiteralKinds {
+    is_literal: |node| {
+        matches!(
+            node.kind(),
+            "number_literal"
+                | "string_literal"
+                | "raw_string_literal"
+                | "concatenated_string"
+                | "char_literal"
+                | "user_defined_literal"
+                | "true"
+                | "false"
+                | "null"
+        )
+    },
+    is_message,
+};
+
+/// `assert(ok && "why")`: the text only names the check.
+fn is_message(literal: Node) -> bool {
+    let parent = literal.parent();
+    let operator = parent.and_then(|parent| parent.child_by_field_name("operator"));
+    literal.kind() != "number_literal" && operator.is_some_and(|operator| operator.kind() == "&&")
+}
+
+/// The literals of the arguments of an assertion call; without the message, the last argument, of a `..._MESSAGE`
+/// macro; none of a call that ends the program or of a failure, whose argument is its message (`FAIL("why")`).
+fn checked_literals(node: Node, source: &str) -> Vec<Range<usize>> {
+    let Some(name) = called_name(node, source) else {
+        return Vec::new();
+    };
+    let Some(arguments) = node.child_by_field_name("arguments") else {
+        return Vec::new();
+    };
+    let fails = name != "assert" && ASSERTION_NAMES.contains(&name);
+    let checked = if fails || PROGRAM_ENDS.contains(&name) {
+        0
+    } else if name.ends_with("_MESSAGE") {
+        let mut cursor = arguments.walk();
+        let commas = arguments
+            .children(&mut cursor)
+            .filter(|child| child.kind() == ",");
+        commas.count()
+    } else {
+        usize::MAX
+    };
+    LITERALS.in_arguments(arguments, checked)
 }
 
 /// A function, or a macro whose text is read as words.
@@ -243,6 +328,68 @@ mod tests {
         let source = "namespace h { void same(int a) { EXPECT_EQ(a, 1); } }\nstruct F { void near(int a) { assert(a); } };\n\
                       TEST(A, B) { h::same(1); }\nTEST(A, C) { F f; f.near(1); }\nTEST(A, D) { other(1); }\n";
         assert_eq!(reported(source, &[]), [(5, "TEST(A, D)".to_owned())]);
+    }
+
+    fn assertions(source: &str) -> Vec<TestAssertions> {
+        let file = parse_source(&Cpp, "tests/a.cpp".into(), source.to_owned()).unwrap();
+        test_assertions(&file, &[])
+    }
+
+    fn literals(words: &[&str]) -> Vec<String> {
+        words.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    #[test]
+    fn assertions_are_counted_with_the_literals_they_check() {
+        let source = "bool check(int a, int b) { EXPECT_EQ(a, b); return true; }\n\
+                      TEST(A, B) {\n  EXPECT_EQ(name(), \"a\") << \"why\";\n  EXPECT_NEAR(ratio(), -1.5, 0.1);\n  \
+                      assert(ok() && \"named\");\n  check(count(), 7);\n  BOOST_CHECK_MESSAGE(count() == 2, \"w\");\n  \
+                      run();\n  std::exit(3);\n  EXPECT_EQ(name(), \"a\" \"b\");\n  EXPECT_TRUE(check(count(), 8));\n}\n\
+                      TEST(A, Empty) {}\n";
+        let [checked, empty] = &assertions(source)[..] else {
+            panic!("{:?}", assertions(source));
+        };
+        let found = checked.assertions.iter();
+        let found: Vec<(usize, Vec<String>)> =
+            found.map(|one| (one.line, one.literals.clone())).collect();
+        let expected = [
+            (3, literals(&["\"a\""])),
+            (4, literals(&["-1.5", "0.1"])),
+            (5, literals(&[])),
+            (6, literals(&["7"])),
+            (7, literals(&["2"])),
+            (9, literals(&[])),
+            (10, literals(&["\"a\" \"b\""])),
+            (11, literals(&["8"])),
+        ];
+        assert_eq!(found, expected);
+        assert_eq!((checked.name.as_str(), checked.line), ("TEST(A, B)", 2));
+        assert_eq!(
+            checked.assertions[1].without_literals,
+            "EXPECT_NEAR(ratio(), _ , _ )"
+        );
+        assert_eq!((empty.name.as_str(), empty.line), ("TEST(A, Empty)", 13));
+        assert!(empty.assertions.is_empty());
+    }
+
+    #[test]
+    fn a_failure_checks_no_value() {
+        let source = "TEST(A, B) { FAIL(\"why\"); }\n";
+        let [test] = &assertions(source)[..] else {
+            panic!();
+        };
+        let literals: Vec<&Vec<String>> = test.assertions.iter().map(|one| &one.literals).collect();
+        assert_eq!(literals, [&Vec::<String>::new()]);
+    }
+
+    #[test]
+    fn an_unreadable_test_has_no_count() {
+        let source = "TEST(A, B) { int = ; EXPECT_EQ(1, 1); }\nTEST(A, C) { EXPECT_EQ(1, 1); }\n";
+        let names: Vec<String> = assertions(source)
+            .into_iter()
+            .map(|test| test.name)
+            .collect();
+        assert_eq!(names, ["TEST(A, C)"]);
     }
 
     #[test]

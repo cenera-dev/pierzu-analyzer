@@ -2,14 +2,17 @@
 //! in their body, and no `#[should_panic]`.
 
 use super::attributes::{attribute_items_above, attribute_of, last_path_name, path};
+use super::constant_result::is_literal;
 use super::test_code::test_functions;
 use crate::test_assertions::{
-    AssertionNames, Helper, TestWithoutAssertion, asserting_helpers, is_empty,
+    AssertionNames, Helper, LiteralKinds, Place, TestWithoutAssertion, asserting_helpers,
+    assertion, is_empty, outermost,
 };
 use crate::walk::{descendants, descendants_outside};
 use crate::{Language, Rust};
-use pierzu_core::ParsedFile;
+use pierzu_core::{ParsedFile, TestAssertions};
 use std::collections::HashSet;
+use std::ops::Range;
 use tree_sitter::Node;
 
 const ASSERTION_PREFIXES: &[&str] = &["assert", "debug_assert", "prop_assert"];
@@ -31,6 +34,26 @@ pub(super) fn tests_without_assertions(
     file: &ParsedFile,
     added_assertions: &[String],
 ) -> Vec<TestWithoutAssertion> {
+    for_each_test(file, added_assertions, |checks, test| {
+        checks.without_assertion(test)
+    })
+}
+
+/// `#[should_panic]` is the first assertion, at its line.
+pub(super) fn test_assertions(
+    file: &ParsedFile,
+    added_assertions: &[String],
+) -> Vec<TestAssertions> {
+    for_each_test(file, added_assertions, |checks, test| {
+        checks.assertions_of(test)
+    })
+}
+
+fn for_each_test<T>(
+    file: &ParsedFile,
+    added_assertions: &[String],
+    read: impl for<'a> Fn(&Checks<'a>, Node) -> Option<T>,
+) -> Vec<T> {
     let tests = test_functions(file);
     if tests.is_empty() {
         return Vec::new();
@@ -38,7 +61,7 @@ pub(super) fn tests_without_assertions(
     let checks = Checks::of(file, added_assertions, &tests);
     tests
         .into_iter()
-        .filter_map(|function| checks.without_assertion(function))
+        .filter_map(|function| read(&checks, function))
         .collect()
 }
 
@@ -72,31 +95,154 @@ impl<'a> Checks<'a> {
         let source = self.file.source();
         let body = function.child_by_field_name("body")?;
         let unreadable = self.file.first_unaccepted_error(function).is_some();
-        let should_panic = attribute_items_above(function)
-            .filter_map(attribute_of)
-            .any(|attribute| path(attribute, source) == Some("should_panic"));
+        let should_panic = should_panic(function, source).is_some();
         if unreadable || should_panic || is_empty(body, |node| Rust.is_comment(node)) {
             return None;
         }
-        // A test can return only `()` or a type that reports an error, whatever its name.
-        let returns_errors = function
-            .child_by_field_name("return_type")
-            .is_some_and(|returned| returned.kind() != "unit_type");
-        let asserts = descendants_outside(body, is_function_item).any(|node| {
-            (returns_errors && node.kind() == "?")
-                || call_of(node, source).is_some_and(|call| {
-                    is_assertion(call, &self.names)
-                        || self.asserting_helpers.contains(call.name)
-                        || (returns_errors && ERROR_RETURNS.contains(&call.name))
-                })
-        });
-        if asserts {
+        if self.assertions(function, body).next().is_some() {
             return None;
         }
         let name = function.child_by_field_name("name")?;
         let first = attribute_items_above(function).last().unwrap_or(function);
         let text = source[name.byte_range()].to_owned();
         Some(TestWithoutAssertion::at(text, first, function))
+    }
+
+    /// Of a test that the parser reads.
+    fn assertions_of(&self, function: Node) -> Option<TestAssertions> {
+        let source = self.file.source();
+        let body = function.child_by_field_name("body")?;
+        let name = function.child_by_field_name("name")?;
+        if self.file.first_unaccepted_error(function).is_some() {
+            return None;
+        }
+        let should_panic = should_panic(function, source).map(|attribute| {
+            let literals = LITERALS.in_arguments(attribute, usize::MAX);
+            assertion(&(attribute, attribute.byte_range()), &literals, source)
+        });
+        let places = self.assertions(function, body).map(place);
+        let in_body = outermost(places)
+            .map(|place| assertion(&place, &checked_literals(place.0, source), source));
+        Some(TestAssertions {
+            name: source[name.byte_range()].to_owned(),
+            line: name.start_position().row + 1,
+            assertions: should_panic.into_iter().chain(in_body).collect(),
+        })
+    }
+
+    fn assertions<'tree>(
+        &self,
+        function: Node<'tree>,
+        body: Node<'tree>,
+    ) -> impl Iterator<Item = Node<'tree>> {
+        let source = self.file.source();
+        // A test can return only `()` or a type that reports an error, whatever its name.
+        let returns_errors = function
+            .child_by_field_name("return_type")
+            .is_some_and(|returned| returned.kind() != "unit_type");
+        descendants_outside(body, is_function_item).filter(move |node| {
+            (returns_errors && node.kind() == "?")
+                || call_of(*node, source).is_some_and(|call| {
+                    is_assertion(call, &self.names)
+                        || self.asserting_helpers.contains(call.name)
+                        || (returns_errors && ERROR_RETURNS.contains(&call.name))
+                })
+        })
+    }
+}
+
+fn should_panic<'tree>(function: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+    attribute_items_above(function)
+        .filter_map(attribute_of)
+        .find(|attribute| path(*attribute, source) == Some("should_panic"))
+}
+
+const LITERALS: LiteralKinds = LiteralKinds {
+    is_literal,
+    is_message: |_| false,
+};
+
+/// Of a macro whose message Pierzu cannot tell apart, which is a text.
+const LITERALS_BUT_TEXTS: LiteralKinds = LiteralKinds {
+    is_literal,
+    is_message: |node| matches!(node.kind(), "string_literal" | "raw_string_literal"),
+};
+
+/// The standard assertion macros that check their first argument, then take a message.
+const CHECKING_ONE: &[&str] = &["assert", "debug_assert", "prop_assert"];
+/// The standard assertion macros that check their first two arguments, then take a message.
+const CHECKING_TWO: &[&str] = &[
+    "assert_eq",
+    "assert_ne",
+    "assert_matches",
+    "debug_assert_eq",
+    "debug_assert_ne",
+    "debug_assert_matches",
+    "prop_assert_eq",
+    "prop_assert_ne",
+];
+
+/// The bytes of the literals of what an assertion checks.
+fn checked_literals(node: Node, source: &str) -> Vec<Range<usize>> {
+    let Some(call) = call_of(node, source) else {
+        return Vec::new();
+    };
+    let Some((arguments, is_macro)) = arguments_of(node) else {
+        return Vec::new();
+    };
+    let (checked, kinds) = checked_arguments(call, is_macro);
+    kinds.in_arguments(arguments, checked)
+}
+
+/// The leading arguments of a standard assertion macro (its message follows them); all of a function, and all but texts
+/// of another macro; none of a panic, an error or a method that unwraps.
+fn checked_arguments(call: Call, is_macro: bool) -> (usize, &'static LiteralKinds) {
+    let name = call.name;
+    if call.is_method || ASSERTION_NAMES.contains(&name) || ERROR_RETURNS.contains(&name) {
+        (usize::from(!call.is_method && name == "ensure"), &LITERALS)
+    } else if is_macro {
+        macro_arguments(name)
+    } else {
+        (usize::MAX, &LITERALS)
+    }
+}
+
+fn macro_arguments(name: &str) -> (usize, &'static LiteralKinds) {
+    if CHECKING_ONE.contains(&name) {
+        (1, &LITERALS)
+    } else if CHECKING_TWO.contains(&name) {
+        (2, &LITERALS)
+    } else {
+        (usize::MAX, &LITERALS_BUT_TEXTS)
+    }
+}
+
+/// A call that a macro's tokens hold is its name, then its arguments.
+fn place(node: Node) -> Place {
+    let arguments = arguments_of(node).filter(|_| node.kind() == "identifier");
+    let end = arguments.map_or(node.end_byte(), |(arguments, _)| arguments.end_byte());
+    (node, node.start_byte()..end)
+}
+
+/// The arguments of a call that [`call_of`] reads, and whether it is a macro.
+fn arguments_of(node: Node) -> Option<(Node, bool)> {
+    match node.kind() {
+        "macro_invocation" => {
+            let mut cursor = node.walk();
+            let arguments = node
+                .named_children(&mut cursor)
+                .find(|child| child.kind() == "token_tree");
+            arguments.map(|arguments| (arguments, true))
+        }
+        "call_expression" => node
+            .child_by_field_name("arguments")
+            .map(|arguments| (arguments, false)),
+        _ => {
+            let next = node.next_sibling()?;
+            let is_macro = next.kind() == "!";
+            let arguments = if is_macro { next.next_sibling()? } else { next };
+            (arguments.kind() == "token_tree").then_some((arguments, is_macro))
+        }
     }
 }
 
@@ -220,6 +366,96 @@ mod tests {
     fn a_question_mark_asserts_only_in_a_test_that_returns_an_error() {
         let source = "#[test]\nfn a() -> Result<(), E> { f()?; Ok(()) }\n#[test]\nfn b() -> () { let g = || -> Option<u8> { f()? }; g(); }\n";
         assert_eq!(reported(source, &[]), [(3, "b".to_owned())]);
+    }
+
+    fn assertions(source: &str) -> Vec<TestAssertions> {
+        let file = parse_source(&Rust, "src/a.rs".into(), source.to_owned()).unwrap();
+        test_assertions(&file, &["ensure_total".to_owned()])
+    }
+
+    /// The line and the literals of each assertion of the only test.
+    fn checked(source: &str) -> Vec<(usize, Vec<String>)> {
+        let [test] = &assertions(source)[..] else {
+            panic!("{:?}", assertions(source));
+        };
+        let found = test.assertions.iter();
+        found.map(|one| (one.line, one.literals.clone())).collect()
+    }
+
+    fn literals(words: &[&str]) -> Vec<String> {
+        words.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    #[test]
+    fn assertions_are_counted_with_the_literals_they_check() {
+        let source = "#[test]\n#[should_panic(expected = \"full\")]\nfn one() -> Result<(), E> {\n    \
+                      assert_eq!(total(1), -42, \"at {}\", 3);\n    assert!(x == 1.5, \"x\");\n    \
+                      let y = f().expect(\"m\");\n    check(&y, 'c');\n    g()?;\n    \
+                      ensure_total!(y, vec![1, 2]);\n    assert_matches!(y, Some(4));\n    run(5);\n    \
+                      assert_gt!(y, 7, \"y\");\n    Ok(())\n}\n\
+                      fn check(a: &u8, b: char) { assert!(a == b, \"no\"); }\n";
+        let expected = [
+            (2, literals(&["\"full\""])),
+            (4, literals(&["1", "-42"])),
+            (5, literals(&["1.5"])),
+            (6, literals(&[])),
+            (7, literals(&["'c'"])),
+            (8, literals(&[])),
+            (9, literals(&["1", "2"])),
+            (10, literals(&["4"])),
+            (12, literals(&["7"])),
+        ];
+        assert_eq!(checked(source), expected);
+        assert_eq!(assertions(source)[0].line, 3);
+    }
+
+    #[test]
+    fn an_assertion_inside_another_is_a_part_of_it() {
+        let source =
+            "#[test]\nfn one() {\n    assert_eq!(parse(\"a\").unwrap(), -3, \"why\");\n}\n";
+        let [test] = &assertions(source)[..] else {
+            panic!();
+        };
+        let [assertion] = &test.assertions[..] else {
+            panic!("{:?}", test.assertions);
+        };
+        assert_eq!(assertion.literals, ["\"a\"", "-3"]);
+        assert_eq!(
+            assertion.without_literals,
+            "assert_eq!(parse( _ ).unwrap(), _ , \"why\")"
+        );
+    }
+
+    #[test]
+    fn an_assertion_in_the_tokens_of_a_macro_spans_its_arguments() {
+        let source = "#[test]\nfn one() {\n    settings! { assert_eq!(total(1), 42); }\n    \
+                      println!(\"{}\", check(3).unwrap());\n}\nfn check(a: u8) { assert!(a > 0); }\n";
+        assert_eq!(
+            checked(source),
+            [
+                (3, literals(&["1", "42"])),
+                (4, literals(&["3"])),
+                (4, literals(&[]))
+            ]
+        );
+        let [test] = &assertions(source)[..] else {
+            panic!();
+        };
+        assert_eq!(
+            test.assertions[0].without_literals,
+            "assert_eq!(total( _ ), _ )"
+        );
+    }
+
+    #[test]
+    fn a_test_is_counted_even_without_assertions_but_not_when_unreadable() {
+        let source = "#[test]\nfn empty() {}\n#[test]\nfn broken() { let = = ; assert!(true); }\n";
+        let empty = TestAssertions {
+            name: "empty".to_owned(),
+            line: 2,
+            assertions: vec![],
+        };
+        assert_eq!(assertions(source), [empty]);
     }
 
     #[test]

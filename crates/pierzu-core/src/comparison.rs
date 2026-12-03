@@ -8,10 +8,14 @@ mod needs_human;
 mod similarity;
 mod unit_pairs;
 mod unit_text;
+mod weakened_tests;
 
 pub use became_test_code::{MadeTestCode, became_test_code};
 pub use block_counts::BlockCounts;
 pub use needs_human::{Mark, MarkKind, needs_human};
+pub use weakened_tests::{
+    Assertion, FileTests, TestAssertions, WeakenedTest, Weakening, weakened_tests,
+};
 
 use crate::engine::sort_key;
 use crate::finding::FindingKind;

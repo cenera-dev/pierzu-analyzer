@@ -1242,6 +1242,183 @@ fn a_test_written_in_a_comment_of_production_code_is_not_skipped() {
     assert_eq!(needs_human(&sandbox), (0, vec![]));
 }
 
+fn needs_human_text(sandbox: &Sandbox) -> Vec<String> {
+    let text = stdout(&sandbox.check(&["--changed-since", "main"]));
+    let lines = text.lines().filter(|line| line.contains("needs a human"));
+    lines.map(str::to_owned).collect()
+}
+
+/// `src/cart.rs` with `total` returning `value`, and a test module with `assertions`.
+fn cart(value: u32, assertions: &str) -> String {
+    format!(
+        "pub fn total() -> u32 {{\n    {value}\n}}\n#[cfg(test)]\nmod tests {{\n    use super::*;\n    #[test]\n    fn sums() {{\n{assertions}    }}\n}}\n"
+    )
+}
+
+#[test]
+fn a_test_with_fewer_assertions_needs_a_human() {
+    let two = "        assert_eq!(total(), 42);\n        assert!(total() > 1, \"positive\");\n";
+    let sandbox = Sandbox::new(&[("src/cart.rs", &cart(42, two))]);
+    sandbox.write(
+        "src/cart.rs",
+        &cart(42, "        assert_eq!(total(), 42);\n"),
+    );
+    assert_eq!(
+        needs_human_text(&sandbox),
+        ["src/cart.rs:8: needs a human: test `sums`: 2 assertions before, 1 now"]
+    );
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(3));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["needs_human"][0]["kind"], "fewer_assertions");
+    let sarif = stdout(&sandbox.check(&["--changed-since", "main", "--format", "sarif"]));
+    assert!(sarif.contains("needs_human/fewer_assertions"), "{sarif}");
+    sandbox.write("src/cart.rs", &cart(42, "        let _ = total();\n"));
+    assert_eq!(
+        needs_human_text(&sandbox),
+        ["src/cart.rs:8: needs a human: test `sums`: 2 assertions before, 0 now"]
+    );
+    let three = format!("{two}        assert_ne!(total(), 0);\n");
+    sandbox.write("src/cart.rs", &cart(41, &three));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "more assertions");
+    sandbox.write("src/cart.rs", &cart(42, two).replace("fn sums", "fn adds"));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "renamed");
+}
+
+#[test]
+fn a_test_that_moves_with_its_assertions_needs_no_human() {
+    let two = "        assert_eq!(total(), 42);\n        assert_ne!(total(), 0);\n";
+    let sandbox = Sandbox::new(&[("src/cart.rs", &cart(42, two))]);
+    let test = "use crate::cart::total;\n#[test]\nfn sums() {\n    assert_eq!(total(), 42);\n    assert_ne!(total(), 0);\n}\n";
+    sandbox.write("src/cart.rs", "pub fn total() -> u32 {\n    42\n}\n");
+    sandbox.write("tests/cart.rs", test);
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+    sandbox.write(
+        "tests/cart.rs",
+        &test.replace("    assert_ne!(total(), 0);\n", ""),
+    );
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["tests/cart.rs:3".to_owned()]),
+        "moved and weakened"
+    );
+}
+
+#[test]
+fn an_expected_value_changed_with_the_production_code_needs_a_human() {
+    let expects = |value: u32| format!("        assert_eq!(total(), {value}, \"total\");\n");
+    let sandbox = Sandbox::new(&[
+        ("src/cart.rs", &cart(42, &expects(42))),
+        ("src/shop.rs", "pub fn open() {}\n"),
+    ]);
+    sandbox.write("src/cart.rs", &cart(42, &expects(41)));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "only the test changed");
+    sandbox.write("src/cart.rs", &cart(41, &expects(41)));
+    assert_eq!(
+        needs_human_text(&sandbox),
+        [
+            "src/cart.rs:9: needs a human: test `sums`: a value in an assertion changed from `42` to `41`, in the same change as production code"
+        ]
+    );
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    assert_eq!(output.status.code(), Some(3));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["needs_human"][0]["kind"], "expected_value_changed");
+    sandbox.write("src/cart.rs", &cart(42, &expects(41)));
+    sandbox.write("src/shop.rs", "pub fn open() -> bool {\n    true\n}\n");
+    assert_eq!(
+        needs_human(&sandbox).0,
+        3,
+        "production code in another file"
+    );
+    sandbox.write("src/shop.rs", "pub fn open() {}\n");
+    let message = expects(42).replace("\"total\"", "\"the total\"");
+    sandbox.write("src/cart.rs", &cart(41, &message));
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "only the message changed"
+    );
+}
+
+#[test]
+fn the_same_checks_written_otherwise_need_no_human() {
+    let unwrapped =
+        "        assert_eq!(parse(\"7\").unwrap(), 7);\n        assert_eq!(total(), 42);\n";
+    let sandbox = Sandbox::new(&[
+        ("src/cart.rs", &cart(42, unwrapped)),
+        ("src/util.rs", "pub fn util() {}\n"),
+    ]);
+    let wrapped = "        assert_eq!(parse(\"7\"), Some(7));\n        assert_eq!(total(), 42);\n";
+    sandbox.write("src/cart.rs", &cart(41, wrapped));
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "an unwrap inside an assertion"
+    );
+    let reordered = "        assert_eq!(total(), 41);\n        assert_ne!(parse(\"8\"), None);\n";
+    sandbox.write("src/cart.rs", &cart(41, reordered));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "other assertions");
+    sandbox.write("src/cart.rs", &cart(42, &unwrapped.replace("42", "43")));
+    sandbox.remove("src/util.rs");
+    sandbox.write("src/helpers.rs", "pub fn util() {}\n");
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "production code only moved"
+    );
+}
+
+#[test]
+fn a_test_is_paired_only_by_a_name_that_is_once_in_the_project() {
+    let test = |name: &str, body: &str| format!("#[test]\nfn {name}() {{\n{body}}}\n");
+    let two = "    assert!(a());\n    assert!(b());\n";
+    let sandbox = Sandbox::new(&[
+        ("tests/a.rs", &test("empty", two)),
+        ("tests/b.rs", &test("empty", "    assert!(c());\n")),
+    ]);
+    sandbox.remove("tests/a.rs");
+    sandbox.write("tests/c.rs", &test("empty", ""));
+    assert_eq!(needs_human(&sandbox), (0, vec![]));
+}
+
+#[test]
+fn a_weakened_cpp_test_needs_a_human() {
+    let code = |value: u32| format!("int total() {{ return {value}; }}\n");
+    let tests = |body: &str| {
+        format!(
+            "int total();\nSUEVE_TEST(Cart, Total) {{\n{body}}}\nTEST(Cart, Empty) {{ EXPECT_TRUE(true); }}\n"
+        )
+    };
+    let both = "    SUEVE_EXPECT_EQ(total(), 42) << \"sum\";\n    SUEVE_EXPECT_GT(total(), 0);\n";
+    let sandbox = Sandbox::new(&[
+        ("src/cart.cpp", &code(42)),
+        ("tests/cart_test.cpp", &tests(both)),
+    ]);
+    sandbox.write(
+        "tests/cart_test.cpp",
+        &tests("    SUEVE_EXPECT_EQ(total(), 42);\n"),
+    );
+    assert_eq!(
+        needs_human_text(&sandbox),
+        [
+            "tests/cart_test.cpp:2: needs a human: test `SUEVE_TEST(Cart, Total)`: 2 assertions before, 1 now"
+        ]
+    );
+    sandbox.write("tests/cart_test.cpp", &tests(&both.replace("42", "41")));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "only the test changed");
+    sandbox.write("src/cart.cpp", &code(41));
+    assert_eq!(
+        needs_human_text(&sandbox),
+        [
+            "tests/cart_test.cpp:3: needs a human: test `SUEVE_TEST(Cart, Total)`: a value in an assertion changed from `42` to `41`, in the same change as production code"
+        ]
+    );
+    let gained = format!("{both}    SUEVE_EXPECT_LT(total(), 100);\n");
+    sandbox.write("tests/cart_test.cpp", &tests(&gained.replace("42", "41")));
+    assert_eq!(needs_human(&sandbox), (0, vec![]), "more assertions");
+}
+
 #[test]
 fn a_file_that_is_not_analyzed_any_more_needs_a_human() {
     let bad = function("f", COMPLEX);

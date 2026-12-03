@@ -141,6 +141,13 @@ impl Config {
         allowed.map(|(id, _)| id.clone()).collect()
     }
 
+    /// The names that `assertion_macros` adds for `metric`.
+    pub fn assertion_macros(&self, metric: &str) -> &[String] {
+        let settings = self.metrics.get(metric);
+        let names = settings.and_then(|settings| settings.assertion_macros.as_deref());
+        names.unwrap_or_default()
+    }
+
     /// False for a finding in a file its metric's `allow_in` lists. Finding paths are relative to the repository
     /// root (the project root outside one), the folder this configuration is read from.
     pub fn reports(&self, finding: &Finding) -> bool {

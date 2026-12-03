@@ -4,7 +4,8 @@ use crate::{
     Cpp, LintSuppression, ParseSettings, Pattern, Rust, SkippedTest, Syntax, TestWithoutAssertion,
 };
 use pierzu_core::{
-    AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
+    AnalyzedFile, ParsedFile, RepoPath, TestAssertions, Unit, mark_test_units,
+    number_duplicate_names,
 };
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
@@ -141,6 +142,19 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         _file: &ParsedFile,
         _added_assertions: &[String],
     ) -> Vec<TestWithoutAssertion> {
+        Vec::new()
+    }
+
+    /// Each test that the parser reads, named as [`tests`] names it, with the assertions that
+    /// [`tests_without_assertions`] recognises, in source order. Default: none.
+    ///
+    /// [`tests`]: Self::tests
+    /// [`tests_without_assertions`]: Self::tests_without_assertions
+    fn test_assertions(
+        &self,
+        _file: &ParsedFile,
+        _added_assertions: &[String],
+    ) -> Vec<TestAssertions> {
         Vec::new()
     }
 

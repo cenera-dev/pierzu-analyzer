@@ -3,6 +3,7 @@
 use crate::analysis::{Analyzed, analyze_loaded, load_project};
 use crate::marks::marks;
 use crate::no_longer_analyzed::no_longer_analyzed;
+use crate::weakened_tests::weakened;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
@@ -46,12 +47,13 @@ pub fn compare_with(
     let files = files.map(AnalyzedFile::path).chain(in_git_lfs.paths());
     check_has_code(path, &shown, files, is_shown)?;
     let regressions = compare_shown(&base.code(), &change.code(), |one| is_shown(one.file()));
-    let needs_human = changes_for_a_human(
+    let mut needs_human = changes_for_a_human(
         [export.path(), &root],
         [&base, &change],
         (&export.ids, &index),
         is_shown,
     )?;
+    needs_human.extend(weakened([base.files(), change.files()], &config, is_shown));
     let report = ComparedReport {
         needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
@@ -273,17 +275,10 @@ fn changes_for_a_human(
         (&in_units, &in_files),
         &is_shown,
     ));
-    // Where the parser reads less than in the base, tests that it no longer reads may still be there: such a file with
-    // fewer tests is one change for a person, not a list of tests that look gone.
-    let reads_less = |file: &RepoPath| {
-        let position = |files: &[AnalyzedFile]| AnalyzedFile::position(files, file);
-        let lines = |files: &[AnalyzedFile], at: usize| files[at].parsed().unreadable_line_count();
-        match (position(base.files()), position(change.files())) {
-            (Some(old), Some(new)) => lines(change.files(), new) > lines(base.files(), old),
-            _ => false,
-        }
+    // Such a file with fewer tests is one change for a person, not a list of tests that look gone.
+    let is_counted = |mark: &Mark| {
+        mark.kind != MarkKind::Test || !reads_less(&mark.file, [base.files(), change.files()])
     };
-    let is_counted = |mark: &Mark| mark.kind != MarkKind::Test || !reads_less(&mark.file);
     let (before, uncounted_before): (Vec<Mark>, Vec<Mark>) =
         marks(base.files()).into_iter().partition(is_counted);
     let (after, uncounted_after): (Vec<Mark>, Vec<Mark>) =
@@ -296,6 +291,16 @@ fn changes_for_a_human(
     let found = pierzu_core::needs_human(&before, &after, &is_shown).into_iter();
     needs_human.extend(found.filter(|mark| is_shown(&mark.file)).map(needing_human));
     Ok(needs_human)
+}
+
+/// Where the parser reads less than in the base, tests and assertions that it no longer reads may still be there.
+pub fn reads_less(path: &RepoPath, [base, change]: [&[AnalyzedFile]; 2]) -> bool {
+    let unreadable = |files: &[AnalyzedFile]| {
+        let at = AnalyzedFile::position(files, path)?;
+        Some(files[at].parsed().unreadable_line_count())
+    };
+    let lines = unreadable(base).zip(unreadable(change));
+    lines.is_some_and(|(before, now)| now > before)
 }
 
 /// Per file, the tests that cannot be counted, when the change has fewer of them than the base.

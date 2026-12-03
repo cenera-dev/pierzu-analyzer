@@ -37,9 +37,24 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 - A Google Test instantiation disabled with `DISABLED_`, for example `INSTANTIATE_TEST_SUITE_P(DISABLED_Slow, ...)`.
 - One disabled suite renamed to another, or one suite switched on and another of the same size switched off. The number
   of skipped tests does not change.
+- An assertion replaced by a weaker assertion, for example `assert_eq!(total, 42)` replaced by `assert!(total > 0)`.
+  The number of assertions does not change.
+- An expected value replaced by a value that is not a literal, for example `42` replaced by `expected`.
+- An expected value that changes when the change does not change production code. Pierzu shows it only together with a
+  change to production code.
+- An expected value that changes in a test that also gets more assertions, or whose assertions move to other
+  positions in the test.
+- A test that you rename and weaken in the same change, and a test whose name is two times in the same file.
+- A change to the message of an assertion, for example `assert!(ok, "the total")`. For a Rust macro other than the
+  standard assertion macros, Pierzu does not compare its texts, because it cannot find its message.
+- A changed expected value in a Rust assertion macro whose first arguments have a comma in `<...>` or between `|`,
+  for example `assert_eq!(HashMap::<u8, u8>::new().len(), 0)`. Pierzu then compares other arguments.
 - A file that moves into an ignored folder and changes in the same change.
 - A function that moves into test code and changes in the same change.
 - Code without findings that is no longer analyzed. It hides no finding now.
+
+A change to a comment in production code counts as a change to production code. Then Pierzu shows a changed expected
+value in a test.
 
 Pierzu does not compare files in Git LFS. Their code is not in Git. The report tells how many files it did not compare.
 A file that leaves Git LFS in your change is not compared either. Pierzu does not show its problems. After the merge,

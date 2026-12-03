@@ -24,7 +24,7 @@ use crate::pattern::pattern_sources;
 use crate::{
     Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax, TestWithoutAssertion,
 };
-use pierzu_core::{AnalyzedFile, ParsedFile, Unit};
+use pierzu_core::{AnalyzedFile, ParsedFile, TestAssertions, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
@@ -129,6 +129,14 @@ impl Language for Cpp {
         added_assertions: &[String],
     ) -> Vec<TestWithoutAssertion> {
         assertions::tests_without_assertions(file, added_assertions)
+    }
+
+    fn test_assertions(
+        &self,
+        file: &ParsedFile,
+        added_assertions: &[String],
+    ) -> Vec<TestAssertions> {
+        assertions::test_assertions(file, added_assertions)
     }
 
     fn declares_plain_member(&self, qualified_name: &str, files: &[AnalyzedFile]) -> bool {

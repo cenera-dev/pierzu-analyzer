@@ -16,8 +16,9 @@ mod unit;
 pub use analyzed_file::AnalyzedFile;
 pub use code_region::CodeRegion;
 pub use comparison::{
-    BlockCounts, ComparedCode, MadeTestCode, Mark, MarkKind, Regression, Status, became_test_code,
-    compare, compare_shown, needs_human,
+    Assertion, BlockCounts, ComparedCode, FileTests, MadeTestCode, Mark, MarkKind, Regression,
+    Status, TestAssertions, WeakenedTest, Weakening, became_test_code, compare, compare_shown,
+    needs_human, weakened_tests,
 };
 pub use engine::{PARSE_ERROR, Registry, run_metrics};
 pub use finding::{Finding, FindingBasics, Location, Severity};

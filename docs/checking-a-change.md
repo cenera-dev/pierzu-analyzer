@@ -90,12 +90,64 @@ Pierzu shows these changes:
 | `lint_suppression` | It switches off a lint or a compiler warning, for example `#[allow(dead_code)]` or `#pragma warning(disable: 4996)`. |
 | `skipped_test` | It skips one more test, for example with `#[ignore]` or `DISABLED_`. |
 | `removed_test` | It removes a test, or switches a test off with `#[cfg(any())]` or `#if 0`. |
+| `fewer_assertions` | It removes assertions from a test. The test keeps its name. |
+| `expected_value_changed` | It changes a value in an assertion of a test, for example `42` to `41`, and it also changes production code. The test keeps its name and its number of assertions. |
 | `configuration` | It adds or deletes `pierzu.toml`, or changes its settings. |
 | `no_longer_analyzed` | A file with findings is still in the project, but Pierzu does not analyze it now. Example: you add it to `.gitignore`, mark it `@generated`, give it an extension that Pierzu does not read, or move it into a folder that `pierzu.toml` ignores. |
 | `became_test_code` | Code with findings moves into test code, for example into `tests/` or into a `#[cfg(test)]` module. Most metrics do not measure test code. |
 
 Pierzu counts. A change that moves a `pierzu-ignore` comment or a test to a different file is not shown. A test that
-you rename is not shown.
+you rename is not shown. A new version of Pierzu can add kinds.
+
+### A test that your change makes weaker
+
+A test fails after your change. Fix the code, not the test. Pierzu shows a test that becomes weaker.
+
+Example: `src/orders.rs` has this test:
+
+```rust
+#[test]
+fn heavy_costs_more() {
+    assert_eq!(shipping_cost(20), 12);
+    assert!(shipping_cost(20) > shipping_cost(1));
+}
+```
+
+You change the price of a heavy parcel from `12` to `14` in `shipping_cost`. The test fails. You change `12` to `14` in
+the test:
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+src/orders.rs:11: needs a human: test `heavy_costs_more`: a value in an assertion changed from `12` to `14`, in the same change as production code
+0 findings new or worse than main (9771044440)
+1 change that a person has to look at
+measured 100% of the code lines
+```
+
+The exit code is `3`. A reviewer makes sure that the new value is correct.
+
+Pierzu shows a changed value only when your change also changes production code. A change that corrects a test and
+changes no production code is not shown. Pierzu compares each assertion with the assertion at the same position in the
+test. It compares the values only when the rest of the two assertions is the same.
+
+You keep the old price and remove the second assertion from the test instead:
+
+```text
+src/orders.rs:10: needs a human: test `heavy_costs_more`: 2 assertions before, 1 now
+0 findings new or worse than main (9771044440)
+1 change that a person has to look at
+measured 100% of the code lines
+```
+
+Pierzu counts the assertions in the same way as the metric
+[`tests_without_assertions`](metrics.md#tests_without_assertions). An assertion inside another assertion is a part
+of it: `assert_eq!(parse(s).unwrap(), 3)` is one assertion. A test with more assertions than before is not shown.
+Pierzu does not compare a message that it can find: the message of a standard Rust assertion macro, a text in another
+Rust macro, a text after `<<` or `&&` in C++, the last argument of a C++ `..._MESSAGE` macro, and the text of
+`FAIL`.
 
 ### A change to `pierzu.toml`
 

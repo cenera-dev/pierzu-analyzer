@@ -171,7 +171,7 @@ Options:
       --format <FORMAT>            [default: text] [possible values: text, json, sarif]
       --min-health <SCORE>         Exit with code 1 when the health of the analyzed code (of the whole project with --changed-since) is below this score, 1 to 100
       --min-coverage <PERCENT>     Exit with code 1 when Pierzu measured less than this share of the code lines of the analyzed files (of the whole project with --changed-since), 1 to 100 percent
-      --changed-since <REFERENCE>  Report only what the working tree makes new or worse since the last commit in common with this branch, tag or full commit id: exit code 1 when there is something, 3 when a change needs a person (a new pierzu-ignore or switched-off lint, a skipped or removed test, a changed pierzu.toml, code that is no longer analyzed or became test code). Runs git: only for repositories you trust
+      --changed-since <REFERENCE>  Report only what the working tree makes new or worse since the last commit in common with this branch, tag or full commit id: exit code 1 when there is something, 3 when a change needs a person (a new pierzu-ignore or switched-off lint, a skipped or removed test, a test with fewer assertions, an expected value of a test changed with the production code, a changed pierzu.toml, code that is no longer analyzed or became test code). Runs git: only for repositories you trust
   -h, --help                       Print help
 ```
 

@@ -5,6 +5,7 @@ mod changed_since;
 mod check;
 mod marks;
 mod no_longer_analyzed;
+mod weakened_tests;
 
 use check::Outcome;
 use clap::{Parser, Subcommand};

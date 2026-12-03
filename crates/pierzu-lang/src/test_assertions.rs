@@ -1,7 +1,8 @@
 //! Tests that check nothing, as each language finds them.
 
+use pierzu_core::Assertion;
 use std::collections::HashSet;
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +88,88 @@ pub(crate) fn asserting_helpers<'a>(helpers: &[Helper<'a>]) -> HashSet<&'a str> 
             return asserting;
         }
     }
+}
+
+/// What a language reads as a literal, and as a literal that only names an assertion (`assert(ok && "why")`).
+pub(crate) struct LiteralKinds {
+    pub is_literal: fn(Node) -> bool,
+    pub is_message: fn(Node) -> bool,
+}
+
+impl LiteralKinds {
+    /// The bytes of the literals of the first `checked` arguments of a list in brackets (`(total, 42, "message")`), in
+    /// source order and with their minus sign.
+    pub fn in_arguments(&self, arguments: Node, checked: usize) -> Vec<Range<usize>> {
+        let mut cursor = arguments.walk();
+        let children: Vec<Node> = arguments.children(&mut cursor).collect();
+        let checked = children.split(|child| child.kind() == ",").take(checked);
+        let nodes = checked.flatten();
+        nodes.flat_map(|node| self.inside(*node)).collect()
+    }
+
+    /// A literal is not entered: its text is one value.
+    fn inside(&self, node: Node) -> Vec<Range<usize>> {
+        if (self.is_literal)(node) {
+            let is_checked = !(self.is_message)(node);
+            return is_checked.then(|| with_sign(node)).into_iter().collect();
+        }
+        let mut cursor = node.walk();
+        let children = node.children(&mut cursor);
+        children.flat_map(|child| self.inside(child)).collect()
+    }
+}
+
+/// A `-` before the literal is its sign when nothing that it could subtract from comes before it: `, -1`, `== -1`.
+fn with_sign(literal: Node) -> Range<usize> {
+    let minus = literal
+        .prev_sibling()
+        .filter(|previous| previous.kind() == "-");
+    let sign = minus.filter(|minus| minus.prev_sibling().is_none_or(|node| !node.is_named()));
+    sign.unwrap_or(literal).start_byte()..literal.end_byte()
+}
+
+/// Where an assertion is: the node that names it, and its bytes with its arguments.
+pub(crate) type Place<'tree> = (Node<'tree>, Range<usize>);
+
+/// The assertion at `place`, whose checked literals are at `literals`, in source order and inside it.
+pub(crate) fn assertion(
+    (node, bytes): &Place,
+    literals: &[Range<usize>],
+    source: &str,
+) -> Assertion {
+    let text = |range: Range<usize>| source.get(range).unwrap_or_default();
+    let mut without_literals = String::new();
+    let mut from = bytes.start;
+    for literal in literals {
+        without_literals.push_str(text(from..literal.start));
+        without_literals.push_str(" _ ");
+        from = literal.end;
+    }
+    without_literals.push_str(text(from..bytes.end));
+    let words = without_literals.split_whitespace();
+    Assertion {
+        line: node.start_position().row + 1,
+        literals: literals
+            .iter()
+            .map(|literal| text(literal.clone()).replace("\r\n", "\n"))
+            .collect(),
+        without_literals: words.collect::<Vec<_>>().join(" "),
+    }
+}
+
+/// Those that are not inside an earlier one: an assertion inside another (`assert_eq!(f().unwrap(), 1)`) is a part of
+/// it. `places` are in source order.
+pub(crate) fn outermost<'tree>(
+    places: impl Iterator<Item = Place<'tree>>,
+) -> impl Iterator<Item = Place<'tree>> {
+    let mut end = 0;
+    places.filter(move |(_, bytes)| {
+        let is_outside = bytes.start >= end;
+        if is_outside {
+            end = bytes.end;
+        }
+        is_outside
+    })
 }
 
 /// A body that holds only comments, if any.
