@@ -15,9 +15,10 @@ All metrics run on Rust and on C++. Unless the metric says otherwise, Pierzu doe
 is:
 
 - Rust: items under `#[cfg(test)]`, functions with `#[test]` (or another attribute that ends in `test`, for example
-  `#[tokio::test]`), and files under `tests/`, `benches/` and `examples/`.
+  `#[tokio::test]`) or with `#[rstest]`, and files under `tests/`, `benches/` and `examples/`.
 - C++: files under `tests/`, `test/`, `benches/`, `examples/`, files named `*_test.*`, `*_tests.*` or `test_*.*`, and
-  the bodies of Google Test, Catch2, doctest and Boost.Test test macros (`TEST(...)`, `TEST_CASE(...)`, ...).
+  the bodies of Google Test, Catch2, doctest, Boost.Test and sueve test macros (`TEST(...)`, `TEST_CASE(...)`,
+  `SUEVE_TEST(...)`, ...).
 
 Pierzu does not expand macros. Code inside a Rust macro call (for example `println!(...)`) does not count for
 complexity.
@@ -585,8 +586,9 @@ shapes_test.cpp:8: Warning skipped_tests shapes_test.cpp: a test skips itself wi
 
 **Patterns (all Warning):**
 
-- Rust: a test with `#[ignore]`; a commented-out `// #[test]` or `// #[tokio::test]`.
-- C++: a Google Test whose test name or suite name starts with `DISABLED_` (for a disabled suite, the finding names
+- Rust: a test with `#[ignore]` (also an `#[rstest]` test); a commented-out `// #[test]` or `// #[tokio::test]`.
+- C++: a Google Test or a sueve test (`SUEVE_TEST`, `SUEVE_TEST_F`) whose test name or suite name starts with
+  `DISABLED_` (for a disabled suite, the finding names
   the test `Suite.Name`, one finding for each test of the suite); `GTEST_SKIP()`; a Catch2 test with the tag `[.]` or
   `[!hide]`; `doctest::skip()`; a commented-out `// TEST(`, `// TEST_F(`, `// TEST_P(`, `// TEST_CASE(` or
   `// BOOST_AUTO_TEST_CASE(`.
@@ -909,8 +911,7 @@ that checks nothing on purpose, put `// pierzu-ignore tests_without_assertions: 
 An assertion in a closure or a lambda counts. An assertion in a nested function or in a method of a local class does
 not count for the test around it.
 
-**Not reported:** a skipped test (see [`skipped_tests`](#skipped_tests)), a Rust test with `#[ignore]` (also with
-`#[rstest]`), a C++ test that calls `SKIP(..)` or `SUEVE_SKIP(..)`, a test with an empty body, and a test with code that the parser cannot read.
+**Not reported:** a skipped test (see [`skipped_tests`](#skipped_tests)), a C++ test that calls `SKIP(..)` or `SUEVE_SKIP(..)`, a test with an empty body, and a test with code that the parser cannot read.
 
 The severity is Info. To add the assertion macros of your own test framework, use `assertion_macros` (see
 [Configuration](configuration.md#add-your-own-assertions-assertion_macros)).

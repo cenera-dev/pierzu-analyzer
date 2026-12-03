@@ -10,13 +10,9 @@ use tree_sitter::Node;
 
 const TEST_DIRECTORIES: &[&str] = &["tests", "test", "benches", "examples"];
 
-/// Bodies of these macros parse as functions named after the macro; they are test code, not units.
-const TEST_MACROS: &[&str] = &[
-    "TEST",
-    "TEST_F",
-    "TEST_P",
-    "TYPED_TEST",
-    "TYPED_TEST_P",
+/// Bodies of these macros and of [`GOOGLE_TEST_MACROS`] parse as functions named after the macro; they are test code,
+/// not units.
+const OTHER_TEST_MACROS: &[&str] = &[
     "TEST_CASE",
     "TEST_CASE_METHOD",
     "SCENARIO",
@@ -27,8 +23,16 @@ const TEST_MACROS: &[&str] = &[
     "BOOST_DATA_TEST_CASE",
 ];
 
-/// The Google Test macros among them, whose second argument is the test's name.
-const GOOGLE_TEST_MACROS: &[&str] = &["TEST", "TEST_F", "TEST_P", "TYPED_TEST", "TYPED_TEST_P"];
+/// Google Test and sueve (a look-alike) macros: the second argument is the test's name.
+const GOOGLE_TEST_MACROS: &[&str] = &[
+    "TEST",
+    "TEST_F",
+    "TEST_P",
+    "TYPED_TEST",
+    "TYPED_TEST_P",
+    "SUEVE_TEST",
+    "SUEVE_TEST_F",
+];
 
 /// The test macros a commented-out test is recognised by.
 pub(super) const COMMENTED_OUT_MACROS: &[&str] = &[
@@ -155,7 +159,7 @@ pub(super) fn is_test_file(path: &Path) -> bool {
 /// Each test that a macro writes, by the call that names it: `TEST(Math, Adds)`, `TEST_CASE("adds")`.
 pub(super) fn macro_tests(file: &ParsedFile) -> Vec<(usize, String)> {
     let source = file.source();
-    let mut tests: Vec<(usize, String)> = macro_test_parts(file, &[])
+    let mut tests: Vec<(usize, String)> = macro_test_parts(file)
         .into_iter()
         .map(|test| (test.call.start_position().row + 1, test.name(source)))
         .collect();
@@ -177,16 +181,13 @@ impl MacroTest<'_> {
     }
 }
 
-/// Each test that a macro writes, those of `more_test_macros` included, in source order.
-pub(super) fn macro_test_parts<'tree>(
-    file: &'tree ParsedFile,
-    more_test_macros: &[&str],
-) -> Vec<MacroTest<'tree>> {
+/// Each test that a macro writes, in source order.
+pub(super) fn macro_test_parts(file: &ParsedFile) -> Vec<MacroTest<'_>> {
     let source = file.source();
     let mut tests = Vec::new();
     let mut stack = vec![file.tree().root_node()];
     while let Some(node) = stack.pop() {
-        let test = if is_test_macro_function_of(node, source, more_test_macros) {
+        let test = if is_test_macro_function(node, source) {
             node.child_by_field_name("declarator")
                 .zip(node.child_by_field_name("body"))
         } else {
@@ -230,14 +231,9 @@ fn is_section(call: Node, source: &str) -> bool {
 
 /// `TEST(Suite, Name) { ... }`: a function definition whose declarator is a call-like use of a test macro.
 pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
-    is_test_macro_function_of(node, source, &[])
-}
-
-/// The same, with `more_test_macros` read as test macros too.
-fn is_test_macro_function_of(node: Node, source: &str, more_test_macros: &[&str]) -> bool {
     called_macro(node).is_some_and(|(name, _)| {
         let name = &source[name.byte_range()];
-        TEST_MACROS.contains(&name) || more_test_macros.contains(&name)
+        GOOGLE_TEST_MACROS.contains(&name) || OTHER_TEST_MACROS.contains(&name)
     })
 }
 
@@ -391,6 +387,8 @@ TEST_F(Fixture, Works) {}
 BOOST_AUTO_TEST_CASE(boost_case) {}
 #endif
 int TESTING(int x) { return x; }
+SUEVE_TEST(Math, Doubles) {}
+SUEVE_TEST_F(Fixture, Halves) {}
 ";
         assert_eq!(
             test_code(source),
@@ -398,6 +396,8 @@ int TESTING(int x) { return x; }
                 "TEST(Math, Adds) { EXPECT_EQ(add(1, 2), 3); }",
                 "TEST_F(Fixture, Works) {}",
                 "BOOST_AUTO_TEST_CASE(boost_case) {}",
+                "SUEVE_TEST(Math, Doubles) {}",
+                "SUEVE_TEST_F(Fixture, Halves) {}",
             ]
         );
     }

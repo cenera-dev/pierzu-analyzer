@@ -42,8 +42,6 @@ const ASSERTION_NAMES: &[&str] = &[
 /// function.
 const PROGRAM_ENDS: &[&str] = &["abort", "terminate", "exit", "quick_exit", "_Exit"];
 const ASSERTION_KEYWORDS: &[&str] = &["static_assert", "throw"];
-/// The test macros of sueve, a Google Test look-alike.
-const SUEVE_TEST_MACROS: &[&str] = &["SUEVE_TEST", "SUEVE_TEST_F"];
 /// sueve and Catch2 skip a test with them when it runs; `skipped_tests` does not know them.
 const SKIPPING_MACROS: &[&str] = &["SKIP", "SUEVE_SKIP"];
 
@@ -51,7 +49,7 @@ pub(super) fn tests_without_assertions(
     file: &ParsedFile,
     added_assertions: &[String],
 ) -> Vec<TestWithoutAssertion> {
-    let tests = macro_test_parts(file, SUEVE_TEST_MACROS);
+    let tests = macro_test_parts(file);
     if tests.is_empty() {
         return Vec::new();
     }

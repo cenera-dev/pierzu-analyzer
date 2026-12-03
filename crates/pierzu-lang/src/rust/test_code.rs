@@ -13,7 +13,7 @@ const TEST_DIRECTORIES: &[&str] = &["tests", "benches", "examples"];
 
 /// The whole file when it is a test file (see [`is_test_file`]); otherwise every item under `#[cfg(test)]` or
 /// starting with `#![cfg(test)]`, and every function with a test attribute (`#[test]`, `#[tokio::test]`, any
-/// attribute whose path ends in `test`), from its first attribute to its end.
+/// attribute whose path ends in `test`, and `#[rstest]`), from its first attribute to its end.
 pub(super) fn test_ranges(file: &ParsedFile) -> Vec<Range<usize>> {
     let source = file.source();
     let root = file.tree().root_node();
@@ -149,7 +149,7 @@ fn is_cfg_test(attribute: Node, source: &str) -> bool {
 /// entered: a test in a function body is never run.
 pub(super) fn tests(file: &ParsedFile) -> Vec<(usize, String)> {
     let source = file.source();
-    let mut tests: Vec<(usize, String)> = test_functions(file, is_test_attribute)
+    let mut tests: Vec<(usize, String)> = test_functions(file)
         .into_iter()
         .filter_map(|function| name_of(function, source))
         .collect();
@@ -157,11 +157,8 @@ pub(super) fn tests(file: &ParsedFile) -> Vec<(usize, String)> {
     tests
 }
 
-/// The functions that an attribute `marks_test` accepts marks as tests, in source order, as [`tests`] finds them.
-pub(super) fn test_functions<'tree>(
-    file: &'tree ParsedFile,
-    marks_test: impl Fn(Node, &str) -> bool,
-) -> Vec<Node<'tree>> {
+/// The functions with a test attribute, in source order, as [`tests`] finds them.
+pub(super) fn test_functions(file: &ParsedFile) -> Vec<Node<'_>> {
     let source = file.source();
     let mut functions = Vec::new();
     let mut stack = vec![file.tree().root_node()];
@@ -175,7 +172,7 @@ pub(super) fn test_functions<'tree>(
             if attributes().any(|attribute| is_left_out_of_every_build(attribute, source)) {
                 continue;
             }
-            let is_test = attributes().any(|one| marks_test(one, source));
+            let is_test = attributes().any(|one| is_test_attribute(one, source));
             match item.kind() {
                 "mod_item" => stack.extend(item.child_by_field_name("body")),
                 "function_item" if is_test => functions.push(item),
@@ -209,6 +206,11 @@ mod tests {
                       #[test]\n    #[cfg(any())]\n    fn off() {}\n}\n";
         let file = parse_source(&Rust, "src/a.rs".into(), source.to_owned()).unwrap();
         assert_eq!(tests(&file), [(4, "one".to_owned()), (7, "two".to_owned())]);
+        let cases = "#[rstest]\n#[case(1)]\nfn three(#[case] n: u8) {}\n";
+        let file = parse_source(&Rust, "src/a.rs".into(), cases.to_owned()).unwrap();
+        assert_eq!(tests(&file), [(3, "three".to_owned())]);
+        let function_with_attributes = 0..cases.len() - 1;
+        assert_eq!(test_ranges(&file), [function_with_attributes]);
         let off = "#[cfg(any())]\nmod tests {\n    #[test]\n    fn one() {}\n}\nmod more {\n    #![cfg(any())]\n    #[test]\n    fn two() {}\n}\n";
         let file = parse_source(&Rust, "src/a.rs".into(), off.to_owned()).unwrap();
         assert!(tests(&file).is_empty());

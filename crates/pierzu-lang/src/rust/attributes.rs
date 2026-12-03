@@ -38,13 +38,13 @@ pub(super) fn path<'tree>(attribute: Node, source: &'tree str) -> Option<&'tree 
         .map(|path| &source[path.byte_range()])
 }
 
-/// A test attribute: its path ends in `test` (`#[test]`, `#[tokio::test]`; not `#[test_case]`).
+/// A test attribute: its path ends in `test` (`#[test]`, `#[tokio::test]`; not `#[test_case]`) or in `rstest`.
 pub(super) fn is_test_attribute(attribute: Node, source: &str) -> bool {
-    last_segment(attribute, source) == Some("test")
+    matches!(last_segment(attribute, source), Some("test" | "rstest"))
 }
 
 /// The last name of the attribute's path: `test` in `#[tokio::test]`.
-pub(super) fn last_segment<'source>(attribute: Node, source: &'source str) -> Option<&'source str> {
+fn last_segment<'source>(attribute: Node, source: &'source str) -> Option<&'source str> {
     let segment = attribute.named_child(0).and_then(last_path_name)?;
     Some(&source[segment.byte_range()])
 }

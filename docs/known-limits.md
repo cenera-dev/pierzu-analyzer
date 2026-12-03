@@ -25,7 +25,9 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 `--changed-since` helps a reviewer. These changes are not shown:
 
 - A change that switches off a lint for the whole crate in `Cargo.toml`, or a check in `.clang-tidy`.
-- Rust tests that a `macro_rules!` macro writes, and the cases of `rstest` or `test_case`.
+- Rust tests that a `macro_rules!` macro writes, and the cases of `rstest` or `test_case`. An `#[rstest]` function is
+  one test, whatever its number of cases. An `#[ignore]` or a `#[should_panic]` on one case applies to the whole
+  function.
 - A test switched off with a `cfg` condition other than `cfg(any())`.
 - One test switched off and another test switched on in the same change. The number of skipped tests does not change.
 - One test deleted and another test added in the same change, or a test renamed and emptied. The number of tests does

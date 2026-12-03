@@ -1,9 +1,7 @@
 //! Rust tests that check nothing: no assertion macro, no panicking unwrap, no `?` and no asserting helper of the file
 //! in their body, and no `#[should_panic]`.
 
-use super::attributes::{
-    attribute_items_above, attribute_of, is_test_attribute, last_path_name, last_segment, path,
-};
+use super::attributes::{attribute_items_above, attribute_of, last_path_name, path};
 use super::test_code::test_functions;
 use crate::test_assertions::{
     AssertionNames, Helper, TestWithoutAssertion, asserting_helpers, is_empty,
@@ -33,7 +31,7 @@ pub(super) fn tests_without_assertions(
     file: &ParsedFile,
     added_assertions: &[String],
 ) -> Vec<TestWithoutAssertion> {
-    let tests = test_functions(file, is_test_or_case_attribute);
+    let tests = test_functions(file);
     if tests.is_empty() {
         return Vec::new();
     }
@@ -42,11 +40,6 @@ pub(super) fn tests_without_assertions(
         .into_iter()
         .filter_map(|function| checks.without_assertion(function))
         .collect()
-}
-
-/// `#[test]`, `#[tokio::test]` or rstest's `#[rstest]`.
-fn is_test_or_case_attribute(attribute: Node, source: &str) -> bool {
-    is_test_attribute(attribute, source) || last_segment(attribute, source) == Some("rstest")
 }
 
 struct Checks<'a> {
@@ -79,15 +72,10 @@ impl<'a> Checks<'a> {
         let source = self.file.source();
         let body = function.child_by_field_name("body")?;
         let unreadable = self.file.first_unaccepted_error(function).is_some();
-        let attributes: Vec<&str> = attribute_items_above(function)
+        let should_panic = attribute_items_above(function)
             .filter_map(attribute_of)
-            .filter_map(|attribute| path(attribute, source))
-            .collect();
-        // `skipped_tests` reads `#[ignore]` only next to `#[test]`, not next to `#[rstest]`.
-        let skips_or_panics = attributes
-            .iter()
-            .any(|path| matches!(*path, "should_panic" | "ignore"));
-        if unreadable || skips_or_panics || is_empty(body, |node| Rust.is_comment(node)) {
+            .any(|attribute| path(attribute, source) == Some("should_panic"));
+        if unreadable || should_panic || is_empty(body, |node| Rust.is_comment(node)) {
             return None;
         }
         // A test can return only `()` or a type that reports an error, whatever its name.
