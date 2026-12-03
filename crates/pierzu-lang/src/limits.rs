@@ -85,10 +85,19 @@ pub(crate) fn read_start(path: &Path, length: u64) -> io::Result<Vec<u8>> {
 }
 
 /// The lines of `path` with a character that is not white space, read a piece at a time: the file can be too large to
-/// hold. A line counts once however long it is. A zero byte counts as white space, so that the blank lines of a UTF-16
-/// file are blank.
+/// hold.
 pub(crate) fn count_non_blank_lines(path: &Path) -> io::Result<usize> {
-    let mut reader = BufReader::new(File::open(path)?);
+    non_blank_lines_in(BufReader::new(File::open(path)?))
+}
+
+/// [`count_non_blank_lines`] of a text already read.
+pub(crate) fn non_blank_lines(text: &str) -> usize {
+    non_blank_lines_in(text.as_bytes()).unwrap_or_default()
+}
+
+/// A line counts once however long it is. Only ASCII white space is blank, the same in a file read from disk and in its
+/// decoded text. A zero byte counts as white space, so that the blank lines of a UTF-16 file read from disk are blank.
+fn non_blank_lines_in(mut reader: impl BufRead) -> io::Result<usize> {
     let (mut count, mut has_code) = (0, false);
     loop {
         let piece = reader.fill_buf()?;
@@ -186,9 +195,11 @@ mod tests {
             .encode_utf16()
             .flat_map(u16::to_le_bytes)
             .collect();
-        let counts = [count(b"a\n\n  \t\r\nb\r\n  c"), count(&utf16)];
+        let text = "a\n\n  \t\r\nb\r\n  c\n\0";
+        let counts = [count(text.as_bytes()), count(&utf16)];
         std::fs::remove_file(&path).unwrap();
         assert_eq!(counts, [3, 2]);
+        assert_eq!(non_blank_lines(text), counts[0]);
     }
 
     #[test]

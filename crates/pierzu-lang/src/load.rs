@@ -1,5 +1,5 @@
 use crate::export_macros::is_cpp;
-use crate::limits::count_non_blank_lines;
+use crate::limits::{count_non_blank_lines, non_blank_lines};
 use crate::{
     DiscoverError, IgnoredMacros, Limit, Limits, ParseError, ParseSettings, PathPatterns,
     ProjectMacros, SourceFile, discover_ignoring,
@@ -177,8 +177,13 @@ impl ReadFiles {
             .files
             .into_par_iter()
             .filter_map(|ReadFile { source, text }| {
+                let lines_of_text = text
+                    .as_ref()
+                    .ok()
+                    .and_then(Option::as_deref)
+                    .map(non_blank_lines);
                 analyze(&source, text, &settings)
-                    .map_err(|error| not_loaded(&source, error, &settings.limits))
+                    .map_err(|error| not_loaded(&source, error, lines_of_text))
                     .transpose()
             })
             .partition_map(|result| match result {
@@ -207,32 +212,32 @@ impl ReadFiles {
     }
 }
 
-fn not_loaded(source: &SourceFile, error: ParseError, limits: &Limits) -> (NotLoaded, usize) {
+/// Counts as not measured the lines of the text that was read, `lines_of_text`; those of the file when it was too large
+/// to read; and 1 when it could not be read. Without a tree the comments are not known, so they count as code: more
+/// lines not measured, not fewer.
+fn not_loaded(
+    source: &SourceFile,
+    error: ParseError,
+    lines_of_text: Option<usize>,
+) -> (NotLoaded, usize) {
     match error {
         ParseError::OverLimit { limit, .. } => {
-            let lines = count_non_blank_lines(&source.path).map_or(1, |lines| lines.max(1));
+            let lines =
+                at_least_one(lines_of_text.or_else(|| count_non_blank_lines(&source.path).ok()));
             let file = source.repo_path.clone();
             let over_limit = OverLimit { file, limit, lines };
             (NotLoaded::OverLimit(over_limit), lines)
         }
         error => (
             NotLoaded::Error(error.to_string()),
-            unread_lines(source, limits),
+            at_least_one(lines_of_text),
         ),
     }
 }
 
-/// Without a tree the comments are not known, so they count as code: more lines not measured, not fewer.
-fn unread_lines(source: &SourceFile, limits: &Limits) -> usize {
-    match source.read(limits) {
-        Ok(Some(text)) => text
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .count()
-            .max(1),
-        Ok(None) => 0,
-        Err(_) => 1,
-    }
+/// So that the share is never 100% when a file is not measured.
+fn at_least_one(lines: Option<usize>) -> usize {
+    lines.map_or(1, |lines| lines.max(1))
 }
 
 fn analyze(
