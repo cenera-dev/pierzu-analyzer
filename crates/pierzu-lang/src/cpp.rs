@@ -22,7 +22,9 @@ use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
 use crate::{Language, ParseSettings, Pattern, Syntax, TestWithoutAssertion};
-use pierzu_core::{AnalyzedFile, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
+use pierzu_core::{
+    AnalyzedFile, Ctx, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit,
+};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
@@ -137,8 +139,8 @@ impl Language for Cpp {
         assertions::test_assertions(file, added_assertions)
     }
 
-    fn declares_plain_member(&self, qualified_name: &str, files: &[AnalyzedFile]) -> bool {
-        member_declarations::declares_plain_member(qualified_name, files)
+    fn declares_plain_member(&self, qualified_name: &str, ctx: &Ctx) -> bool {
+        member_declarations::declares_plain_member(qualified_name, ctx)
     }
 
     fn is_bare_call(&self, node: tree_sitter::Node) -> bool {

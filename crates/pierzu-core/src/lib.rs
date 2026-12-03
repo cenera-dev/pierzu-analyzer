@@ -12,6 +12,7 @@ mod metric;
 mod one_line;
 mod parsed_file;
 mod repo_path;
+mod run_cache;
 mod skipped_test;
 mod suppression;
 mod unit;
@@ -32,6 +33,7 @@ pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};
 pub use one_line::one_line;
 pub use parsed_file::{BlankedCode, ParsedFile, error_nodes};
 pub use repo_path::{RepoPath, RepoPathError};
+pub use run_cache::RunCache;
 pub use skipped_test::{Skip, SkippedTest};
 pub use suppression::{
     BUILT_IN_METRICS, MetricIds, SUPPRESSION_MARKER, Suppressed, SuppressionComment,

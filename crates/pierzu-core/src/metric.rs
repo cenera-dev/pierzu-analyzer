@@ -1,6 +1,6 @@
 //! The interface every metric implements, and what the engine hands it.
 
-use crate::{AnalyzedFile, Finding, Severity, Unit};
+use crate::{AnalyzedFile, Finding, RunCache, Severity, Unit};
 
 /// What a metric runs on. The engine calls `PerUnit` metrics once per unit, the file unit included (a metric
 /// for functions only checks `unit.kind`), and `PerFile` metrics once per file, in parallel; `CrossFile` metrics
@@ -71,6 +71,26 @@ pub struct Ctx<'a> {
     pub all_files: &'a [AnalyzedFile],
     pub base_files: Option<&'a [AnalyzedFile]>,
     pub config: &'a MetricConfig,
+    /// Shared by every metric of the run; what it holds is worked out from `all_files`.
+    pub run_cache: &'a RunCache,
+}
+
+impl<'a> Ctx<'a> {
+    /// A run over `all_files` with no file, unit or base, and the default configuration.
+    pub fn of_run(all_files: &'a [AnalyzedFile], run_cache: &'a RunCache) -> Self {
+        static DEFAULT: MetricConfig = MetricConfig {
+            thresholds: None,
+            assertion_macros: None,
+        };
+        Self {
+            file: None,
+            unit: None,
+            all_files,
+            base_files: None,
+            config: &DEFAULT,
+            run_cache,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

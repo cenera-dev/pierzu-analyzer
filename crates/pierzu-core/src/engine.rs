@@ -2,7 +2,7 @@
 
 use crate::{
     AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, Occurrence,
-    RepoPath, Scope, Severity, TestCode, Unit,
+    RepoPath, RunCache, Scope, Severity, TestCode, Unit,
 };
 use rayon::prelude::*;
 
@@ -101,14 +101,15 @@ pub fn run_metrics_with_base(
     files: &[AnalyzedFile],
     base_files: Option<&[AnalyzedFile]>,
 ) -> Vec<Finding> {
+    let run_cache = RunCache::default();
     let mut findings: Vec<Finding> = files
         .par_iter()
-        .flat_map_iter(|file| run_on_file(registry, file, files))
+        .flat_map_iter(|file| run_on_file(registry, file, files, &run_cache))
         .collect();
     for entry in registry.of_scope(Scope::CrossFile) {
         let ctx = Ctx {
             base_files,
-            ..unconfigured(None, None, files)
+            ..unconfigured(None, None, files, &run_cache)
         };
         findings.extend(entry.run(ctx));
     }
@@ -126,17 +127,12 @@ fn unconfigured<'a>(
     file: Option<&'a AnalyzedFile>,
     unit: Option<&'a Unit>,
     all_files: &'a [AnalyzedFile],
+    run_cache: &'a RunCache,
 ) -> Ctx<'a> {
-    static NONE: MetricConfig = MetricConfig {
-        thresholds: None,
-        assertion_macros: None,
-    };
     Ctx {
         file,
         unit,
-        all_files,
-        base_files: None,
-        config: &NONE,
+        ..Ctx::of_run(all_files, run_cache)
     }
 }
 
@@ -155,6 +151,7 @@ fn run_on_file(
     registry: &Registry,
     file: &AnalyzedFile,
     all_files: &[AnalyzedFile],
+    run_cache: &RunCache,
 ) -> Vec<Finding> {
     let per_unit: Vec<&Entry> = registry.of_scope(Scope::PerUnit).collect();
     let mut findings = Vec::new();
@@ -169,14 +166,15 @@ fn run_on_file(
             .filter(accepts)
             .filter(|entry| entry.measures(readable));
         for entry in measured {
-            findings.extend(entry.run(unconfigured(Some(file), Some(unit), all_files)));
+            findings.extend(entry.run(unconfigured(Some(file), Some(unit), all_files, run_cache)));
         }
     }
     if let Some(file_unit) = file.file_unit() {
         let readable = file.is_readable(file_unit);
         let per_file = registry.of_scope(Scope::PerFile);
         for entry in per_file.filter(|entry| entry.measures(readable)) {
-            findings.extend(run_per_file(entry, file, file_unit, all_files));
+            let ctx = unconfigured(Some(file), None, all_files, run_cache);
+            findings.extend(run_per_file(entry, file, file_unit, ctx));
         }
     }
     findings.extend(parse_error_finding(file));
@@ -187,12 +185,7 @@ fn run_on_file(
 /// A file unit is test code only when the whole file is, so a metric reading test code only runs on every file
 /// holding some and keeps the findings on its lines; one on a line of production code (a whole-file result on
 /// line 1, say) is dropped.
-fn run_per_file(
-    entry: &Entry,
-    file: &AnalyzedFile,
-    file_unit: &Unit,
-    all_files: &[AnalyzedFile],
-) -> Vec<Finding> {
+fn run_per_file(entry: &Entry, file: &AnalyzedFile, file_unit: &Unit, ctx: Ctx) -> Vec<Finding> {
     let test_code = entry.metric.test_code();
     let runs = match test_code {
         TestCode::Exclude => !file_unit.is_test,
@@ -202,7 +195,7 @@ fn run_per_file(
     if !runs {
         return Vec::new();
     }
-    let mut findings = entry.run(unconfigured(Some(file), None, all_files));
+    let mut findings = entry.run(ctx);
     if let TestCode::Only = test_code {
         findings.retain(|finding| file.is_test_line(finding.line()));
     }

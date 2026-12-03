@@ -1,5 +1,5 @@
 //! The class that declares a C++ member defined outside it, looked up by the member's qualified name in every file of
-//! the project.
+//! the project, through an index of the project's classes built once per run.
 
 use super::Cpp;
 use super::constant_result::is_declared_virtual;
@@ -7,31 +7,73 @@ use super::names::Names;
 use super::units::named_scope;
 use crate::Language;
 use crate::walk::{Visit, child_of_kind, walk_scopes};
-use pierzu_core::{AnalyzedFile, ParsedFile};
+use pierzu_core::{AnalyzedFile, Ctx, ParsedFile};
+use std::collections::HashMap;
 use tree_sitter::Node;
+
+/// Where the classes of a run's C++ files are, by position in the run's files.
+#[derive(Debug, Default)]
+struct ClassFiles {
+    /// The files that define a class or struct with a body and name it as a whole word, by the last name of the class's
+    /// path, in file order.
+    defining: HashMap<String, Vec<usize>>,
+    /// The files that the parser could not read in full.
+    unread: Vec<usize>,
+}
+
+impl ClassFiles {
+    fn new(files: &[AnalyzedFile]) -> Self {
+        let mut index = Self::default();
+        let cpp_files = files
+            .iter()
+            .map(AnalyzedFile::parsed)
+            .enumerate()
+            .filter(|(_, file)| file.language() == Cpp.name());
+        for (position, file) in cpp_files {
+            if !file.is_fully_read() {
+                index.unread.push(position);
+            }
+            walk_classes(file, |_, scope, own| {
+                let Some(name) = own.last().or(scope.last()) else {
+                    return;
+                };
+                let defining = index.defining.entry(name.clone()).or_default();
+                if defining.last() != Some(&position)
+                    && word_starts(file.source(), name).next().is_some()
+                {
+                    defining.push(position);
+                }
+            });
+        }
+        index
+    }
+}
 
 /// A file that the parser could not read in full and that has the name after `class` or `struct` can hold another
 /// definition of the class, as the parser misreads `class EXPORT Clock : public Base {..}` (an unknown export
 /// macro): then the lookup gives up.
-pub(super) fn declares_plain_member(qualified_name: &str, files: &[AnalyzedFile]) -> bool {
+/// The index is built from `ctx.all_files` by the first lookup of a run, on one thread: it must not use rayon, whose
+/// waiting workers could not run its tasks.
+pub(super) fn declares_plain_member(qualified_name: &str, ctx: &Ctx) -> bool {
     let Some((class_name, member)) = qualified_name.rsplit_once("::") else {
         return false;
     };
     let class_path: Vec<&str> = class_name.split("::").collect();
     let short_name = class_name.rsplit("::").next().unwrap_or_default();
-    let naming_files: Vec<&ParsedFile> = files
+    let files = ctx.all_files;
+    let slot = ctx.run_cache.slot::<ClassFiles>();
+    let index = slot.get_or_init(|| ClassFiles::new(files));
+    let file_at = |position: &usize| files.get(*position).map(AnalyzedFile::parsed);
+    if index
+        .unread
         .iter()
-        .map(AnalyzedFile::parsed)
-        .filter(|file| {
-            file.language() == Cpp.name() && word_starts(file.source(), short_name).next().is_some()
-        })
-        .collect();
-    let may_hide_a_definition =
-        |file: &&ParsedFile| !file.is_fully_read() && may_define(file.source(), short_name);
-    if naming_files.iter().any(may_hide_a_definition) {
+        .filter_map(file_at)
+        .any(|file| may_define(file.source(), short_name))
+    {
         return false;
     }
-    let mut classes = naming_files.into_iter().flat_map(|file| {
+    let defining = index.defining.get(short_name).into_iter().flatten();
+    let mut classes = defining.filter_map(file_at).flat_map(|file| {
         classes_named(file, &class_path)
             .into_iter()
             .map(move |class| (file, class))
@@ -72,8 +114,26 @@ fn is_word_character(c: char) -> bool {
 
 /// Every class or struct with a body whose namespaces, enclosing classes and name are `path`.
 fn classes_named<'file>(file: &'file ParsedFile, path: &[&str]) -> Vec<Node<'file>> {
-    let names = Names::new(file.source());
     let mut found = Vec::new();
+    walk_classes(file, |class, scope, own| {
+        if scope
+            .iter()
+            .chain(own)
+            .map(String::as_str)
+            .eq(path.iter().copied())
+        {
+            found.push(class);
+        }
+    });
+    found
+}
+
+/// Calls `found` with every class or struct with a body, the namespaces and classes around it, and the names it adds.
+fn walk_classes<'file>(
+    file: &'file ParsedFile,
+    mut found: impl FnMut(Node<'file>, &[String], &[String]),
+) {
+    let names = Names::new(file.source());
     walk_scopes(
         file.tree().root_node(),
         Vec::new(),
@@ -84,9 +144,8 @@ fn classes_named<'file>(file: &'file ParsedFile, path: &[&str]) -> Vec<Node<'fil
             | "struct_specifier") => {
                 let visit = named_scope(node, &names);
                 let is_class = matches!(kind, "class_specifier" | "struct_specifier");
-                let full_path = scope.iter().chain(&visit.scope).map(String::as_str);
-                if is_class && visit.inside.is_some() && full_path.eq(path.iter().copied()) {
-                    found.push(node);
+                if is_class && visit.inside.is_some() {
+                    found(node, scope, &visit.scope);
                 }
                 visit
             }
@@ -94,7 +153,6 @@ fn classes_named<'file>(file: &'file ParsedFile, path: &[&str]) -> Vec<Node<'fil
             _ => Visit::descend(node),
         },
     );
-    found
 }
 
 /// A class with a base class can declare an override without `virtual` or `override`.
@@ -142,7 +200,7 @@ fn member_declarations(body: Node) -> Vec<Node> {
 mod tests {
     use super::*;
     use crate::parse_source;
-    use pierzu_core::RepoPath;
+    use pierzu_core::{RepoPath, RunCache};
 
     fn files(sources: &[(&str, &str)]) -> Vec<AnalyzedFile> {
         sources
@@ -152,6 +210,41 @@ mod tests {
                 Cpp.analyze(RepoPath::new(path).unwrap(), parsed)
             })
             .collect()
+    }
+
+    fn declares_plain_member(qualified_name: &str, files: &[AnalyzedFile]) -> bool {
+        super::declares_plain_member(qualified_name, &Ctx::of_run(files, &RunCache::default()))
+    }
+
+    #[test]
+    fn one_index_answers_every_lookup_of_a_run() {
+        let project = files(&[
+            (
+                "shop.hpp",
+                "class Cart { int count(int kind); };
+class Till { virtual int total(int x); };
+",
+            ),
+            (
+                "other.cpp",
+                "class Shelf;
+int f() { return 0; }
+",
+            ),
+        ]);
+        let run_cache = RunCache::default();
+        let ctx = Ctx::of_run(&project, &run_cache);
+        let lookup = |name| super::declares_plain_member(name, &ctx);
+        assert!(lookup("Cart::count"));
+        assert!(!lookup("Till::total"));
+        assert!(!lookup("Shelf::size"));
+        assert_eq!(
+            run_cache
+                .slot::<ClassFiles>()
+                .get()
+                .map(|index| index.defining.len()),
+            Some(2)
+        );
     }
 
     #[test]

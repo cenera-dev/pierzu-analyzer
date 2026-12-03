@@ -53,7 +53,7 @@ impl Metric for ReimplementedHelpers {
                 let file = functions[0].0;
                 bodies(file, functions.iter().map(|&(_, unit)| unit))
             })
-            .filter(|body| !may_override_unseen(body.language, body.file, body.unit, ctx.all_files))
+            .filter(|body| !may_override_unseen(body.language, body.file, body.unit, ctx))
             .collect();
         if added.is_empty() {
             return Vec::new();

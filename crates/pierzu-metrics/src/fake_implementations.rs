@@ -46,8 +46,7 @@ impl Metric for FakeImplementations {
             .filter_map(|parameter| syntax.name_of_parameter_to_read(parameter, source))
             .map(|name| format!("`{name}`"))
             .collect();
-        // The lookup reads every file, so it runs last, for the few functions that are left.
-        if ignored.is_empty() || may_override_unseen(language, file, unit, ctx.all_files) {
+        if ignored.is_empty() || may_override_unseen(language, file, unit, ctx) {
             return Vec::new();
         }
         // At most one finding per function: a renamed parameter keeps the fingerprint.
@@ -62,19 +61,19 @@ impl Metric for FakeImplementations {
 }
 
 /// Whether `unit` is a C++ member defined outside its class (`int B::total() {..}`) that can override a virtual method
-/// which only its class declares: unless a class of the project declares it as a plain member. The lookup reads every
-/// file, so callers run it last.
+/// which only its class declares: unless a class of the project declares it as a plain member. The first lookup of a
+/// run indexes every file, so callers run it last.
 pub(crate) fn may_override_unseen(
     language: &dyn Language,
     file: &AnalyzedFile,
     unit: &Unit,
-    all_files: &[AnalyzedFile],
+    ctx: &Ctx,
 ) -> bool {
     let source = file.parsed().source();
     language
         .syntax()
         .is_defined_with_its_scope(file.node(unit), source)
-        && !language.declares_plain_member(without_number(&unit.name), all_files)
+        && !language.declares_plain_member(without_number(&unit.name), ctx)
 }
 
 #[cfg(test)]

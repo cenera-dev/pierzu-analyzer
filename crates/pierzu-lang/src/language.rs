@@ -2,7 +2,7 @@ use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
 use crate::{Cpp, ParseSettings, Pattern, Rust, Syntax, TestWithoutAssertion};
 use pierzu_core::{
-    AnalyzedFile, LintSuppression, ParsedFile, RepoPath, SkippedTest, TestAssertions, Unit,
+    AnalyzedFile, Ctx, LintSuppression, ParsedFile, RepoPath, SkippedTest, TestAssertions, Unit,
     mark_test_units, number_duplicate_names,
 };
 use std::ops::{Range, RangeInclusive};
@@ -155,10 +155,11 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
-    /// Whether exactly one class of `files` has the scope of `qualified_name` (`shop::Cart` for `shop::Cart::count`), has
-    /// no base class, and declares that member, never `virtual`, `override` or `final`: then no interface sets the
-    /// member's signature. No when a file that the parser could not read can define a class of that name. Default: no.
-    fn declares_plain_member(&self, _qualified_name: &str, _files: &[AnalyzedFile]) -> bool {
+    /// Whether exactly one class of the run's files has the scope of `qualified_name` (`shop::Cart` for
+    /// `shop::Cart::count`), has no base class, and declares that member, never `virtual`, `override` or `final`: then no
+    /// interface sets the member's signature. No when a file that the parser could not read can define a class of that
+    /// name. Default: no.
+    fn declares_plain_member(&self, _qualified_name: &str, _ctx: &Ctx) -> bool {
         false
     }
 
