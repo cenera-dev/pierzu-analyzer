@@ -6,6 +6,7 @@ mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
+mod unreadable_forms;
 
 use crate::ignore_comments::after_double_slash;
 use crate::pattern::pattern_sources;
@@ -48,6 +49,10 @@ impl Language for Rust {
             return None;
         }
         after_double_slash(node, source)
+    }
+
+    fn unreadable_forms(&self, file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
+        unreadable_forms::unreadable_forms(file)
     }
 
     fn name_path(&self, path: &Path, project_root: &Path) -> PathBuf {

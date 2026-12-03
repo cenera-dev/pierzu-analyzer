@@ -18,6 +18,9 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
 ## Choices where the counting rules are silent (conservative: fewer findings)
 
 - `unsafe trait` declarations are not reported (the rule lists only blocks, `unsafe fn`, `unsafe impl`).
+- An `unsafe extern` block and its `safe` and `unsafe` declarations are not reported: they have no body
+  (`negative/unsafe_code_extern_block_declarations.rs`). That such a block parses without errors is tested in
+  `crates/pierzu-cli/tests/repositories/around_parse_errors.rs`.
 - `as char` and `as <type alias>` are not integer-primitive casts. `as f32` and `as f64` are not reported
   (`negative/unsafe_code_cast_floating_point.rs`).
 - `dynamic_cast` is not reported; `static_cast` only to `int` is used for Info, so the fixtures don't depend on

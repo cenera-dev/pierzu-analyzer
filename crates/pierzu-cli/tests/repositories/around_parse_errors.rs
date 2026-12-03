@@ -365,6 +365,30 @@ fn valid_code_that_the_parser_cannot_read_gets_no_false_finding() {
 }
 
 #[test]
+fn qualifiers_in_an_unsafe_extern_block_are_read_and_hide_no_finding() {
+    let block = "unsafe extern \"C\" {\n    pub safe fn version() -> u32;\n    pub fn create(out: *mut *mut u8) -> i32;\n    pub unsafe fn release(value: *mut u8);\n    pub safe static LIMIT: u32;\n}\n";
+    let use_it = "pub fn read(p: *const u8) -> u8 {\n    unsafe { *p }\n}\n";
+    let findings = |name: &str, source: &str| {
+        let repo = TempRepo::new(&format!("around-{name}"));
+        repo.write("src/a.rs", source);
+        let found = check(&repo).remove("src/a.rs").unwrap_or_default();
+        found.into_keys().collect::<Vec<_>>()
+    };
+    assert_eq!(
+        findings("unsafe-extern", &format!("{block}{use_it}")),
+        [("unsafe_code".to_owned(), 8)]
+    );
+    let broken = block.replace("u32;\n    pub fn", "u32\n    pub fn");
+    assert_eq!(
+        findings("unsafe-extern-broken", &format!("{broken}{use_it}")),
+        [
+            ("unreadable_code".to_owned(), 2),
+            ("unsafe_code".to_owned(), 8)
+        ]
+    );
+}
+
+#[test]
 fn an_error_in_the_next_statement_hides_nothing() {
     let source = "fn f(a: bool, x: Option<()>) {\n    if a { x.unwrap() }\n    let = ;\n}\n";
     let expected = [("panicking_shortcuts".to_owned(), 2)];
