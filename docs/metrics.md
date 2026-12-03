@@ -477,7 +477,9 @@ The finding points at the name of the new function. The message names the old fu
 now. The exit code is `0`: an `Info` does not fail the check.
 
 **How Pierzu compares two functions:** Pierzu replaces the names and the literal values in the bodies, as for
-`renamed_clones`. Then it takes each run of 5 tokens in a row. The similarity is the number of runs that both bodies
+`renamed_clones`. Pierzu keeps the names of the functions that the bodies call, except a call of the function itself.
+So two functions with the same shape that call different functions are less similar. Then Pierzu takes each run of
+5 tokens in a row. The similarity is the number of runs that both bodies
 have, divided by the number of runs that one or both bodies have.
 
 Pierzu reports a function when all of these are true:

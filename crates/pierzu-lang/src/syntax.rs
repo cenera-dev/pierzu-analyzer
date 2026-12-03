@@ -78,6 +78,9 @@ pub trait Syntax: Send + Sync {
     /// Generic or template arguments (`::<Vec<u8>>`, `<int>`), which are not part of a called name.
     fn is_type_arguments(&self, node: Node) -> bool;
 
+    /// The name that `node` calls when it is a call: `f` in `f(..)`, `a::f(..)`, `x.f(..)` and `f::<T>(..)`.
+    fn called_name<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>>;
+
     /// Whether `node` calls `function` itself. `own_path` is the function's qualified unit name split at `::`
     /// (`["geo", "Rect", "area"]`). Rust: `f(..)` in a free function, `Self::f(..)` or `self.f(..)` in a method.
     /// C++: `f(..)`, `this->f(..)`, or a call whose written scope ends the function's own (`Rect::f(..)`).

@@ -1,9 +1,11 @@
 //! Token streams of code fragments, what clone detection compares: the fragment's tokens in source order without
 //! comments, each with its exact text and its normalized form (names and literals replaced by what they are).
 
+use crate::walk::descendants;
 use crate::{Language, Placeholder, TokenRole};
 use pierzu_core::ParsedFile;
 use std::borrow::Cow;
+use std::collections::HashSet;
 use tree_sitter::Node;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +104,22 @@ pub fn file_tokens<'a>(language: &dyn Language, file: &'a ParsedFile) -> Vec<Tok
     tokens
 }
 
+/// Where the names that the calls inside `function` call start, the byte offsets of their tokens; not those of the
+/// calls of `function` itself. `own_path` is its qualified name split at `::`, `source` the file's text.
+pub fn called_name_starts(
+    language: &dyn Language,
+    function: Node,
+    own_path: &[&str],
+    source: &str,
+) -> HashSet<usize> {
+    let syntax = language.syntax();
+    descendants(function)
+        .filter(|&node| !syntax.is_recursive_call(function, own_path, node, source))
+        .filter_map(|node| syntax.called_name(node))
+        .map(|name| name.start_byte())
+        .collect()
+}
+
 fn text<'a>(node: Node, source: &'a str) -> &'a str {
     source.get(node.byte_range()).unwrap_or_default()
 }
@@ -128,6 +146,41 @@ fn literal_text<'a>(language: &dyn Language, literal: Node, source: &'a str) -> 
 mod tests {
     use super::*;
     use crate::{Cpp, Rust, parse_source};
+
+    fn called_names(language: &dyn Language, source: &str) -> Vec<String> {
+        let file = parse_source(language, "sample".into(), source.to_string()).unwrap();
+        let root = file.tree().root_node();
+        let mut starts: Vec<usize> = called_name_starts(language, root, &[], source)
+            .into_iter()
+            .collect();
+        starts.sort_unstable();
+        let word = |start: usize| {
+            source[start..]
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .next()
+                .unwrap()
+                .to_owned()
+        };
+        starts.into_iter().map(word).collect()
+    }
+
+    #[test]
+    fn called_names_are_the_last_names_of_the_callees() {
+        assert_eq!(
+            called_names(
+                &Rust,
+                "fn f(x: X) { a(); m::b(); x.c(); d::<u8>(); x.e::<u8>(); g; }"
+            ),
+            ["a", "b", "c", "d", "e"]
+        );
+        assert_eq!(
+            called_names(
+                &Cpp,
+                "void f(X x) { a(); m::b(); x.c(); d<int>(); x.template e<int>(); g; }"
+            ),
+            ["a", "b", "c", "d", "e"]
+        );
+    }
 
     fn streams(language: &dyn Language, source: &str) -> (Vec<String>, Vec<String>) {
         let file = parse_source(language, "sample".into(), source.to_string()).unwrap();

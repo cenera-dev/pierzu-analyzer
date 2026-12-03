@@ -1,6 +1,7 @@
 //! Reimplemented helpers: a function that a change adds although its base has one that is nearly the same. Functions
-//! are compared by the shingles of five tokens of their bodies, with names and literals replaced as for renamed clones,
-//! so the measure is the share of the shingles that both have. Only a comparison with a base reports it.
+//! are compared by the shingles of five tokens of their bodies, with names and literals replaced as for renamed clones
+//! except the names of the called functions, so the measure is the share of the shingles that both have: two functions
+//! of the same shape that call other functions do other work. Only a comparison with a base reports it.
 
 use crate::clones::{self, blanked_in, within};
 use crate::fake_implementations::may_override_unseen;
@@ -9,7 +10,7 @@ use pierzu_core::{
     AnalyzedFile, Ctx, Finding, Metric, RepoPath, Scope, Severity, Unit, UnitKind, new_functions,
     shared_parts, without_number,
 };
-use pierzu_lang::{Language, Stream, Token, file_tokens, language_named};
+use pierzu_lang::{Language, Stream, Token, called_name_starts, file_tokens, language_named};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -203,14 +204,23 @@ impl<'a> Body<'a> {
         tokens: &[Token],
     ) -> Option<Self> {
         let parsed = file.parsed();
-        let body = file.node(unit).child_by_field_name("body")?.byte_range();
-        let tokens = within(tokens, &body);
-        if tokens.len() - blanked_in(parsed, &body) < MIN_TOKENS {
+        let body = file.node(unit).child_by_field_name("body")?;
+        let tokens = within(tokens, &body.byte_range());
+        if tokens.len() - blanked_in(parsed, &body.byte_range()) < MIN_TOKENS {
             return None;
         }
+        let own_path: Vec<&str> = without_number(&unit.name).split("::").collect();
+        let called = called_name_starts(language, file.node(unit), &own_path, parsed.source());
         let hashes: Vec<u64> = tokens
             .iter()
-            .map(|token| hash(&token.parts(Stream::Normalized)))
+            .map(|token| {
+                let stream = if called.contains(&token.start) {
+                    Stream::Exact
+                } else {
+                    Stream::Normalized
+                };
+                hash(&token.parts(stream))
+            })
             .collect();
         let mut shingles: Vec<u64> = hashes
             .windows(SHINGLE_TOKENS)
@@ -528,6 +538,83 @@ int total(const std::vector<int>& items, int discount) {
             found,
             ["b.cpp:2 Info total_minus_tax: looks like `total` (a.cpp:2, 87% similar); reuse it"]
         );
+    }
+
+    fn of_object(name: &str, member: &str) -> String {
+        format!(
+            "template <typename Object>
+unsigned long {name}(Object& object) {{
+  if constexpr (requires {{ object.{member}(); }}) {{
+    return object.{member}();
+  }} else {{
+    return 0;
+  }}
+}}
+"
+        )
+    }
+
+    #[test]
+    fn functions_of_the_same_shape_that_call_other_functions_are_not_copies() {
+        let base = of_object("fragmented_of", "fragmented");
+        let change = format!(
+            "{base}{}",
+            of_object("remote_errors_of", "take_remote_errors")
+        );
+        assert!(messages(&Cpp, &[("a.hpp", &base)], &[("a.hpp", &change)]).is_empty());
+        let files = analyzed(&Cpp, &[("a.hpp", &change)]);
+        let compared = bodies(&files[0], files[0].units().iter());
+        assert_eq!(compared.len(), 2);
+        assert!(compared[0].similarity(&compared[1]).is_none());
+    }
+
+    #[test]
+    fn a_near_copy_that_calls_the_same_functions_is_reported() {
+        let with_calls = CPP_TOTAL
+            .replace("sum -= discount;", "sum = reduce(sum, discount);")
+            .replace("sum = floor;", "sum = raise(sum, floor);");
+        let copy = with_calls
+            .replace("#include <vector>\n", "")
+            .replace("total(", "total_minus_tax(")
+            .replace("sum + sum / 10", "sum - sum / 10");
+        let found = messages(
+            &Cpp,
+            &[("a.cpp", &with_calls)],
+            &[("a.cpp", &format!("{with_calls}{copy}"))],
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("looks like `total`"), "{found:?}");
+    }
+
+    #[test]
+    fn a_copy_that_calls_itself_by_its_new_name_is_reported() {
+        let recursive = TOTAL.replace("sum + sum / 10", "sum + total(&items[1..], discount)");
+        let copy = named(&recursive, "total_minus_tax")
+            .replace("total(&items", "total_minus_tax(&items")
+            .replace("sum -= discount;", "sum -= discount + 1;");
+        let found = rust(&recursive, &format!("{recursive}\n{copy}"));
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    #[test]
+    fn rust_functions_of_the_same_shape_that_call_other_methods_are_not_copies() {
+        let function = |name: &str, method: &str| {
+            format!(
+                "pub fn {name}(store: &Store, key: u32) -> u32 {{
+    if store.has(key) {{
+        store.{method}(key) + Store::{method}(key) + key * 2
+    }} else {{
+        0
+    }}
+}}
+"
+            )
+        };
+        let base = function("size_of", "size");
+        let change = format!("{base}{}", function("age_of", "age"));
+        assert!(rust(&base, &change).is_empty());
+        let files = analyzed(&Rust, &[("a.rs", &change)]);
+        assert_eq!(bodies(&files[0], files[0].units().iter()).len(), 2);
     }
 
     #[test]

@@ -87,6 +87,19 @@ impl Syntax for RustSyntax {
             && child_of_kind(node, "label").is_some()
     }
 
+    fn called_name<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
+        let callee = node
+            .child_by_field_name("function")
+            .filter(|_| node.kind() == "call_expression")?;
+        let callee = without_generic_arguments(callee);
+        match callee.kind() {
+            "identifier" => Some(callee),
+            "scoped_identifier" => callee.child_by_field_name("name"),
+            "field_expression" => callee.child_by_field_name("field"),
+            _ => None,
+        }
+    }
+
     fn is_recursive_call(
         &self,
         function: Node,

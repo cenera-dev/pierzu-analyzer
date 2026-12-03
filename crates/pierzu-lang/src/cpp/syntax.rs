@@ -93,6 +93,23 @@ impl Syntax for CppSyntax {
         node.kind() == "goto_statement"
     }
 
+    fn called_name<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
+        let mut callee = node
+            .child_by_field_name("function")
+            .filter(|_| node.kind() == "call_expression")?;
+        loop {
+            callee = match callee.kind() {
+                "identifier" | "field_identifier" => return Some(callee),
+                "qualified_identifier" | "template_function" | "template_method" => {
+                    callee.child_by_field_name("name")?
+                }
+                "field_expression" => callee.child_by_field_name("field")?,
+                "dependent_name" => callee.named_child(0)?,
+                _ => return None,
+            };
+        }
+    }
+
     fn is_recursive_call(
         &self,
         _function: Node,
