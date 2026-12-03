@@ -36,6 +36,11 @@ Rust (`.rs`) and C++ (`.cpp`) fixtures. `positive/` must produce the findings in
   module (`config::default()`) are not reported.
 - C++: a method of a class with a base class (it can override without `override`) and an explicit specialization
   (`template <>`) are not reported.
-- A C++ function defined with its scope (`int Cart::count(int kind) const`) is not reported: its declaration can be
-  `virtual` or `override` in a header that the file does not show, and the text does not tell a class from a
-  namespace.
+- A C++ function defined with its scope (`int Runner::score(int level)`) is reported only when the analyzed files hold
+  exactly one definition with a body of the class (namespaces and enclosing classes included, `#if` branches counted
+  apart), with no base class, that declares the member, with no `virtual`, `override` or `final` on any declaration of
+  that name (`positive/fake_implementations_member_defined_outside.cpp` with its header,
+  `positive/fake_implementations_member_defined_in_same_file.cpp`). Not reported: a class with a base class, an
+  overload next to a `virtual` one, a `virtual` member, a class defined twice (`Clock`), a function of a namespace
+  (`edge/fake_implementations_edge_member_defined_outside.cpp`), and any member when a file with the class name after
+  `class` or `struct` on a line has code the parser cannot read.

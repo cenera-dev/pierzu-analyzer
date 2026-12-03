@@ -37,19 +37,24 @@ pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
                 Visit::enter(path, body)
             }
             "namespace_definition" | "class_specifier" | "struct_specifier" | "union_specifier" => {
-                Visit {
-                    scope: field("name").map_or_else(
-                        || vec![ANONYMOUS.to_string()],
-                        |name| names.scope_path(name),
-                    ),
-                    inside: field("body"),
-                }
+                named_scope(node, &names)
             }
             "compound_statement" if is_block_test(node, file.source()) => Visit::skip(),
             _ => Visit::descend(node),
         }
     });
     units
+}
+
+/// The names that a namespace, class, struct or union adds for what its body holds.
+pub(super) fn named_scope<'tree>(node: Node<'tree>, names: &Names) -> Visit<'tree> {
+    Visit {
+        scope: node.child_by_field_name("name").map_or_else(
+            || vec![ANONYMOUS.to_string()],
+            |name| names.scope_path(name),
+        ),
+        inside: node.child_by_field_name("body"),
+    }
 }
 
 /// A function template's unit starts at its `template <...>` line, however many levels there are.

@@ -6,6 +6,7 @@ mod constant_result;
 mod ignored_macro_uses;
 mod lexer;
 mod macro_definitions;
+mod member_declarations;
 mod names;
 mod skipped_tests;
 mod suppressions;
@@ -23,7 +24,7 @@ use crate::pattern::pattern_sources;
 use crate::{
     Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax, TestWithoutAssertion,
 };
-use pierzu_core::{ParsedFile, Unit};
+use pierzu_core::{AnalyzedFile, ParsedFile, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
@@ -128,6 +129,10 @@ impl Language for Cpp {
         added_assertions: &[String],
     ) -> Vec<TestWithoutAssertion> {
         assertions::tests_without_assertions(file, added_assertions)
+    }
+
+    fn declares_plain_member(&self, qualified_name: &str, files: &[AnalyzedFile]) -> bool {
+        member_declarations::declares_plain_member(qualified_name, files)
     }
 
     fn is_bare_call(&self, node: tree_sitter::Node) -> bool {

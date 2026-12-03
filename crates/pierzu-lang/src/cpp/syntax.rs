@@ -190,6 +190,10 @@ impl Syntax for CppSyntax {
         constant_result::may_return_a_constant_on_purpose(function, source)
     }
 
+    fn is_defined_with_its_scope(&self, function: Node, source: &str) -> bool {
+        constant_result::is_defined_with_its_scope(function, source)
+    }
+
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "compound_statement"
     }

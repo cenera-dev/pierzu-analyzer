@@ -116,10 +116,17 @@ pub trait Syntax: Send + Sync {
 
     /// Whether a constant result of `function` can have a reason outside the function. Other code sets its signature:
     /// a Rust trait method or `extern` function; a C++ `virtual`, `override` or `final` method, a method of a class
-    /// with a base class, a member defined outside its class, an explicit specialization, `main`, or a function in
-    /// `extern "C"`. Or it runs at compile time (`const fn`, `constexpr`, `consteval`). Or the author allows it
-    /// (Rust `#[allow(unused_variables)]` on the function or its `impl` block).
+    /// with a base class, an explicit specialization, `main`, or a function in `extern "C"`. Or it runs at compile time
+    /// (`const fn`, `constexpr`, `consteval`). Or the author allows it (Rust `#[allow(unused_variables)]` on the
+    /// function or its `impl` block). A function defined with its scope is left to
+    /// [`Language::declares_plain_member`](crate::Language::declares_plain_member).
     fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool;
+
+    /// Whether `function` is written with the scope it belongs to, outside that scope (C++ `int Cart::count(int) {..}`,
+    /// `int shop::tax(int) {..}`). Default: no.
+    fn is_defined_with_its_scope(&self, _function: Node, _source: &str) -> bool {
+        false
+    }
 
     /// The declaration of `function` (everything before its body, a `template <...>` header too), in a language
     /// where a function can have a const and a non-const overload (C++). `None` in other languages.

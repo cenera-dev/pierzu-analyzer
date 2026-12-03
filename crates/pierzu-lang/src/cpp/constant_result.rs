@@ -15,33 +15,35 @@ pub(super) fn returns_only_a_constant(function: Node, source: &str) -> bool {
         .is_some_and(|value| is_constant(value, source))
 }
 
-/// A method of a class with a base class can override a virtual method without saying so. A member defined
-/// outside its class (`Cart::count`; the text does not tell a class from a namespace) can be declared `virtual` in
-/// another file. An explicit specialization (`template <>`) returns a constant for each type on purpose. Foreign code
-/// sets the signature of `main` and of a function in `extern "C"`.
+/// A method of a class with a base class can override a virtual method without saying so. An explicit specialization
+/// (`template <>`) returns a constant for each type on purpose. Foreign code sets the signature of `main` and of a
+/// function in `extern "C"`.
 pub(super) fn may_return_a_constant_on_purpose(function: Node, source: &str) -> bool {
     let mut cursor = function.walk();
-    let has_specifier = function
-        .children(&mut cursor)
-        .any(|child| match child.kind() {
-            "virtual" => true,
-            "type_qualifier" => child
+    let runs_at_compile_time = function.children(&mut cursor).any(|child| {
+        child.kind() == "type_qualifier"
+            && child
                 .child(0)
-                .is_some_and(|keyword| matches!(keyword.kind(), "constexpr" | "consteval")),
-            _ => false,
-        });
-    let written_name = function
-        .child_by_field_name("declarator")
-        .and_then(|declarator| Names::new(source).declarator_name(declarator))
-        .map(|(path, _)| path);
-    let is_qualified_or_main = written_name.is_some_and(|path| path.len() > 1 || path == ["main"]);
-    has_specifier
-        || is_qualified_or_main
-        || has_virtual_specifier(function, source)
+                .is_some_and(|keyword| matches!(keyword.kind(), "constexpr" | "consteval"))
+    });
+    runs_at_compile_time
+        || written_name(function, source).is_some_and(|path| path == ["main"])
+        || is_declared_virtual(function, source)
         || is_in_derived_class(function)
         || is_explicit_specialization(function)
         || std::iter::successors(function.parent(), Node::parent)
             .any(|node| node.kind() == "linkage_specification")
+}
+
+/// `Cart::count`, `shop::tax`: the text does not tell a class from a namespace.
+pub(super) fn is_defined_with_its_scope(function: Node, source: &str) -> bool {
+    written_name(function, source).is_some_and(|path| path.len() > 1)
+}
+
+fn written_name(function: Node, source: &str) -> Option<Vec<String>> {
+    let declarator = function.child_by_field_name("declarator")?;
+    let (path, _) = Names::new(source).declarator_name(declarator)?;
+    Some(path)
 }
 
 /// `[[maybe_unused]]`, before or after the name, says that the body does not read it.
@@ -80,10 +82,16 @@ fn is_constant(value: Node, source: &str) -> bool {
     }
 }
 
-fn has_virtual_specifier(function: Node, source: &str) -> bool {
-    parameter_list(function, source)
-        .and_then(|list| list.parent())
-        .is_some_and(|declarator| child_of_kind(declarator, "virtual_specifier").is_some())
+/// `virtual` before a function definition or member declaration, or `override` / `final` after its parameters.
+pub(super) fn is_declared_virtual(declaration: Node, source: &str) -> bool {
+    let mut cursor = declaration.walk();
+    let has_virtual = declaration
+        .children(&mut cursor)
+        .any(|child| child.kind() == "virtual");
+    has_virtual
+        || parameter_list(declaration, source)
+            .and_then(|list| list.parent())
+            .is_some_and(|declarator| child_of_kind(declarator, "virtual_specifier").is_some())
 }
 
 fn is_in_derived_class(function: Node) -> bool {

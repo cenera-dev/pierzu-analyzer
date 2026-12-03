@@ -144,6 +144,13 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
+    /// Whether exactly one class of `files` has the scope of `qualified_name` (`shop::Cart` for `shop::Cart::count`), has
+    /// no base class, and declares that member, never `virtual`, `override` or `final`: then no interface sets the
+    /// member's signature. No when a file that the parser could not read can define a class of that name. Default: no.
+    fn declares_plain_member(&self, _qualified_name: &str, _files: &[AnalyzedFile]) -> bool {
+        false
+    }
+
     /// The file unit first, then the functions in source order, repeated names numbered and test code marked.
     fn extract_units(&self, file: &ParsedFile) -> Vec<Unit> {
         let mut units = numbered_units(self, file);

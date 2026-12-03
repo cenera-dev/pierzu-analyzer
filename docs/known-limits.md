@@ -29,6 +29,8 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
   one test, whatever its number of cases. An `#[ignore]` or a `#[should_panic]` on one case applies to the whole
   function.
 - A test switched off with a `cfg` condition other than `cfg(any())`.
+- A `fake_implementations` finding in a C++ file that the change does not touch, when a change to a header makes it
+  appear (for example, the change removes `virtual` from the declaration of the member).
 - One test switched off and another test switched on in the same change. The number of skipped tests does not change.
 - One test deleted and another test added in the same change, or a test renamed and emptied. The number of tests does
   not change.

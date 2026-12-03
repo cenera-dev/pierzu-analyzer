@@ -818,10 +818,60 @@ Not reported:
   (`(x, y): (i32, i32)`).
 - Rust: `default()` of a module (`config::default()`). `default()` of a type (`T::default()`) is a constant.
 - C++: a `virtual`, `override` or `final` method, a method of a class with a base class (it can override a
-  `virtual` method without `override`), a `constexpr` or `consteval` function, an explicit specialization
-  (`template <>`), and a function defined with its scope (`int Cart::count(int kind) const { ... }`). Its
-  declaration in the class can be `virtual`.
+  `virtual` method without `override`), a `constexpr` or `consteval` function, and an explicit specialization
+  (`template <>`).
+- C++: a function defined with its scope (`int Cart::count(int kind) const { ... }`), unless Pierzu finds its class.
+  See the example below.
 - A negative number (`-1`), `Some(0)`, `T()`, an empty body, and a body with more than one statement.
+
+**Example (C++, a member defined outside its class):**
+
+`include/game/runner.h`:
+
+```cpp
+namespace game {
+struct Level {};
+
+class Runner {
+public:
+    bool run(const Level& level) const;
+};
+}
+```
+
+`src/runner.cpp`:
+
+```cpp
+#include "game/runner.h"
+
+namespace game {
+bool Runner::run(const Level& level) const { return true; }
+}
+```
+
+```text
+src/runner.cpp:4: Info fake_implementations game::Runner::run: returns a constant and ignores `level`
+```
+
+Pierzu looks for the class `game::Runner` in the C++ files that it analyzes. It reports `run` only when:
+
+- the files have exactly one definition of a class or a struct `game::Runner` with a body (a definition in each
+  branch of an `#if` counts as two),
+- the class has no base class,
+- the class declares `run`, and no declaration of `run` in it is `virtual`, `override` or `final`,
+- Pierzu can read all the code of each file that has `Runner` after `class` or `struct` (an unknown export macro, as
+  in `class GAME_API Runner`, can hide a second definition).
+
+If one of these is not true, Pierzu does not report the function. For example, Pierzu does not report a function of
+a namespace (`int shop::tax(int price) { ... }`), or a member of a class that two headers define.
+
+Pierzu looks only in the files that it analyzes. It does not look outside the folder that you analyze, or in the
+files that `ignore` in `pierzu.toml` leaves out. Run `pierzu check .` at the root of the project: with
+`pierzu check src`, Pierzu does not see a second definition of the class in `include/`.
+
+Pierzu finds the class by the name that the definition is written with, inside its namespaces. After
+`using namespace game;`, `bool Runner::run(...)` at the top level of the file is `Runner::run`, and Pierzu does not
+find `game::Runner`. Pierzu does not report it.
 
 An interface often needs a function that returns a constant. If the constant is correct, write `_` before the name
 of the parameter (Rust), or remove the name (C++).

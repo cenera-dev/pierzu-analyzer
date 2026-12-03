@@ -30,5 +30,10 @@
   { "file": "positive/fake_implementations_constant_results.cpp", "unit": "partly", "line": 27, "value": 1, "severity": "Info" },
   { "file": "positive/fake_implementations_constant_results.cpp", "unit": "zero", "line": 30, "value": 1, "severity": "Info" },
   { "file": "positive/fake_implementations_constant_results.cpp", "unit": "Cart::count", "line": 36, "value": 1, "severity": "Info" },
-  { "file": "positive/fake_implementations_constant_results.cpp", "unit": "shop::tax", "line": 40, "value": 1, "severity": "Info" }
+  { "file": "positive/fake_implementations_constant_results.cpp", "unit": "shop::tax", "line": 40, "value": 1, "severity": "Info" },
+  { "file": "positive/fake_implementations_member_defined_outside.cpp", "unit": "arcade::engine::Runner::run#2", "line": 10, "value": 1, "severity": "Info" },
+  { "file": "positive/fake_implementations_member_defined_outside.cpp", "unit": "arcade::engine::Runner::score", "line": 12, "value": 1, "severity": "Info" },
+  { "file": "positive/fake_implementations_member_defined_outside.cpp", "unit": "arcade::engine::Runner::Inner::depth", "line": 14, "value": 1, "severity": "Info" },
+  { "file": "positive/fake_implementations_member_defined_outside.cpp", "unit": "arcade::engine::Runner::pause", "line": 18, "value": 1, "severity": "Info" },
+  { "file": "positive/fake_implementations_member_defined_in_same_file.cpp", "unit": "Ticket::price", "line": 9, "value": 1, "severity": "Info" }
 ]
