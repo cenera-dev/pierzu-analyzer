@@ -97,7 +97,9 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a cast to `decltype(...)` in an expression other than a value or a calculation such as `decltype(n)(n) + 1`. Examples:
   `decltype(s)(s).size()`, `decltype(n)()`, `decltype(n){n}`, `decltype(n)(n) ? a : b`
 - a macro call without `;` in a class body, or between `#if` and `#endif`: `DECLARE_PROPERTY(int, x)`
-- an enumerator directly after a preprocessor line in an enum: `#undef X` and then `COUNT` on the next line
+- an enumerator directly after a preprocessor line other than `#undef` in an enum: `#define Y 2` or
+  `#pragma warning(disable : 4100)` and then `B` on the next line. Also an enumerator after `#undef` when an `#else`,
+  `#elif` or `#endif` line comes before the `#undef` in the enum.
 - a `#define` without a value, or an empty `#pragma`, with a space at its end. Delete the space.
 - a preprocessor line with `/*` in a string or in a `//` comment: `#define FILES "src/*.h"`
 - a preprocessor line that ends with an odd `/`: `#define PORT 1 ///`, `#define SITE 1 // http://a/b/`. Add a space or delete

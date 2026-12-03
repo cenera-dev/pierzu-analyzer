@@ -164,12 +164,14 @@ impl<'a> Code<'a> {
     fn forms_in(&self, statement: Range<usize>) -> Vec<Vec<Range<usize>>> {
         let instantiation = self.extern_of_instantiation(&statement);
         let enumerator_macros = self.enumerator_macros(&statement);
+        let undefs_in_enum = self.undefs_before_enumerators(&statement);
         statement
             .clone()
             .filter_map(|at| self.form_at(at, statement.start))
             .chain(instantiation)
             .chain(enumerator_macros)
             .filter_map(|tokens| self.parts(tokens))
+            .chain(undefs_in_enum)
             .collect()
     }
 
@@ -193,6 +195,29 @@ impl<'a> Code<'a> {
             }
         }
         calls
+    }
+
+    /// The `#undef NAME` of the `#undef` lines right before an enumerator in the braces of the enum that `statement`
+    /// opens: the grammar reads no enumerator after them. Nothing in an enum is measured.
+    fn undefs_before_enumerators(&self, statement: &Range<usize>) -> Vec<Vec<Range<usize>>> {
+        if !self.opens_enum(statement.start) {
+            return Vec::new();
+        }
+        let directive_before = |at: usize| {
+            let start = self.tokens[at].1.start;
+            let last = self
+                .directives
+                .partition_point(|directive| directive.start < start);
+            let directive = &self.directives[last.checked_sub(1)?];
+            (directive.start >= self.tokens[at - 1].1.end).then_some(directive)
+        };
+        statement
+            .clone()
+            .filter(|&at| self.is_name(at))
+            .filter_map(directive_before)
+            .filter_map(|directive| self.undef_name(directive))
+            .map(|undef| vec![undef])
+            .collect()
     }
 
     /// A call with one name where an enumerator can start, before a name or the end of the enum.
@@ -748,6 +773,30 @@ mod tests {
         let source = "struct S {};\ntemplate <class T> struct V {};\nextern int V<int S::*>::*q;";
         let blanked = "struct S {};\ntemplate <class T> struct V {};\nextern int _____________*q;";
         assert_read(source, blanked);
+    }
+
+    #[test]
+    fn an_undef_between_enumerators_is_read_as_blank_space() {
+        assert_read(
+            "#define X 1\nenum E {\n  A,\n#undef X\n  COUNT\n};\nint f() { return 1; }\n",
+            "#define X 1\nenum E {\n  A,\n________\n  COUNT\n};\nint f() { return 1; }\n",
+        );
+        assert_read(
+            "enum class F {\n  A = 1,\n#undef Y\n  B = 2\n};\n",
+            "enum class F {\n  A = 1,\n________\n  B = 2\n};\n",
+        );
+        assert_read(
+            "enum G {\n  A,\n#undef X // not used below\n  B\n};\n",
+            "enum G {\n  A,\n________ // not used below\n  B\n};\n",
+        );
+    }
+
+    #[test]
+    fn a_pragma_between_enumerators_stays() {
+        let source = "enum E {\n  A,\n#pragma warning(disable : 4100)\n  B\n};\n";
+        let file = parse(source);
+        assert!(file.has_parse_errors());
+        assert!(file.blanked_code().is_empty());
     }
 
     #[test]

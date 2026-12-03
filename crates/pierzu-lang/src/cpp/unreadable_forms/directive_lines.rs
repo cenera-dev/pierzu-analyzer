@@ -2,6 +2,7 @@
 
 use super::{Code, MOST_TOKENS_BACK};
 use crate::cpp::lexer::{Lexer, Token, without_splices_at_end};
+use std::borrow::Cow;
 use std::ops::{Range, RangeInclusive};
 
 /// The lines of a source, to find the line of a byte and read a preprocessor line.
@@ -107,18 +108,13 @@ impl Code<'_> {
     /// Nothing after a comment on more than one line or a `//` comment, which the grammar does not read as one directive
     /// either; nothing in a directive other than `#define`.
     fn comments_before_more_text(&self, directive: Range<usize>) -> Vec<Vec<Range<usize>>> {
-        let marker = if self.source[directive.start..].starts_with('#') {
-            1
-        } else {
-            2
+        let Some((name, body_start, mut lexer)) = self.read_directive(&directive) else {
+            return Vec::new();
         };
-        let body_start = directive.start + marker;
-        let body = &self.source[body_start..directive.end];
-        let mut lexer = Lexer::new(body);
-        let keyword = lexer.find(|token| *token != Token::Space);
-        if !matches!(&keyword, Some(Token::Identifier(word)) if lexer.word(word) == "define") {
+        if name != "define" {
             return Vec::new();
         }
+        let body = &self.source[body_start..directive.end];
         let (mut comments, mut before_more_text) = (Vec::new(), Vec::new());
         loop {
             let start = lexer.position();
@@ -135,6 +131,33 @@ impl Code<'_> {
                 comments.push(vec![comment]);
             }
         }
+    }
+
+    /// The name of a directive (`define`), the byte where its text starts, and a lexer of that text after the name.
+    fn read_directive(&self, directive: &Range<usize>) -> Option<(Cow<'_, str>, usize, Lexer<'_>)> {
+        let marker = if self.source[directive.start..].starts_with('#') {
+            1
+        } else {
+            2
+        };
+        let body_start = directive.start + marker;
+        let mut lexer = Lexer::new(&self.source[body_start..directive.end]);
+        let Some(Token::Identifier(name)) = lexer.find(|token| *token != Token::Space) else {
+            return None;
+        };
+        Some((lexer.word(&name), body_start, lexer))
+    }
+
+    /// From `#` to the end of the name, without a comment after it.
+    pub(super) fn undef_name(&self, directive: &Range<usize>) -> Option<Range<usize>> {
+        let (name, body_start, mut lexer) = self.read_directive(directive)?;
+        if name != "undef" {
+            return None;
+        }
+        let Some(Token::Identifier(undefined)) = lexer.find(|token| *token != Token::Space) else {
+            return None;
+        };
+        Some(directive.start..body_start + undefined.end)
     }
 
     /// The guard of a C header, whose `extern "C" {` and `}` stand in two `#ifdef __cplusplus` blocks, which the grammar
