@@ -107,15 +107,21 @@ impl LiteralKinds {
         nodes.flat_map(|node| self.inside(*node)).collect()
     }
 
-    /// A literal is not entered: its text is one value.
+    /// In source order. A literal is not entered: its text is one value. A loop, not a recursion, so that nested code as
+    /// deep as the safety limit allows fits on the stack.
     fn inside(&self, node: Node) -> Vec<Range<usize>> {
-        if (self.is_literal)(node) {
-            let is_checked = !(self.is_message)(node);
-            return is_checked.then(|| with_sign(node)).into_iter().collect();
+        let mut found = Vec::new();
+        let mut stack = vec![node];
+        while let Some(node) = stack.pop() {
+            if !(self.is_literal)(node) {
+                let mut cursor = node.walk();
+                let children: Vec<Node> = node.children(&mut cursor).collect();
+                stack.extend(children.into_iter().rev());
+            } else if !(self.is_message)(node) {
+                found.push(with_sign(node));
+            }
         }
-        let mut cursor = node.walk();
-        let children = node.children(&mut cursor);
-        children.flat_map(|child| self.inside(child)).collect()
+        found
     }
 }
 

@@ -5,11 +5,14 @@
 #![cfg(test)]
 
 use pierzu_core::{
-    AnalyzedFile, ComparedCode, ParsedFile, Registry, RepoPath, became_test_code, compare,
-    run_metrics,
+    AnalyzedFile, ComparedCode, FileTests, ParsedFile, Registry, RepoPath, became_test_code,
+    compare, run_metrics_with_base, weakened_tests,
 };
-use pierzu_lang::{Limit, Limits, ParseError, ParseSettings, language_for_path, parse_source_with};
+use pierzu_lang::{
+    Language, Limit, Limits, ParseError, ParseSettings, language_for_path, parse_source_with,
+};
 use pierzu_metrics::block_counts;
+use std::collections::HashSet;
 
 /// `before`, then `open` and `close` around `inner` `levels` times, then `after`.
 struct Shape {
@@ -42,7 +45,7 @@ const fn shape(
     }
 }
 
-const SHAPES: [Shape; 29] = [
+const SHAPES: [Shape; 31] = [
     shape(
         "ifs.rs",
         ["fn f(a: bool) {\n", "if a {\n", "g();\n", "}\n", "}\n"],
@@ -99,6 +102,18 @@ const SHAPES: [Shape; 29] = [
         ],
     ),
     shape(
+        "assertions.rs",
+        [
+            "#[test]
+fn t() { assert_eq!(x, ",
+            "(",
+            "1",
+            ")",
+            "); }
+",
+        ],
+    ),
+    shape(
         "ifs.cpp",
         [
             "int f(int a) {\n",
@@ -150,6 +165,17 @@ const SHAPES: [Shape; 29] = [
         "conditionals.cpp",
         ["int f(int a) { return ", "a ? 1 : ", "0", "", "; }\n"],
     ),
+    shape(
+        "assertions.cpp",
+        [
+            "TEST(A, B) { EXPECT_EQ(x, ",
+            "(",
+            "1",
+            ")",
+            "); }
+",
+        ],
+    ),
 ];
 
 fn parse(shape: &Shape, levels: usize) -> Result<ParsedFile, ParseError> {
@@ -181,14 +207,15 @@ fn deepest_allowed(shape: &Shape) -> (usize, ParsedFile) {
     (allowed, parse(shape, allowed).unwrap())
 }
 
-/// What a check and a comparison do with a file.
-fn analyze_and_compare(file: &AnalyzedFile) {
+/// What a check and a comparison do with a file: as new code, and as code that the change keeps.
+fn analyze_and_compare(language: &dyn Language, file: &AnalyzedFile) {
     let mut registry = Registry::new();
     for metric in pierzu_metrics::all() {
         registry.register(metric);
     }
     let files = std::slice::from_ref(file);
-    let findings = run_metrics(&registry, files);
+    run_metrics_with_base(&registry, files, Some(&[]));
+    let findings = run_metrics_with_base(&registry, files, Some(files));
     let blocks = block_counts(files);
     let code = ComparedCode {
         files,
@@ -203,6 +230,11 @@ fn analyze_and_compare(file: &AnalyzedFile) {
     compare(&nothing, &code);
     compare(&code, &code);
     became_test_code(files, files, |_, _| true);
+    let tests = [FileTests {
+        file: file.path().clone(),
+        tests: language.test_assertions(file.parsed(), &[]),
+    }];
+    weakened_tests([&tests, &tests], &HashSet::new(), || true);
 }
 
 /// What Windows gives the main thread of a program: half the default stack of the other threads.
@@ -216,7 +248,7 @@ fn code_as_deep_as_the_limit_is_analyzed_on_the_smallest_stack() {
             let (levels, parsed) = deepest_allowed(shape);
             let language = language_for_path(shape.file.as_ref()).unwrap();
             let file = language.analyze(RepoPath::new(shape.file).unwrap(), parsed);
-            analyze_and_compare(&file);
+            analyze_and_compare(language, &file);
             (shape.file, levels)
         });
         analyzed.collect::<Vec<_>>()
