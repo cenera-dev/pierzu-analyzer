@@ -461,7 +461,10 @@ fn path_in_project(path: &Path, real_root: &Path) -> Result<PathBuf, String> {
         let parent = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty());
-        let parent = real(parent.unwrap_or(Path::new(".")))?;
+        let parent = parent
+            .unwrap_or(Path::new("."))
+            .canonicalize()
+            .map_err(|error| format!("{}: {error}", path.display()))?;
         Ok::<_, String>(parent.join(path.file_name().unwrap_or_default()))
     };
     let path = if path.exists() {
