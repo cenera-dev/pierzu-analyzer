@@ -33,7 +33,8 @@ impl Sandbox {
         };
         sandbox.git(&["init", "--quiet", "--initial-branch=main"]);
         let config = "[user]\n\tname = Test\n\temail = test@example.com\n\
-                      [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";
+                      [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n\
+                      [maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n";
         let file = sandbox.path.join(".git/config");
         let mut file = OpenOptions::new().append(true).open(file).unwrap();
         file.write_all(config.as_bytes()).unwrap();

@@ -54,6 +54,9 @@ impl Sandbox {
             ("user.email", "test@example.com"),
             ("core.autocrlf", "false"),
             ("commit.gpgsign", "false"),
+            // A commit can start Git's background maintenance, which writes into .git while a test compares it.
+            ("maintenance.auto", "false"),
+            ("gc.auto", "0"),
         ] {
             sandbox.git(&["config", key, value]);
         }
@@ -140,6 +143,20 @@ fn function(name: &str, branches: usize) -> String {
 }
 
 const COMPLEX: usize = 10;
+
+#[track_caller]
+fn assert_unchanged(
+    before: &BTreeMap<PathBuf, Vec<u8>>,
+    after: &BTreeMap<PathBuf, Vec<u8>>,
+    context: &str,
+) {
+    let changed: Vec<&PathBuf> = before
+        .keys()
+        .chain(after.keys())
+        .filter(|path| before.get(*path) != after.get(*path))
+        .collect();
+    assert!(changed.is_empty(), "{context}: changed {changed:?}");
+}
 
 fn contents(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut found = BTreeMap::new();
@@ -1138,7 +1155,7 @@ fn a_temporary_folder_inside_the_project_is_an_error() {
             .unwrap();
         assert_error(&output, "is inside the project");
     }
-    assert!(contents(sandbox.path()) == before);
+    assert_unchanged(&before, &contents(sandbox.path()), "");
 }
 
 #[test]
@@ -2060,7 +2077,7 @@ fn nothing_is_written() {
     let before = contents(sandbox.path());
     for reference in ["main", "no-such-branch"] {
         sandbox.check(&["--changed-since", reference]);
-        assert!(contents(sandbox.path()) == before, "{reference}");
+        assert_unchanged(&before, &contents(sandbox.path()), reference);
     }
 }
 
