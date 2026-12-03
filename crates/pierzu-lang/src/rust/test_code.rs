@@ -149,7 +149,21 @@ fn is_cfg_test(attribute: Node, source: &str) -> bool {
 /// entered: a test in a function body is never run.
 pub(super) fn tests(file: &ParsedFile) -> Vec<(usize, String)> {
     let source = file.source();
-    let mut tests = Vec::new();
+    let mut tests: Vec<(usize, String)> = test_functions(file, is_test_attribute)
+        .into_iter()
+        .filter_map(|function| name_of(function, source))
+        .collect();
+    tests.sort();
+    tests
+}
+
+/// The functions that an attribute `marks_test` accepts marks as tests, in source order, as [`tests`] finds them.
+pub(super) fn test_functions<'tree>(
+    file: &'tree ParsedFile,
+    marks_test: impl Fn(Node, &str) -> bool,
+) -> Vec<Node<'tree>> {
+    let source = file.source();
+    let mut functions = Vec::new();
     let mut stack = vec![file.tree().root_node()];
     while let Some(container) = stack.pop() {
         if has_inner_attribute(container, source, is_left_out_of_every_build) {
@@ -161,16 +175,16 @@ pub(super) fn tests(file: &ParsedFile) -> Vec<(usize, String)> {
             if attributes().any(|attribute| is_left_out_of_every_build(attribute, source)) {
                 continue;
             }
-            let is_test = attributes().any(|one| is_test_attribute(one, source));
+            let is_test = attributes().any(|one| marks_test(one, source));
             match item.kind() {
                 "mod_item" => stack.extend(item.child_by_field_name("body")),
-                "function_item" if is_test => tests.extend(name_of(item, source)),
+                "function_item" if is_test => functions.push(item),
                 _ => {}
             }
         }
     }
-    tests.sort();
-    tests
+    functions.sort_by_key(|function| function.start_byte());
+    functions
 }
 
 fn name_of(function: Node, source: &str) -> Option<(usize, String)> {

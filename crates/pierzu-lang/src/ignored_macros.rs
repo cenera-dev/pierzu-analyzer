@@ -12,12 +12,7 @@ impl IgnoredMacros {
     pub fn new(names: impl IntoIterator<Item = String>) -> Result<Self, String> {
         let names: BTreeSet<String> = names.into_iter().collect();
         for name in &names {
-            if !is_plain_identifier(name) {
-                return Err(format!(
-                    "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
-                     and do not start with a digit"
-                ));
-            }
+            check_macro_name(name)?;
             if KEYWORDS.contains(&name.as_str()) {
                 return Err(format!("{name:?} is a C++ keyword, not a macro name"));
             }
@@ -31,6 +26,18 @@ impl IgnoredMacros {
 
     pub(crate) fn contains(&self, name: &str) -> bool {
         self.names.contains(name)
+    }
+}
+
+/// Fails on a name that is not a plain ASCII identifier.
+pub fn check_macro_name(name: &str) -> Result<(), String> {
+    if is_plain_identifier(name) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
+             and do not start with a digit"
+        ))
     }
 }
 

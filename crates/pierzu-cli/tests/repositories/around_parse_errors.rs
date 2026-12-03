@@ -256,7 +256,7 @@ fn a_call_of_an_operator_by_its_name_is_not_a_call_of_the_object() {
         "operator-call-test",
         "src/a_test.cpp",
         "TEST(A, b) { GTEST_SKIP.operator()(1); }\n",
-        &[],
+        &[("tests_without_assertions", 1)],
     );
     let repo = TempRepo::new("around-operator-recursion");
     repo.write("pierzu.toml", "[metrics.cognitive_complexity]\nwarn = 1\n");

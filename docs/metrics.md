@@ -41,6 +41,7 @@ complexity.
 | [`panicking_shortcuts`](#panicking_shortcuts) | Panicking shortcuts | rule | | |
 | [`stubs`](#stubs) | Stubs and placeholders | rule | | |
 | [`fake_implementations`](#fake_implementations) | Fake implementations | rule | | |
+| [`tests_without_assertions`](#tests_without_assertions) | Tests without assertions | rule | | |
 | [`unreadable_code`](#unreadable_code) | Parse errors | built in | | |
 | [`suppression_problem`](#suppression_problem) | Suppression problems | built in | | |
 
@@ -822,6 +823,97 @@ Not reported:
 
 An interface often needs a function that returns a constant. If the constant is correct, write `_` before the name
 of the parameter (Rust), or remove the name (C++).
+
+---
+
+## Test quality
+
+### tests_without_assertions
+
+**What it finds:** tests that check nothing. Such a test runs code, but it passes whatever the code does. This metric
+runs only on test code.
+
+**Example (Rust):**
+
+```rust
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adds_prices() {
+        let sum = total(&[1, 2]);
+        println!("{sum}");
+    }
+
+    #[test]
+    fn adds_no_price() {
+        assert_eq!(total(&[]), 0);
+    }
+}
+```
+
+```text
+src/prices.rs:9: Info tests_without_assertions prices: test `adds_prices` has no assertion; it passes whatever the code does
+```
+
+**Example (C++, Google Test):**
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "shapes.hpp"
+
+TEST(Shapes, Area) {
+    Rect rect{2, 3};
+    rect.area();
+}
+
+TEST(Shapes, Perimeter) {
+    Rect rect{2, 3};
+    EXPECT_EQ(rect.perimeter(), 10);
+}
+```
+
+```text
+tests/shapes_test.cpp:5: Info tests_without_assertions shapes_test.cpp: test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
+```
+
+To correct the finding, add an assertion that checks the result. If the test has no use, delete it.
+
+The finding points at the first line of the test: its first attribute (Rust) or its test macro (C++). To keep a test
+that checks nothing on purpose, put `// pierzu-ignore tests_without_assertions: <reason>` directly above that line.
+
+**Tests:**
+
+- Rust: functions with `#[test]`, `#[tokio::test]` or `#[rstest]`.
+- C++: the test macros of Google Test, Catch2, doctest and Boost.Test, and `SUEVE_TEST` and `SUEVE_TEST_F`. A Catch2
+  `SECTION` is a part of its test.
+
+**Assertions:**
+
+- Rust: a macro whose name starts with `assert`, `debug_assert` or `prop_assert` (for example `assert_eq!`);
+  `panic!`, `unreachable!`, `todo!` and `unimplemented!`; `.unwrap()`, `.expect(..)`, `.unwrap_err()` and
+  `.expect_err(..)`; in a test that returns a value (a `Result` or another error type): the `?` operator, `ensure!`,
+  `bail!` and `Err(..)`; `#[should_panic]` on the test; a call of a function whose name starts with `assert`.
+- C++: a call or a macro whose name starts with `EXPECT_`, `ASSERT_`, `GTEST_EXPECT_`, `GTEST_ASSERT_`, `ADD_FAILURE`,
+  `CHECK`, `REQUIRE`, `STATIC_CHECK`, `STATIC_REQUIRE`, `BOOST_CHECK`, `BOOST_REQUIRE`, `BOOST_TEST`, `SUEVE_EXPECT_` or
+  `SUEVE_ASSERT_`; `FAIL()`, `FAIL_CHECK()`, `GTEST_FAIL()`, `BOOST_FAIL()`, `BOOST_ERROR()`, `SUEVE_FAIL()`,
+  `SUEVE_ADD_FAILURE()`; `assert`, `static_assert` and `throw`; a call of the function `abort`, `exit`, `terminate`,
+  `quick_exit` or `_Exit` (also with `std::`), because it ends the program. `SUCCEED()` is not an assertion.
+- Both: a call of a function whose name starts with the word `check`, `expect` or `verify` (for example
+  `expect_sum(..)` or `CheckSum(..)`, but not `expected_sum(..)`); a call of a function or a macro of the same file
+  whose code has an assertion, also through other functions and macros of the same file. A test is not such a
+  function.
+
+An assertion in a closure or a lambda counts. An assertion in a nested function or in a method of a local class does
+not count for the test around it.
+
+**Not reported:** a skipped test (see [`skipped_tests`](#skipped_tests)), a Rust test with `#[ignore]` (also with
+`#[rstest]`), a C++ test that calls `SKIP(..)` or `SUEVE_SKIP(..)`, a test with an empty body, and a test with code that the parser cannot read.
+
+The severity is Info. To add the assertion macros of your own test framework, use `assertion_macros` (see
+[Configuration](configuration.md#add-your-own-assertions-assertion_macros)).
 
 ---
 

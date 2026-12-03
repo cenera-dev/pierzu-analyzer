@@ -88,3 +88,8 @@ fn stubs() {
 fn skipped_tests() {
     assert_fixtures_pass(pierzu_metrics::SkippedTests);
 }
+
+#[test]
+fn tests_without_assertions() {
+    assert_fixtures_pass(pierzu_metrics::TestsWithoutAssertions);
+}

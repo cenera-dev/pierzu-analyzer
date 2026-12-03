@@ -19,6 +19,7 @@ mod skipped_tests;
 mod stubs;
 mod swallowed_errors;
 mod test_support;
+mod tests_without_assertions;
 mod threshold;
 mod unsafe_code;
 
@@ -39,6 +40,7 @@ pub use renamed_clones::RenamedClones;
 pub use skipped_tests::SkippedTests;
 pub use stubs::Stubs;
 pub use swallowed_errors::SwallowedErrors;
+pub use tests_without_assertions::TestsWithoutAssertions;
 pub use unsafe_code::UnsafeCode;
 
 pub fn all() -> Vec<Box<dyn Metric>> {
@@ -58,6 +60,7 @@ pub fn all() -> Vec<Box<dyn Metric>> {
         Box::new(RenamedClones),
         Box::new(Stubs),
         Box::new(FakeImplementations),
+        Box::new(TestsWithoutAssertions),
     ]
 }
 
@@ -68,7 +71,7 @@ mod tests {
     #[test]
     fn metric_ids_are_distinct() {
         let metrics = all();
-        assert_eq!(metrics.len(), 15);
+        assert_eq!(metrics.len(), 16);
         let mut ids: Vec<&str> = metrics.iter().map(|metric| metric.id()).collect();
         ids.sort_unstable();
         ids.dedup();

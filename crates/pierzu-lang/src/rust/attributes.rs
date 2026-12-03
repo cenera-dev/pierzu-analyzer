@@ -40,12 +40,22 @@ pub(super) fn path<'tree>(attribute: Node, source: &'tree str) -> Option<&'tree 
 
 /// A test attribute: its path ends in `test` (`#[test]`, `#[tokio::test]`; not `#[test_case]`).
 pub(super) fn is_test_attribute(attribute: Node, source: &str) -> bool {
-    let last_segment = attribute.named_child(0).and_then(|path| match path.kind() {
+    last_segment(attribute, source) == Some("test")
+}
+
+/// The last name of the attribute's path: `test` in `#[tokio::test]`.
+pub(super) fn last_segment<'source>(attribute: Node, source: &'source str) -> Option<&'source str> {
+    let segment = attribute.named_child(0).and_then(last_path_name)?;
+    Some(&source[segment.byte_range()])
+}
+
+/// The last name of a path: `assert_eq` in `pretty_assertions::assert_eq`.
+pub(super) fn last_path_name(path: Node) -> Option<Node> {
+    match path.kind() {
         "identifier" => Some(path),
         "scoped_identifier" => path.child_by_field_name("name"),
         _ => None,
-    });
-    last_segment.is_some_and(|segment| &source[segment.byte_range()] == "test")
+    }
 }
 
 /// The comma-separated elements of a token tree, each as its tokens and nested token trees.

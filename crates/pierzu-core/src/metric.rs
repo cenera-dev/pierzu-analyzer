@@ -70,6 +70,9 @@ pub struct Ctx<'a> {
 pub struct MetricConfig {
     /// Value metrics only.
     pub thresholds: Option<Thresholds>,
+    /// The names a project's own test framework asserts with, matched as prefixes of called names; `None` for a metric
+    /// that reads no assertions.
+    pub assertion_macros: Option<Vec<String>>,
 }
 
 /// A value at or above `warn` is a Warning, at or above `error` an Error.

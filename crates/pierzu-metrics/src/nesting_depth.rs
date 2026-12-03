@@ -33,6 +33,7 @@ impl Metric for NestingDepth {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
     }
 

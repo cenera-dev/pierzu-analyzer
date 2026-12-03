@@ -1,5 +1,6 @@
 mod accepted_errors;
 mod accepted_forms;
+mod assertions;
 mod const_overload;
 mod constant_result;
 mod ignored_macro_uses;
@@ -16,7 +17,9 @@ mod unreadable_forms;
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
-use crate::{Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax};
+use crate::{
+    Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax, TestWithoutAssertion,
+};
 use pierzu_core::{ParsedFile, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
@@ -114,6 +117,14 @@ impl Language for Cpp {
 
     fn tests(&self, file: &ParsedFile) -> Vec<(usize, String)> {
         test_code::macro_tests(file)
+    }
+
+    fn tests_without_assertions(
+        &self,
+        file: &ParsedFile,
+        added_assertions: &[String],
+    ) -> Vec<TestWithoutAssertion> {
+        assertions::tests_without_assertions(file, added_assertions)
     }
 
     fn is_bare_call(&self, node: tree_sitter::Node) -> bool {

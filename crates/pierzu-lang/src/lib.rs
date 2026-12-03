@@ -17,12 +17,13 @@ mod rust;
 mod skipped_test;
 mod suppression;
 mod syntax;
+mod test_assertions;
 mod tokens;
 mod walk;
 
 pub use cpp::Cpp;
 pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
-pub use ignored_macros::IgnoredMacros;
+pub use ignored_macros::{IgnoredMacros, check_macro_name};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
 pub use lines_of_code::{CodeLines, production_lines_of_code};
 pub use load::{Loaded, load};
@@ -38,5 +39,6 @@ pub use suppression::{LintSuppression, SuppressionKind};
 pub use syntax::{
     BooleanOperator, ConstDeclaration, Construct, ConstructKind, Placeholder, Syntax, TokenRole,
 };
+pub use test_assertions::TestWithoutAssertion;
 pub use tokens::{Stream, Token, file_tokens, tokens};
 pub use walk::next_outside_subtree;

@@ -102,6 +102,48 @@ Pierzu removes the findings of this metric in these paths. The other metrics sti
 
 Example: a command-line program can use `.unwrap()` in `src/main.rs`. A library must not.
 
+## Add your own assertions: `assertion_macros`
+
+`tests_without_assertions` reports a test that has no assertion. Pierzu knows the assertions of the usual test
+frameworks (see [Metrics](metrics.md#tests_without_assertions)). If your project has its own assertion macros, add
+their names. Example: this is `tests/shapes_test.cpp`. `VERIFY_AREA` comes from a header of the project.
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "shapes.hpp"
+#include "verify.hpp"
+
+TEST(Shapes, Area) {
+    Rect rect{2, 3};
+    VERIFY_AREA(rect, 6);
+}
+```
+
+Run the check without a configuration:
+
+```text
+tests/shapes_test.cpp:6: Info tests_without_assertions shapes_test.cpp: test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
+```
+
+Add the start of the names to `pierzu.toml`:
+
+```toml
+[metrics.tests_without_assertions]
+assertion_macros = ["VERIFY_"]
+```
+
+Run the check again. The finding is gone, because `VERIFY_AREA` starts with `VERIFY_`.
+
+Rules:
+
+- Each name is the start of a name: `VERIFY_` adds `VERIFY_AREA`, `VERIFY_EQ` and all other names that start with
+  `VERIFY_`. Uppercase and lowercase letters are different.
+- The names apply to macros and to calls of functions and methods, in Rust and in C++. In Rust, write the name without
+  `!`: `ensure` adds `ensure!` and `ensure_eq!`.
+- Use only the letters `A` to `Z` and `a` to `z`, digits and `_`. Do not start with a digit.
+- Only `tests_without_assertions` takes this key.
+
 ## Do not read some files: `ignore`
 
 `ignore` is a top-level key. Write it before the first section (`[cpp]` or `[metrics...]`).
@@ -219,7 +261,7 @@ pierzu: .../pierzu.toml: TOML parse error at line 2, column 1
   |
 2 | warning = 12
   | ^^^^^^^
-unknown field `warning`, expected one of `warn`, `error`, `enabled`, `allow_in`
+unknown field `warning`, expected one of `warn`, `error`, `enabled`, `allow_in`, `assertion_macros`
 ```
 
 A metric that does not exist:
@@ -230,7 +272,7 @@ warn = 12
 ```
 
 ```text
-pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unsafe_code
+pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, tests_without_assertions, unsafe_code
 ```
 
 A `warn` above the `error`:
@@ -253,6 +295,17 @@ warn = 1
 
 ```text
 pierzu: .../pierzu.toml: panicking_shortcuts has no thresholds: remove `warn` and `error`
+```
+
+`assertion_macros` for a metric that reads no assertions:
+
+```toml
+[metrics.panicking_shortcuts]
+assertion_macros = ["VERIFY_"]
+```
+
+```text
+pierzu: .../pierzu.toml: panicking_shortcuts reads no assertions: remove `assertion_macros`
 ```
 
 A name in `ignored_macros` that cannot be a macro:

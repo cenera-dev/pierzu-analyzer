@@ -155,18 +155,47 @@ pub(super) fn is_test_file(path: &Path) -> bool {
 /// Each test that a macro writes, by the call that names it: `TEST(Math, Adds)`, `TEST_CASE("adds")`.
 pub(super) fn macro_tests(file: &ParsedFile) -> Vec<(usize, String)> {
     let source = file.source();
+    let mut tests: Vec<(usize, String)> = macro_test_parts(file, &[])
+        .into_iter()
+        .map(|test| (test.call.start_position().row + 1, test.name(source)))
+        .collect();
+    tests.sort();
+    tests
+}
+
+/// A test that a macro writes: the call that names it and its body.
+pub(super) struct MacroTest<'tree> {
+    pub call: Node<'tree>,
+    pub body: Node<'tree>,
+}
+
+impl MacroTest<'_> {
+    pub(super) fn name(&self, source: &str) -> String {
+        collapsed_text(source, self.call)
+            .trim_end_matches(';')
+            .to_owned()
+    }
+}
+
+/// Each test that a macro writes, those of `more_test_macros` included, in source order.
+pub(super) fn macro_test_parts<'tree>(
+    file: &'tree ParsedFile,
+    more_test_macros: &[&str],
+) -> Vec<MacroTest<'tree>> {
+    let source = file.source();
     let mut tests = Vec::new();
     let mut stack = vec![file.tree().root_node()];
     while let Some(node) = stack.pop() {
-        let call = if is_test_macro_function(node, source) {
+        let test = if is_test_macro_function_of(node, source, more_test_macros) {
             node.child_by_field_name("declarator")
+                .zip(node.child_by_field_name("body"))
         } else {
-            block_test_call(node, source).filter(|call| !is_section(*call, source))
+            block_test_call(node, source)
+                .filter(|call| !is_section(*call, source))
+                .map(|call| (call, node))
         };
-        if let Some(call) = call {
-            let text = collapsed_text(source, call);
-            let name = text.trim_end_matches(';').to_owned();
-            tests.push((call.start_position().row + 1, name));
+        if let Some((call, body)) = test {
+            tests.push(MacroTest { call, body });
             continue;
         }
         if is_compiled_out(node, source) {
@@ -179,7 +208,7 @@ pub(super) fn macro_tests(file: &ParsedFile) -> Vec<(usize, String)> {
             stack.extend(node.named_children(&mut cursor));
         }
     }
-    tests.sort();
+    tests.sort_by_key(|test| test.call.start_byte());
     tests
 }
 
@@ -201,7 +230,15 @@ fn is_section(call: Node, source: &str) -> bool {
 
 /// `TEST(Suite, Name) { ... }`: a function definition whose declarator is a call-like use of a test macro.
 pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
-    called_macro(node).is_some_and(|(name, _)| TEST_MACROS.contains(&&source[name.byte_range()]))
+    is_test_macro_function_of(node, source, &[])
+}
+
+/// The same, with `more_test_macros` read as test macros too.
+fn is_test_macro_function_of(node: Node, source: &str, more_test_macros: &[&str]) -> bool {
+    called_macro(node).is_some_and(|(name, _)| {
+        let name = &source[name.byte_range()];
+        TEST_MACROS.contains(&name) || more_test_macros.contains(&name)
+    })
 }
 
 /// The suite and the test name of a Google Test macro function (`TEST(Suite, Name) { ... }`): its first two arguments.

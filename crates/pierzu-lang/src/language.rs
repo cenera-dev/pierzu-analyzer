@@ -1,6 +1,8 @@
 use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
-use crate::{Cpp, LintSuppression, ParseSettings, Pattern, Rust, SkippedTest, Syntax};
+use crate::{
+    Cpp, LintSuppression, ParseSettings, Pattern, Rust, SkippedTest, Syntax, TestWithoutAssertion,
+};
 use pierzu_core::{
     AnalyzedFile, ParsedFile, RepoPath, Unit, mark_test_units, number_duplicate_names,
 };
@@ -126,6 +128,19 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     /// The tests that the test runner runs: their line and what names them (`one`, `TEST(Math, Adds)`). A test helper is
     /// none. Default: none.
     fn tests(&self, _file: &ParsedFile) -> Vec<(usize, String)> {
+        Vec::new()
+    }
+
+    /// The tests in the file whose body holds code but no assertion, in source order. Tests that [`skipped_tests`]
+    /// finds are included; a language leaves out only the skips that it alone reads. A name in `added_assertions`
+    /// asserts as a prefix of a called name. Default: none.
+    ///
+    /// [`skipped_tests`]: Self::skipped_tests
+    fn tests_without_assertions(
+        &self,
+        _file: &ParsedFile,
+        _added_assertions: &[String],
+    ) -> Vec<TestWithoutAssertion> {
         Vec::new()
     }
 

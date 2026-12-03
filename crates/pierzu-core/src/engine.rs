@@ -106,7 +106,10 @@ fn unconfigured<'a>(
     unit: Option<&'a Unit>,
     all_files: &'a [AnalyzedFile],
 ) -> Ctx<'a> {
-    static NONE: MetricConfig = MetricConfig { thresholds: None };
+    static NONE: MetricConfig = MetricConfig {
+        thresholds: None,
+        assertion_macros: None,
+    };
     Ctx {
         file,
         unit,

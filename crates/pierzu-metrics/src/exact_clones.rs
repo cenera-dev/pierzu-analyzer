@@ -33,6 +33,7 @@ impl Metric for ExactClones {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
     }
 

@@ -1,7 +1,8 @@
-//! `pierzu.toml`: per-metric thresholds, `enabled`, `allow_in`, `ignore` paths, and C++ macros to ignore.
+//! `pierzu.toml`: per-metric thresholds, `enabled`, `allow_in`, assertion macros, `ignore` paths, and C++ macros to
+//! ignore.
 
 use pierzu_core::{Finding, Metric, Registry, Thresholds};
-use pierzu_lang::{IgnoredMacros, ParseSettings, PathPatterns};
+use pierzu_lang::{IgnoredMacros, ParseSettings, PathPatterns, check_macro_name};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -35,6 +36,7 @@ struct MetricSection {
     enabled: Option<bool>,
     #[serde(default)]
     allow_in: Vec<String>,
+    assertion_macros: Option<Vec<String>>,
 }
 
 /// A loaded configuration; it names only known metrics. Path patterns are relative to the folder
@@ -51,6 +53,7 @@ struct MetricSettings {
     enabled: bool,
     thresholds: Option<Thresholds>,
     allow_in: PathPatterns,
+    assertion_macros: Option<Vec<String>>,
 }
 
 impl Config {
@@ -73,15 +76,20 @@ impl Config {
                 .iter()
                 .find(|metric| metric.id() == id)
                 .ok_or_else(|| unknown_metric(&id, metrics))?;
-            let thresholds = thresholds(&id, metric.default_config().thresholds, &section)?;
+            let default = metric.default_config();
+            let thresholds = thresholds(&id, default.thresholds, &section)?;
             let allow_in = PathPatterns::new(dir, &section.allow_in)?;
             let enabled = section.enabled.unwrap_or(true);
+            let reads_assertions = default.assertion_macros.is_some();
+            let assertion_macros =
+                assertion_macros(&id, reads_assertions, section.assertion_macros)?;
             settings.insert(
                 id,
                 MetricSettings {
                     enabled,
                     thresholds,
                     allow_in,
+                    assertion_macros,
                 },
             );
         }
@@ -104,6 +112,11 @@ impl Config {
                     continue;
                 }
                 config.thresholds = settings.thresholds;
+                if settings.assertion_macros.is_some() {
+                    config
+                        .assertion_macros
+                        .clone_from(&settings.assertion_macros);
+                }
             }
             registry.register_with(metric, config);
         }
@@ -154,6 +167,26 @@ fn unknown_metric(id: &str, metrics: &[Box<dyn Metric>]) -> String {
     )
 }
 
+fn assertion_macros(
+    id: &str,
+    reads_assertions: bool,
+    names: Option<Vec<String>>,
+) -> Result<Option<Vec<String>>, String> {
+    let Some(names) = names else {
+        return Ok(None);
+    };
+    if !reads_assertions {
+        return Err(format!(
+            "{id} reads no assertions: remove `assertion_macros`"
+        ));
+    }
+    for name in &names {
+        check_macro_name(name)
+            .map_err(|error| format!("`assertion_macros` in [metrics.{id}]: {error}"))?;
+    }
+    Ok(Some(names))
+}
+
 fn thresholds(
     id: &str,
     default: Option<Thresholds>,
@@ -195,6 +228,7 @@ mod tests {
     struct Fake {
         id: &'static str,
         thresholds: Option<Thresholds>,
+        reads_assertions: bool,
     }
 
     impl Metric for Fake {
@@ -214,6 +248,7 @@ mod tests {
         fn default_config(&self) -> MetricConfig {
             MetricConfig {
                 thresholds: self.thresholds,
+                assertion_macros: self.reads_assertions.then(Vec::new),
             }
         }
         fn run(&self, _ctx: &Ctx) -> Vec<Finding> {
@@ -229,10 +264,17 @@ mod tests {
                     warn: 10.0,
                     error: 20.0,
                 }),
+                reads_assertions: false,
             }),
             Box::new(Fake {
                 id: "panicking_shortcuts",
                 thresholds: None,
+                reads_assertions: false,
+            }),
+            Box::new(Fake {
+                id: "tests_without_assertions",
+                thresholds: None,
+                reads_assertions: true,
             }),
         ]
     }
@@ -350,7 +392,7 @@ mod tests {
         assert_eq!(
             error,
             "unknown metric \"no_such_metric\" in [metrics.no_such_metric]; \
-             the metrics you can configure are cyclomatic_complexity, panicking_shortcuts"
+             the metrics you can configure are cyclomatic_complexity, panicking_shortcuts, tests_without_assertions"
         );
     }
 
@@ -404,6 +446,35 @@ mod tests {
                 "{error}"
             );
         }
+    }
+
+    #[test]
+    fn assertion_macros_are_names_for_a_metric_that_reads_assertions() {
+        let assertions_of = |text: &str| {
+            let registry = parse(text).unwrap().registry(metrics());
+            registry
+                .config("tests_without_assertions")
+                .and_then(|config| config.assertion_macros.clone())
+        };
+        assert_eq!(assertions_of(""), Some(Vec::new()));
+        let section = "[metrics.tests_without_assertions]\nassertion_macros = ";
+        assert_eq!(
+            assertions_of(&format!("{section}[\"MY_CHECK\", \"verify\"]\n")),
+            Some(vec!["MY_CHECK".to_owned(), "verify".to_owned()])
+        );
+        let error = parse(&format!("{section}[\"MY-CHECK\"]\n")).unwrap_err();
+        assert!(
+            error.starts_with(
+                "`assertion_macros` in [metrics.tests_without_assertions]: \"MY-CHECK\" is not a macro name"
+            ),
+            "{error}"
+        );
+        let error = parse("[metrics.panicking_shortcuts]\nassertion_macros = [\"MY_CHECK\"]\n")
+            .unwrap_err();
+        assert_eq!(
+            error,
+            "panicking_shortcuts reads no assertions: remove `assertion_macros`"
+        );
     }
 
     #[test]

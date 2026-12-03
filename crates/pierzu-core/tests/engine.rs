@@ -79,6 +79,7 @@ impl Metric for Probe {
                 warn: 3.0,
                 error: 7.0,
             }),
+            ..MetricConfig::default()
         }
     }
 
@@ -384,6 +385,7 @@ fn a_registered_config_replaces_the_default() {
             warn: 5.0,
             error: 9.0,
         }),
+        ..MetricConfig::default()
     };
     let probe = Probe {
         id: "U",

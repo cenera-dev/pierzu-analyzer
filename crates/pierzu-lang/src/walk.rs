@@ -76,6 +76,14 @@ fn push_children<'tree>(stack: &mut Vec<Step<'tree>>, node: Node<'tree>) {
 
 /// Every node below `root`, named or not, in source order; iterative like [`walk_scopes`].
 pub(crate) fn descendants<'tree>(root: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+    descendants_outside(root, |_| false)
+}
+
+/// The same, without what is inside the nodes that `closed` accepts (a nested function, say); those nodes are visited.
+pub(crate) fn descendants_outside<'tree>(
+    root: Node<'tree>,
+    closed: impl Fn(Node) -> bool,
+) -> impl Iterator<Item = Node<'tree>> {
     let mut cursor = root.walk();
     let mut more = cursor.goto_first_child();
     std::iter::from_fn(move || {
@@ -83,7 +91,8 @@ pub(crate) fn descendants<'tree>(root: Node<'tree>) -> impl Iterator<Item = Node
             return None;
         }
         let node = cursor.node();
-        more = cursor.goto_first_child() || next_outside_subtree(&mut cursor, root);
+        more =
+            (!closed(node) && cursor.goto_first_child()) || next_outside_subtree(&mut cursor, root);
         Some(node)
     })
 }

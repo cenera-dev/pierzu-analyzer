@@ -70,6 +70,7 @@ impl Metric for Branches {
         };
         MetricConfig {
             thresholds: Some(thresholds),
+            ..MetricConfig::default()
         }
     }
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
