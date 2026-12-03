@@ -22,9 +22,7 @@ use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
 use crate::{Language, ParseSettings, Pattern, Syntax, TestWithoutAssertion};
-use pierzu_core::{
-    AnalyzedFile, Ctx, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit,
-};
+use pierzu_core::{Ctx, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
