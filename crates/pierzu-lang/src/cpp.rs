@@ -5,6 +5,7 @@ mod const_overload;
 mod constant_result;
 mod ignored_macro_uses;
 mod lexer;
+mod macro_definitions;
 mod names;
 mod skipped_tests;
 mod suppressions;
@@ -13,6 +14,8 @@ mod syntax;
 mod test_code;
 mod units;
 mod unreadable_forms;
+
+pub(crate) use macro_definitions::{MacroDefinitions, add_definition};
 
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};

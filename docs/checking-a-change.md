@@ -220,6 +220,11 @@ Pierzu also gives `2` in these cases:
 - Pierzu reads the files of the commit in common from what git stores. It does not change your working tree or your
   repository.
 - Line ends do not change the result. A file with CRLF and the same file with LF are equal.
+- Pierzu finds the C++ export macros with the `#define` lines of the commit in common, for both sides. Example: your
+  change adds `include/mylib/export.hpp` with `#define MYLIB_API __declspec(dllexport)` and uses `MYLIB_API` in a header.
+  Pierzu gives `unreadable_code` for that header. After you merge the change, Pierzu finds `MYLIB_API` and reads the
+  header. A macro that the commit in common defines is found also when only your change uses it. See
+  [Configuration](configuration.md#c-export-macros-that-pierzu-finds).
 
 ### Files in Git LFS
 
@@ -275,7 +280,7 @@ pierzu check . --changed-since main --format json
 
 ```json
 {
-  "version": 12,
+  "version": 13,
   "tool_version": "0.2.0",
   "comparison": {
     "reference": "main",

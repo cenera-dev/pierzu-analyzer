@@ -20,6 +20,8 @@ pub struct ComparedReport<'a> {
     /// Of the whole project after the change.
     pub measured: &'a Measured,
     pub configuration: &'a ConfigurationEffect,
+    /// Found in the base, and read so on both sides.
+    pub export_macros: &'a [String],
 }
 
 /// A change that a person has to look at.
@@ -59,15 +61,7 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         }
     }
     for change in report.needs_human {
-        let line = match change.line {
-            0 => String::new(),
-            line => format!(":{line}"),
-        };
-        let _ = writeln!(
-            out,
-            "{}{line}: needs a human: {}",
-            change.file, change.message
-        );
+        let _ = writeln!(out, "{}", needs_human_line(change));
     }
     let failing = report.regressions.iter().filter(|one| one.fails()).count();
     let others = report.regressions.len() - failing;
@@ -89,8 +83,22 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         let count = counted(report.files_in_git_lfs, "file");
         let _ = writeln!(out, "{count} in Git LFS not compared");
     }
-    write_coverage(&mut out, report.measured, report.configuration);
+    write_coverage(
+        &mut out,
+        report.measured,
+        report.export_macros,
+        report.configuration,
+    );
     out
+}
+
+/// `file:line: needs a human: message`, without the line for the whole file.
+fn needs_human_line(change: &NeedsHuman) -> String {
+    let line = match change.line {
+        0 => String::new(),
+        line => format!(":{line}"),
+    };
+    format!("{}{line}: needs a human: {}", change.file, change.message)
 }
 
 #[cfg(test)]

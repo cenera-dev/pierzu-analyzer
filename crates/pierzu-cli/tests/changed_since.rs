@@ -108,7 +108,8 @@ fn results(output: &Output) -> (i32, Vec<String>) {
     let lines = text
         .lines()
         .filter(|line| line.contains(": ") && !line.starts_with("  hint: "))
-        .filter(|line| !line.starts_with("set by pierzu.toml: "));
+        .filter(|line| !line.starts_with("set by pierzu.toml: "))
+        .filter(|line| !line.starts_with("export macros found: "));
     let places = lines.map(|line| {
         let words: Vec<&str> = line.split(' ').collect();
         let what = line.rsplit(", ").next().unwrap();
@@ -663,6 +664,69 @@ fn a_link_to_the_repository_is_the_repository() {
     assert_eq!(results(&output), (1, new));
 }
 
+const EXPORT_HEADER: &str =
+    "#ifdef _WIN32\n#define MYLIB_API __declspec(dllexport)\n#else\n#define MYLIB_API\n#endif\n";
+const EXPORTED: &str = "#include \"export.h\"\nMYLIB_API int mylib_version(void);\nclass MYLIB_API Sink {\npublic:\n    int run() { return 1; }\n};\n";
+const FOUND: &str = "\nexport macros found: MYLIB_API\n";
+
+#[test]
+fn a_new_export_macro_hides_nothing_in_its_own_change() {
+    let sandbox = Sandbox::new(&[("src/a.cpp", "int f() { return 1; }\n")]);
+    sandbox.write("src/export.h", EXPORT_HEADER);
+    sandbox.write("src/api.h", EXPORTED);
+    let (code, found) = sandbox.changed();
+    assert_eq!(code, 1, "{found:?}");
+    assert!(!found.is_empty());
+    let unreadable =
+        |line: &String| line.starts_with("src/api.h:") && line.ends_with(" unreadable_code new");
+    assert!(found.iter().all(unreadable), "{found:?}");
+    sandbox.commit();
+    assert_eq!(sandbox.changed(), (0, vec![]));
+    let text = stdout(&sandbox.check(&["--changed-since", "main"]));
+    assert!(text.ends_with(FOUND), "{text}");
+}
+
+#[test]
+fn export_macros_are_those_that_the_base_defines() {
+    let sandbox = Sandbox::new(&[("src/export.h", EXPORT_HEADER)]);
+    sandbox.write("src/api.h", EXPORTED);
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_eq!(results(&output), (0, vec![]), "the first use is read");
+    assert!(stdout(&output).ends_with(FOUND), "{}", stdout(&output));
+    sandbox.commit();
+    sandbox.write(
+        "src/legacy.h",
+        "#define MYLIB_API extern\nMYLIB_API int legacy(void);\n",
+    );
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_eq!(
+        results(&output),
+        (0, vec![]),
+        "another definition counts from the next comparison"
+    );
+    assert!(stdout(&output).ends_with(FOUND), "{}", stdout(&output));
+}
+
+#[test]
+fn a_file_that_cannot_be_read_stops_finding_export_macros() {
+    let sandbox = Sandbox::new(&[("src/export.h", EXPORT_HEADER), ("src/api.h", EXPORTED)]);
+    sandbox.write("tools/other.cpp", "int g() { return 2; }\n");
+    let found =
+        || stdout(&sandbox.check(&[])).ends_with(&format!("{}health 100/100\n", &FOUND[1..]));
+    assert!(found());
+    let path = sandbox.path().join("tools/other.cpp");
+    let _locked = lock(&path);
+    if std::fs::read(&path).is_ok() {
+        return; // A user for whom no file is locked.
+    }
+    let output = pierzu_in(&sandbox.path().join("src"), &["check", "."]);
+    assert!(
+        !stdout(&output).contains("export macros found"),
+        "{}",
+        stdout(&output)
+    );
+}
+
 #[test]
 fn more_unreadable_code_fails_and_has_no_value() {
     let broken = "fn f() {}\nfn ( {\n";
@@ -944,7 +1008,8 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
     assert_eq!(output.status.code(), Some(1));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 12);
+    assert_eq!(report["version"], 13);
+    assert_eq!(report["export_macros"], serde_json::json!([]));
     let comparison = &report["comparison"];
     assert_eq!(comparison["reference"], "main");
     assert_eq!(comparison["base"], base.as_str());

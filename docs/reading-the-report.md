@@ -110,7 +110,15 @@ measured 14.2% of the code lines (6 of 7 not read)
 Pierzu rounds the share down. It shows `100%` only when it measured every line. To fail a check below a share, use
 [`--min-coverage`](continuous-integration.md#fail-the-job-when-pierzu-cannot-read-the-code).
 
-When `pierzu.toml` changes the result, a second line tells how:
+When Pierzu finds C++ export macros, a line names them:
+
+```text
+export macros found: MYLIB_API
+```
+
+Pierzu reads these macros as blank space. See [Configuration](configuration.md#c-export-macros-that-pierzu-finds).
+
+When `pierzu.toml` changes the result, another line tells how:
 
 ```text
 set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
@@ -171,7 +179,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 12,
+  "version": 13,
   "tool_version": "0.2.0",
   "summary": {
     "files": 3,
@@ -190,7 +198,8 @@ pierzu check . --format json
       "switched_off": [],
       "allowed_in_some_files": [],
       "ignored": 0
-    }
+    },
+    "export_macros": []
   },
   "findings": [
     {
@@ -253,7 +262,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `12` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `13` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
@@ -275,6 +284,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `configuration.switched_off` | The metrics that `pierzu.toml` switches off. |
 | `configuration.allowed_in_some_files` | The metrics that `allow_in` leaves out in some files. |
 | `configuration.ignored` | The number of Rust and C++ files and of folders that `ignore` leaves out. |
+| `export_macros` | The C++ export macros that Pierzu found and read as blank space, in name order. It does not contain the names in `ignored_macros`. It is `[]` when there are none. |
 
 ### `findings[]`
 
@@ -305,8 +315,8 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 ## The JSON report of a change
 
 With `--changed-since`, the JSON report has other fields. [Checking a change](checking-a-change.md#the-json-report) shows
-an example. `summary` and `files` are not in it. `measured` and `configuration` are at the top level, with the same
-fields as in `summary`, for the whole project after the change.
+an example. `summary` and `files` are not in it. `measured`, `configuration` and `export_macros` are at the top level, with the
+same fields as in `summary`, for the whole project after the change. Pierzu finds `export_macros` with the `#define` lines of the commit in common.
 
 | Field | Meaning |
 |---|---|

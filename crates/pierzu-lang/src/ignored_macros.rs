@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 #[derive(Debug, Clone, Default)]
 pub struct IgnoredMacros {
     names: BTreeSet<String>,
+    /// Found in the project, not listed.
+    found: Vec<String>,
 }
 
 impl IgnoredMacros {
@@ -17,7 +19,10 @@ impl IgnoredMacros {
                 return Err(format!("{name:?} is a C++ keyword, not a macro name"));
             }
         }
-        Ok(Self { names })
+        Ok(Self {
+            names,
+            found: Vec::new(),
+        })
     }
 
     pub(crate) fn may_occur_in(&self, source: &str) -> bool {
@@ -26,6 +31,22 @@ impl IgnoredMacros {
 
     pub(crate) fn contains(&self, name: &str) -> bool {
         self.names.contains(name)
+    }
+
+    /// These names and the export macros `found` in the project: see [`crate::ProjectMacros`].
+    pub fn with_found(&self, found: Vec<String>) -> Self {
+        let mut names = self.names.clone();
+        names.extend(found.iter().cloned());
+        Self { names, found }
+    }
+
+    /// In name order.
+    pub fn found(&self) -> &[String] {
+        &self.found
+    }
+
+    pub(crate) fn is_macro_name(name: &str) -> bool {
+        is_plain_identifier(name) && !KEYWORDS.contains(&name)
     }
 }
 

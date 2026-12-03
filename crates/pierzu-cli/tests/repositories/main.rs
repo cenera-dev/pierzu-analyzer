@@ -4,6 +4,7 @@
 #![cfg(test)]
 
 mod around_parse_errors;
+mod export_macros;
 mod ignored_macros;
 mod metric_names;
 mod scenarios;

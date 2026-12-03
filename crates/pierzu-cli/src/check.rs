@@ -93,6 +93,7 @@ fn whole_report(args: &Args) -> Result<(String, Health, Measured), String> {
         suppressed: analyzed.suppressed,
         measured: &analyzed.measured,
         configuration: &analyzed.configuration,
+        export_macros: &analyzed.loaded.export_macros,
     };
     let report = match args.format {
         Format::Text => text(&analysis),

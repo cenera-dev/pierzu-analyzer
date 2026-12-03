@@ -1,6 +1,8 @@
 use crate::blanked_forms::parse_around_unreadable_forms;
 use crate::ignored_text::parse_ignoring;
-use crate::{IgnoredMacros, Language, language_for_path, project_root};
+use crate::{
+    IgnoredMacros, Language, PathPatterns, ProjectMacros, language_for_path, project_root,
+};
 use pierzu_core::ParsedFile;
 use std::path::{Path, PathBuf};
 use tree_sitter::Parser;
@@ -29,6 +31,27 @@ pub enum ParseError {
 #[derive(Debug, Clone, Default)]
 pub struct ParseSettings {
     pub ignored_macros: IgnoredMacros,
+}
+
+impl ParseSettings {
+    /// Reads the export macros of the project of `root` that its files under `root` use like the names in
+    /// `ignored_macros`: see [`ProjectMacros`].
+    pub fn for_project(&self, root: &Path, ignored: &PathPatterns) -> Self {
+        self.with_export_macros_of(&ProjectMacros::read(root, ignored), &[])
+    }
+
+    /// Reads the export macros that `macros` defines, and that it or one of `also_used_in` uses, like the names in
+    /// `ignored_macros`.
+    pub fn with_export_macros_of(
+        &self,
+        macros: &ProjectMacros,
+        also_used_in: &[&ProjectMacros],
+    ) -> Self {
+        let found = macros.export_macros(also_used_in, &self.ignored_macros);
+        Self {
+            ignored_macros: self.ignored_macros.with_found(found),
+        }
+    }
 }
 
 /// Reads and parses `path` with the language its extension selects; unit names come from the language's

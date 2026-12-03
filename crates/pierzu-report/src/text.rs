@@ -29,7 +29,12 @@ pub fn text(analysis: &Analysis) -> String {
             counted(analysis.suppressed, "finding")
         );
     }
-    write_coverage(&mut out, analysis.measured, analysis.configuration);
+    write_coverage(
+        &mut out,
+        analysis.measured,
+        analysis.export_macros,
+        analysis.configuration,
+    );
     let _ = writeln!(out, "health {}/{BEST_SCORE}", analysis.health.score);
     out
 }

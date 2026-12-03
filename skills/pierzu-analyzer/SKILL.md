@@ -68,16 +68,18 @@ ask first.
 
 ## 3. Read the JSON
 
-If `version` is not `12`, tell the user that this skill is for report version 12, and stop.
+If `version` is not `13`, tell the user that this skill is for report version 13, and stop.
 
 - Full report: `summary` (`score`, `files`, `findings`, `errors`, `warnings`, `info`, `suppressed`, `measured`,
-  `configuration`), `files[]` (`file`, `score`, `lines_of_code`, `code_lines`, `measured_lines`), `findings[]`,
+  `configuration`, `export_macros`), `files[]` (`file`, `score`, `lines_of_code`, `code_lines`, `measured_lines`), `findings[]`,
   `skipped`.
 - `measured`: `lines`, `measured_lines`, `share` (percent, rounded down). `configuration`: `switched_off`,
-  `allowed_in_some_files` (metric names), `ignored` (a number of files and folders).
+  `allowed_in_some_files` (metric names), `ignored` (a number of files and folders). `export_macros`: the C++ export
+  macros that Pierzu found by itself and read as blank space.
 - Report of a change: `comparison` (`reference`, `base`, `new`, `worse`, `failing`, `information`,
   `files_in_git_lfs`), `findings[]` with `status` (`new` or `worse`) and `base_value`, `needs_human[]` (`kind`,
-  `file`, `line`, `message`), and `measured` and `configuration` of the whole project after the change.
+  `file`, `line`, `message`), `measured` and `configuration` of the whole project after the change, and `export_macros` (those that the
+  commit in common defines).
 - Each finding: `metric`, `file`, `line`, `unit`, `value`, `threshold`, `severity`, `message`, `hint`.
 
 ## 4. Report

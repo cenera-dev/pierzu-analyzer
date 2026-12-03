@@ -129,7 +129,7 @@ impl<'a> Lexer<'a> {
     }
 
     /// The name at `range` without the splices inside it.
-    fn word(&self, range: &Range<usize>) -> Cow<'a, str> {
+    pub(super) fn word(&self, range: &Range<usize>) -> Cow<'a, str> {
         let word = &self.source[range.clone()];
         if word.contains('\\') {
             word.replace("\\\r\n", "").replace("\\\n", "").into()

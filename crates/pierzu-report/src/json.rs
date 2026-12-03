@@ -3,7 +3,7 @@ use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
 /// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 12;
+const JSON_VERSION: u32 = 13;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -73,6 +73,7 @@ struct Summary<'a> {
     score: u32,
     measured: JsonMeasured,
     configuration: &'a ConfigurationEffect,
+    export_macros: &'a [String],
 }
 
 #[derive(Serialize)]
@@ -118,6 +119,7 @@ struct ComparedOutput<'a> {
     needs_human: &'a [NeedsHuman],
     measured: JsonMeasured,
     configuration: &'a ConfigurationEffect,
+    export_macros: &'a [String],
 }
 
 #[derive(Serialize)]
@@ -182,6 +184,7 @@ pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
         needs_human: report.needs_human,
         measured: JsonMeasured::from(report.measured),
         configuration: report.configuration,
+        export_macros: report.export_macros,
     };
     crate::pretty_json(&output)
 }
@@ -203,6 +206,7 @@ pub fn json(analysis: &Analysis) -> serde_json::Result<String> {
             score: analysis.health.score,
             measured: JsonMeasured::from(analysis.measured),
             configuration: analysis.configuration,
+            export_macros: analysis.export_macros,
         },
         findings: analysis.findings.iter().map(JsonFinding::from).collect(),
         files: analysis
@@ -231,12 +235,12 @@ mod tests {
     #[test]
     fn a_comparison_has_the_status_and_the_value_in_the_base() {
         let report = sample::comparison(&[], 0);
-        let expected = "{\n  \"version\": 12,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
+        let expected = "{\n  \"version\": 13,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
                         \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0,\n    \
                         \"files_in_git_lfs\": 0\n  },\n  \
                         \"findings\": [],\n  \"needs_human\": [],\n  \"measured\": {\n    \"lines\": 210,\n    \
                         \"measured_lines\": 210,\n    \"share\": 100.0\n  },\n  \"configuration\": {\n    \
-                        \"switched_off\": [],\n    \"allowed_in_some_files\": [],\n    \"ignored\": 0\n  }\n}\n";
+                        \"switched_off\": [],\n    \"allowed_in_some_files\": [],\n    \"ignored\": 0\n  },\n  \"export_macros\": []\n}\n";
         assert_eq!(comparison_json(&report).unwrap(), expected);
     }
 }

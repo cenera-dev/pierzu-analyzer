@@ -20,6 +20,8 @@ pub struct Loaded {
     /// The lines of the files in `errors`, which Pierzu could not measure: the non-blank lines of a file that it read
     /// but could not parse, and 1 for a file or folder that it could not read, so that the share is never 100%.
     pub unread_lines: usize,
+    /// See [`crate::IgnoredMacros::found`].
+    pub export_macros: Vec<String>,
 }
 
 /// Discovers, reads and parses every supported file under `root` (in parallel), without the paths `ignored` matches
@@ -50,6 +52,7 @@ pub fn load(
         errors,
         root_in_project: discovery.root_in_project,
         ignored: discovery.ignored,
+        export_macros: settings.ignored_macros.found().to_vec(),
     })
 }
 

@@ -171,7 +171,9 @@ See [Getting started](getting-started.md#which-files-pierzu-reads).
 ## Ignore C++ export macros: `ignored_macros`
 
 Many C++ libraries write a macro before the names that they export. The parser does not know what the macro means.
-Example: this is `include/api.hpp`.
+Pierzu finds most of these macros by itself: see
+[C++ export macros that Pierzu finds](#c-export-macros-that-pierzu-finds). Use `ignored_macros` for a macro that Pierzu
+does not find. Example: this is `include/api.hpp`, and the project does not define `MYLIB_API`.
 
 ```cpp
 #pragma once
@@ -243,6 +245,87 @@ there. If the result is still worse, Pierzu keeps the macros in the complete fil
 
 A new name in the list can give new findings, because Pierzu now reads code that it did not read before. In the example
 above, the finding on line 6 was not in the first report.
+
+### C++ export macros that Pierzu finds
+
+Example: a library defines its export macro in `include/mylib/export.hpp`.
+
+```cpp
+#pragma once
+
+#if defined(_WIN32)
+#  if defined(MYLIB_BUILDING)
+#    define MYLIB_API __declspec(dllexport)
+#  else
+#    define MYLIB_API __declspec(dllimport)
+#  endif
+#else
+#  define MYLIB_API __attribute__((visibility("default")))
+#endif
+```
+
+`include/api.hpp` uses the macro:
+
+```cpp
+#pragma once
+#include "mylib/export.hpp"
+#include <cstdlib>
+
+class MYLIB_API Sink {
+public:
+    void close() {
+        abort();
+    }
+};
+```
+
+Run the check without a configuration:
+
+```sh
+pierzu check .
+```
+
+```text
+include/api.hpp:8: Warning panicking_shortcuts Sink::close: the call ends the program
+include/api.hpp: health 97/100
+1 finding (0 errors, 1 warning, 0 info) in 2 files
+measured 100% of the code lines
+export macros found: MYLIB_API
+health 98/100
+```
+
+Pierzu found `MYLIB_API` and read it as if it was in `ignored_macros`. The line `export macros found` names the macros
+that Pierzu found. The line is not in the report when Pierzu finds none. The JSON report names them in
+`summary.export_macros`.
+
+Pierzu finds a macro when all these conditions are true:
+
+- Each `#define` of the name in the project has no arguments.
+- Each `#define` of the name is empty, or contains only `__declspec(...)` and `__attribute__((...))`. A comment after
+  them is permitted.
+- The C++ code that you analyze uses the name. Generated files do not count.
+- The name is not `final`, `override`, `import` or `module`.
+
+Pierzu reads the `#define` lines of all the C++ files of the project, also outside the folder that you analyze. It does
+not read the files that `ignore` or `.gitignore` leave out. Example: with `pierzu check src`, Pierzu also reads the
+definition in `include/mylib/export.hpp`.
+
+Pierzu does not find a macro in these examples:
+
+- Another `#define` of the name contains other text: `#define MYLIB_API extern`. Add the name to `ignored_macros` if
+  you want Pierzu to ignore it.
+- The `#define` uses another macro: `#define MYLIB_DEPRECATED_API MYLIB_API __declspec(deprecated)`.
+- The `#define` has arguments: `#define MYLIB_API(type) type`.
+- The `#define` is in a file outside the project, or in a build folder that `.gitignore` leaves out.
+- Pierzu cannot read a file or a folder of the project. Then Pierzu finds no macro.
+
+A name in `ignored_macros` is always ignored, whatever its `#define`. It is not in the line `export macros found`.
+
+Pierzu uses the same rules as for `ignored_macros`. If the parser can read less of a file without a macro, Pierzu keeps
+the macro there.
+
+With `--changed-since`, Pierzu uses the `#define` lines of the commit in common for both sides. See
+[Checking a change](checking-a-change.md#what-pierzu-compares).
 
 ## Mistakes in `pierzu.toml`
 

@@ -27,6 +27,8 @@ pub struct Analysis<'a> {
     pub suppressed: usize,
     pub measured: &'a Measured,
     pub configuration: &'a ConfigurationEffect,
+    /// C++ export macros that Pierzu found by itself, in name order.
+    pub export_macros: &'a [String],
 }
 
 /// Every report for tools is pretty-printed JSON that ends with a line end.
@@ -96,6 +98,7 @@ pub(crate) mod sample {
             files_in_git_lfs,
             measured: &ALL_MEASURED,
             configuration: &NO_CONFIGURATION,
+            export_macros: &[],
         }
     }
 
@@ -108,6 +111,7 @@ pub(crate) mod sample {
             suppressed: 1,
             measured: &ALL_MEASURED,
             configuration: &NO_CONFIGURATION,
+            export_macros: &[],
         }
     }
 

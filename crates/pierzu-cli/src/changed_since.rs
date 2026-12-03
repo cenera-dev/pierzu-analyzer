@@ -7,7 +7,7 @@ use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Commit, Export, Index, NotFiles, Repository};
-use pierzu_lang::{Loaded, language_for_path, project_root};
+use pierzu_lang::{Loaded, ParseSettings, ProjectMacros, language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
@@ -61,6 +61,7 @@ pub fn compare_with(
         files_in_git_lfs: in_git_lfs.shown_in_change(is_shown),
         measured: &change.analyzed.measured,
         configuration: &change.analyzed.configuration,
+        export_macros: &change.analyzed.loaded.export_macros,
     };
     let report = render(&report)?;
     Ok(Comparison {
@@ -116,8 +117,9 @@ fn sides(
     config: &Config,
     not_files: &NotFiles,
 ) -> Result<(Side, Side, InGitLfs), String> {
-    let base = load_project(base_root, config)?;
-    let change = load_project(root, config)?;
+    let settings = parse_settings([base_root, root], config);
+    let base = load_project(base_root, config, &settings)?;
+    let change = load_project(root, config, &settings)?;
     let pointers = base.files.iter().filter(|file| is_lfs_pointer(file));
     let pointers_in_base: Vec<RepoPath> = pointers.map(|file| file.path().clone()).collect();
     let had_pointer: HashSet<String> = pointers_in_base
@@ -147,6 +149,14 @@ fn sides(
         change: lfs_files_of_change,
     };
     Ok((base, change, in_git_lfs))
+}
+
+/// With the export macros that the base defines, so that a change cannot hide its own code with a new definition, and
+/// that either side uses, so that the first use of one is read.
+fn parse_settings([base_root, root]: [&Path; 2], config: &Config) -> ParseSettings {
+    let base = ProjectMacros::read(base_root, &config.ignore);
+    let change = ProjectMacros::read(root, &config.ignore);
+    config.parsing.with_export_macros_of(&base, &[&change])
 }
 
 /// Git LFS writes a pointer as a few short `key value` lines, with the header first.

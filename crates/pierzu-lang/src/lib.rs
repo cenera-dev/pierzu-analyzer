@@ -3,6 +3,7 @@
 mod blanked_forms;
 mod cpp;
 mod discover;
+mod export_macros;
 mod ignore_comments;
 mod ignored_macros;
 mod ignored_text;
@@ -23,6 +24,7 @@ mod walk;
 
 pub use cpp::Cpp;
 pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
+pub use export_macros::ProjectMacros;
 pub use ignored_macros::{IgnoredMacros, check_macro_name};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
 pub use lines_of_code::{CodeLines, production_lines_of_code};

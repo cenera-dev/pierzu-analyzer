@@ -56,8 +56,10 @@ Only the text and JSON reports give the number of files in Git LFS. The SARIF re
 
 The parser cannot read some correct C++ code. It gives `unreadable_code` for code such as:
 
-- a macro before a name: `MYLIB_API int run();`, `class MYLIB_API Sink : public Base {};`. List the macro in
-  [`ignored_macros`](configuration.md#ignore-c-export-macros-ignored_macros).
+- a macro before a name: `MYLIB_API int run();`, `class MYLIB_API Sink : public Base {};`, when Pierzu does not
+  [find the macro](configuration.md#c-export-macros-that-pierzu-finds). Pierzu does not find it when its `#define` is
+  outside the project or in a build folder, uses another macro, or when another `#define` of the name has other text.
+  List the macro in [`ignored_macros`](configuration.md#ignore-c-export-macros-ignored_macros).
 - a macro with arguments: `MYLIB_EXPORT(1) int run();`. `ignored_macros` does not change it.
 - a listed macro that is not directly before a name, a keyword, `~` or `[[`: `void close() MYLIB_API { stop(); }`,
   `if MYLIB_API (ready) {}`, `enum { A MYLIB_API, B };`
@@ -84,8 +86,8 @@ A `pierzu-ignore` comment directly below or above such a line can have no effect
 Pierzu does not find a joined line in a file whose lines end with only a carriage return, or after a raw string without an end in an
 inactive `#define`.
 
-Pierzu can also read some code incorrectly and not give `unreadable_code`. Without `ignored_macros`, it reads a class
-such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this line:
+Pierzu can also read some code incorrectly and not give `unreadable_code`. When Pierzu does not find `MYLIB_API` and it
+is not in `ignored_macros`, Pierzu reads a class such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this line:
 
 ```text
 a.hpp:1: Warning function_length Settings: function length 82 (threshold 50)

@@ -60,10 +60,12 @@ pub struct ConfigurationEffect {
     pub ignored: usize,
 }
 
-/// `measured 96.4% of the code lines (12 of 331 not read)`, then what `pierzu.toml` changes, when it changes something.
+/// `measured 96.4% of the code lines (12 of 331 not read)`, then the export macros found and what `pierzu.toml` changes,
+/// when there are some.
 pub(crate) fn write_coverage(
     out: &mut String,
     measured: &Measured,
+    export_macros: &[String],
     configuration: &ConfigurationEffect,
 ) {
     let not_read = measured.lines.saturating_sub(measured.measured_lines);
@@ -72,6 +74,9 @@ pub(crate) fn write_coverage(
         let _ = write!(out, " ({not_read} of {} not read)", measured.lines);
     }
     out.push('\n');
+    if !export_macros.is_empty() {
+        let _ = writeln!(out, "export macros found: {}", export_macros.join(", "));
+    }
     let mut parts = Vec::new();
     if !configuration.switched_off.is_empty() {
         parts.push(format!(
@@ -130,6 +135,7 @@ mod tests {
         write_coverage(
             &mut out,
             &measured(319, 331),
+            &[],
             &ConfigurationEffect::default(),
         );
         assert_eq!(
@@ -142,8 +148,10 @@ mod tests {
             ignored: 1,
         };
         let mut out = String::new();
-        write_coverage(&mut out, &measured(5, 5), &configuration);
+        let found = ["LLOSORIO_API".to_owned(), "SELLA_API".to_owned()];
+        write_coverage(&mut out, &measured(5, 5), &found, &configuration);
         let expected = "measured 100% of the code lines\n\
+                        export macros found: LLOSORIO_API, SELLA_API\n\
                         set by pierzu.toml: nesting_depth switched off; panicking_shortcuts allowed in some files; \
                         1 file or folder ignored\n";
         assert_eq!(out, expected);
