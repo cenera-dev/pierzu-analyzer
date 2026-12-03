@@ -1,8 +1,7 @@
 //! Lint suppressions: attributes, pragmas and comments that switch a lint or warning off, test code included.
 
-use crate::presence::{LineMatch, file_and_language, file_findings};
-use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, TestCode};
-use pierzu_lang::SuppressionKind;
+use crate::presence::{LineMatch, file_findings};
+use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, SuppressionKind, TestCode};
 
 pub struct LintSuppressions;
 
@@ -32,11 +31,11 @@ impl Metric for LintSuppressions {
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        let Some((file, language)) = file_and_language(ctx) else {
+        let Some(file) = ctx.file else {
             return Vec::new();
         };
-        let suppressions = language.lint_suppressions(file.parsed());
-        let matches = suppressions
+        let matches = file
+            .lint_suppressions()
             .iter()
             .map(|found| {
                 let (severity, reach) = match found.kind {

@@ -1,5 +1,6 @@
 use crate::{
-    CodeRegion, Location, ParsedFile, RepoPath, SuppressionComment, Unit, UnitKind, mark_test_units,
+    CodeRegion, LintSuppression, Location, ParsedFile, RepoPath, SkippedTest, SuppressionComment,
+    Unit, UnitKind, mark_test_units,
 };
 use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
@@ -14,6 +15,8 @@ pub struct AnalyzedFile {
     test_lines: Vec<RangeInclusive<usize>>,
     is_test_file: bool,
     suppression_comments: Vec<SuppressionComment>,
+    lint_suppressions: Vec<LintSuppression>,
+    skipped_tests: Vec<SkippedTest>,
 }
 
 impl AnalyzedFile {
@@ -27,6 +30,8 @@ impl AnalyzedFile {
             test_lines: Vec::new(),
             is_test_file: false,
             suppression_comments: Vec::new(),
+            lint_suppressions: Vec::new(),
+            skipped_tests: Vec::new(),
         }
     }
 
@@ -57,6 +62,30 @@ impl AnalyzedFile {
 
     pub fn suppression_comments(&self) -> &[SuppressionComment] {
         &self.suppression_comments
+    }
+
+    /// Every lint that the file switches off, in source order.
+    pub fn with_lint_suppressions(mut self, found: Vec<LintSuppression>) -> Self {
+        self.lint_suppressions = found;
+        self
+    }
+
+    pub fn lint_suppressions(&self) -> &[LintSuppression] {
+        &self.lint_suppressions
+    }
+
+    /// The skipped tests in test code, in source order; after [`with_test_ranges`](Self::with_test_ranges), which tells
+    /// where test code is.
+    pub fn with_skipped_tests(mut self, found: Vec<SkippedTest>) -> Self {
+        let in_test_code = found
+            .into_iter()
+            .filter(|skipped| self.is_test_line(skipped.line));
+        self.skipped_tests = in_test_code.collect();
+        self
+    }
+
+    pub fn skipped_tests(&self) -> &[SkippedTest] {
+        &self.skipped_tests
     }
 
     /// The index of the file at `path` in `files`, which must be sorted by path (as loaded).

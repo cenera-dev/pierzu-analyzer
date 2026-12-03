@@ -47,7 +47,7 @@ impl Metric for TestsWithoutAssertions {
         if tests.is_empty() {
             return Vec::new();
         }
-        let skipped = language.skipped_tests(file.parsed());
+        let skipped = file.skipped_tests();
         let matches = tests
             .iter()
             .filter(|test| !skipped.iter().any(|skip| test.lines.contains(&skip.line)))

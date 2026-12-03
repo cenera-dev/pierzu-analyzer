@@ -10,8 +10,8 @@ mod unreadable_forms;
 
 use crate::ignore_comments::after_double_slash;
 use crate::pattern::pattern_sources;
-use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax, TestWithoutAssertion};
-use pierzu_core::{ParsedFile, TestAssertions, Unit};
+use crate::{Language, Pattern, Syntax, TestWithoutAssertion};
+use pierzu_core::{LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 

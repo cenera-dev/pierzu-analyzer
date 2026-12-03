@@ -21,10 +21,8 @@ pub(crate) use macro_definitions::{MacroDefinitions, add_definition};
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
-use crate::{
-    Language, LintSuppression, ParseSettings, Pattern, SkippedTest, Syntax, TestWithoutAssertion,
-};
-use pierzu_core::{AnalyzedFile, ParsedFile, TestAssertions, Unit};
+use crate::{Language, ParseSettings, Pattern, Syntax, TestWithoutAssertion};
+use pierzu_core::{AnalyzedFile, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 

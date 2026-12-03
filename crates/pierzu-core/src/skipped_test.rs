@@ -12,7 +12,8 @@ pub struct SkippedTest {
 }
 
 impl SkippedTest {
-    pub(crate) fn at(node: tree_sitter::Node, key: &str, how: Skip) -> Self {
+    /// Found at the start of `node`, with no reason given.
+    pub fn at(node: tree_sitter::Node, key: &str, how: Skip) -> Self {
         Self {
             line: node.start_position().row + 1,
             key: key.to_owned(),

@@ -21,18 +21,16 @@ fn marks_of(file: &AnalyzedFile) -> Vec<Mark> {
         .iter()
         .map(|comment| mark(MarkKind::SuppressionComment, comment.line, &comment.text))
         .collect();
-    let Some(language) = language_named(file.parsed().language()) else {
-        return marks;
-    };
-    for (line, name) in language.tests(file.parsed()) {
-        marks.push(mark(MarkKind::Test, line, &name));
-    }
-    for found in language.lint_suppressions(file.parsed()) {
+    for found in file.lint_suppressions() {
         marks.push(mark(MarkKind::LintSuppression, found.line, &found.lint));
     }
-    let skipped = language.skipped_tests(file.parsed());
-    for found in skipped.iter().filter(|found| file.is_test_line(found.line)) {
+    for found in file.skipped_tests() {
         marks.push(mark(MarkKind::SkippedTest, found.line, &found.key));
+    }
+    if let Some(language) = language_named(file.parsed().language()) {
+        for (line, name) in language.tests(file.parsed()) {
+            marks.push(mark(MarkKind::Test, line, &name));
+        }
     }
     marks
 }

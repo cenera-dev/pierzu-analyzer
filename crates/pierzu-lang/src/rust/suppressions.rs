@@ -3,8 +3,7 @@
 use super::attributes::{attribute_of, elements, path_and_arguments, path_text};
 use super::units::is_crate_root;
 use crate::walk::descendants;
-use crate::{LintSuppression, SuppressionKind};
-use pierzu_core::ParsedFile;
+use pierzu_core::{LintSuppression, ParsedFile, SuppressionKind};
 use tree_sitter::Node;
 
 /// One suppression per lint listed. An inner attribute at the top of a crate root is crate-wide; otherwise

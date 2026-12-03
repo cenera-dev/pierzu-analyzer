@@ -7,9 +7,11 @@ mod engine;
 mod finding;
 mod fingerprint;
 mod health_score;
+mod lint_suppression;
 mod metric;
 mod parsed_file;
 mod repo_path;
+mod skipped_test;
 mod suppression;
 mod unit;
 
@@ -24,9 +26,11 @@ pub use engine::{PARSE_ERROR, Registry, run_metrics, run_metrics_with_base};
 pub use finding::{Finding, FindingBasics, Location, Severity};
 pub use fingerprint::{Occurrence, fingerprint};
 pub use health_score::{BEST_SCORE, FileHealth, Health};
+pub use lint_suppression::{LintSuppression, SuppressionKind};
 pub use metric::{Ctx, Metric, MetricConfig, Scope, TestCode, Thresholds};
 pub use parsed_file::{BlankedCode, ParsedFile, error_nodes};
 pub use repo_path::{RepoPath, RepoPathError};
+pub use skipped_test::{Skip, SkippedTest};
 pub use suppression::{
     BUILT_IN_METRICS, MetricIds, SUPPRESSION_MARKER, Suppressed, SuppressionComment,
     apply_suppressions,

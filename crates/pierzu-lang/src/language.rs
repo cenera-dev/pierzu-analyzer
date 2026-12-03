@@ -1,11 +1,9 @@
 use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
-use crate::{
-    Cpp, LintSuppression, ParseSettings, Pattern, Rust, SkippedTest, Syntax, TestWithoutAssertion,
-};
+use crate::{Cpp, ParseSettings, Pattern, Rust, Syntax, TestWithoutAssertion};
 use pierzu_core::{
-    AnalyzedFile, ParsedFile, RepoPath, TestAssertions, Unit, mark_test_units,
-    number_duplicate_names,
+    AnalyzedFile, LintSuppression, ParsedFile, RepoPath, SkippedTest, TestAssertions, Unit,
+    mark_test_units, number_duplicate_names,
 };
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
@@ -120,8 +118,7 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         Vec::new()
     }
 
-    /// Every skipped test in the file, in source order, in test code or not; the metric keeps
-    /// those in test code. Default: none.
+    /// Every skipped test in the file, in source order, in test code or not. Default: none.
     fn skipped_tests(&self, _file: &ParsedFile) -> Vec<SkippedTest> {
         Vec::new()
     }
@@ -172,17 +169,25 @@ pub trait Language: Send + Sync + std::fmt::Debug {
         units
     }
 
-    /// The file ready for the engine: [`extract_units`](Self::extract_units), its test code and its
-    /// `pierzu-ignore` comments.
+    /// The file ready for the engine: [`extract_units`](Self::extract_units), its test code, its `pierzu-ignore`
+    /// comments, its lint suppressions and its skipped tests in test code.
     fn analyze(&self, path: RepoPath, parsed: ParsedFile) -> AnalyzedFile {
         let units = numbered_units(self, &parsed);
         let tests = self.test_ranges(&parsed);
         let suppressions = suppression_comments(self, &parsed);
+        let lint_suppressions = self.lint_suppressions(&parsed);
+        let skipped_tests = if tests.is_empty() {
+            Vec::new()
+        } else {
+            self.skipped_tests(&parsed)
+        };
         let is_test_file = self.is_test_file(&parsed);
         AnalyzedFile::new(path, parsed, units)
             .with_test_ranges(tests)
             .with_test_file(is_test_file)
             .with_suppression_comments(suppressions)
+            .with_lint_suppressions(lint_suppressions)
+            .with_skipped_tests(skipped_tests)
     }
 }
 
@@ -260,6 +265,31 @@ mod tests {
         assert_eq!(file.test_ranges(), ranges);
         assert_eq!(file.units(), units);
         assert!(file.units().iter().any(|unit| unit.is_test));
+    }
+
+    #[test]
+    fn analyzed_files_carry_their_lint_suppressions_and_skipped_tests() {
+        let analyzed = |source: &str| {
+            let parsed = crate::parse_source(&Rust, "src/a.rs".into(), source.to_owned()).unwrap();
+            Rust.analyze(RepoPath::new("src/a.rs").unwrap(), parsed)
+        };
+        let with_tests = "#![allow(dead_code)]\n// #[test]\n#[cfg(test)]\nmod tests {\n    #[test]\n    #[ignore]\n    fn t() {}\n}\n";
+        let file = analyzed(with_tests);
+        let lints: Vec<usize> = file
+            .lint_suppressions()
+            .iter()
+            .map(|found| found.line)
+            .collect();
+        let skipped: Vec<usize> = file
+            .skipped_tests()
+            .iter()
+            .map(|found| found.line)
+            .collect();
+        assert_eq!(lints, [1]);
+        assert_eq!(skipped, [6], "not the one outside test code");
+        let without_tests = analyzed("#![allow(dead_code)]\n// #[test]\nfn f() {}\n");
+        assert_eq!(without_tests.lint_suppressions().len(), 1);
+        assert!(without_tests.skipped_tests().is_empty());
     }
 
     #[test]

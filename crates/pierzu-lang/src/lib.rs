@@ -16,8 +16,6 @@ mod path_patterns;
 mod paths;
 mod pattern;
 mod rust;
-mod skipped_test;
-mod suppression;
 mod syntax;
 mod test_assertions;
 mod tokens;
@@ -38,8 +36,6 @@ pub use path_patterns::PathPatterns;
 pub use paths::project_root;
 pub use pattern::{Pattern, PatternMatch, PatternQuery, pattern_query};
 pub use rust::Rust;
-pub use skipped_test::{Skip, SkippedTest};
-pub use suppression::{LintSuppression, SuppressionKind};
 pub use syntax::{
     BooleanOperator, ConstDeclaration, Construct, ConstructKind, Placeholder, Syntax, TokenRole,
 };
