@@ -171,6 +171,8 @@ pub(super) fn macro_tests(file: &ParsedFile) -> Vec<(usize, String)> {
 pub(super) struct MacroTest<'tree> {
     pub call: Node<'tree>,
     pub body: Node<'tree>,
+    /// As test code: for a test written as a function, the whole function.
+    pub bytes: Range<usize>,
 }
 
 impl MacroTest<'_> {
@@ -188,15 +190,16 @@ pub(super) fn macro_test_parts(file: &ParsedFile) -> Vec<MacroTest<'_>> {
     let mut stack = vec![file.tree().root_node()];
     while let Some(node) = stack.pop() {
         let test = if is_test_macro_function(node, source) {
-            node.child_by_field_name("declarator")
-                .zip(node.child_by_field_name("body"))
+            let parts = node.child_by_field_name("declarator");
+            let parts = parts.zip(node.child_by_field_name("body"));
+            parts.map(|(call, body)| (call, body, node.byte_range()))
         } else {
             block_test_call(node, source)
                 .filter(|call| !is_section(*call, source))
-                .map(|call| (call, node))
+                .map(|call| (call, node, call.start_byte()..node.end_byte()))
         };
-        if let Some((call, body)) = test {
-            tests.push(MacroTest { call, body });
+        if let Some((call, body, bytes)) = test {
+            tests.push(MacroTest { call, body, bytes });
             continue;
         }
         if is_compiled_out(node, source) {

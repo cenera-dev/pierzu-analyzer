@@ -1479,6 +1479,73 @@ fn a_test_with_fewer_assertions_needs_a_human() {
 }
 
 #[test]
+fn a_test_whose_own_code_did_not_change_needs_no_human() {
+    let module = |helper: &str, test: &str| {
+        format!(
+            "pub fn total() -> u32 {{\n    42\n}}\n#[cfg(test)]\nmod tests {{\n    use super::*;\n    fn sum_is_right() {{\n        {helper}\n    }}\n{test}}}\n"
+        )
+    };
+    let test = "    #[test]\n    fn sums() {\n        sum_is_right();\n        assert!(total() > 0);\n    }\n";
+    let asserting = "assert_eq!(total(), 42);";
+    let sandbox = Sandbox::new(&[("src/cart.rs", &module(asserting, test))]);
+    let quiet = "let _ = total();";
+    sandbox.write("src/cart.rs", &module(quiet, test));
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "only the helper changed"
+    );
+    let laid_out = "    #[test]\n    fn sums() {\n        // Through the helper.\n        sum_is_right( );\n\n        assert!(total() > 0);\n    }\n";
+    sandbox.write("src/cart.rs", &module(quiet, laid_out));
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "only white space and a comment of the test changed"
+    );
+    let edited = "    #[test]\n    fn sums() {\n        sum_is_right();\n        assert!(total() > 0);\n        let _ = total();\n    }\n";
+    sandbox.write("src/cart.rs", &module(quiet, edited));
+    assert_eq!(
+        needs_human_text(&sandbox),
+        ["src/cart.rs:11: needs a human: test `sums`: 2 assertions before, 1 now"]
+    );
+}
+
+#[test]
+fn a_cpp_test_whose_own_code_did_not_change_needs_no_human() {
+    let file = |helper: &str, test: &str| {
+        format!(
+            "int total();\nvoid report_failure(const char*);\nstatic void total_is_right() {{\n    {helper}\n}}\n{test}"
+        )
+    };
+    let test =
+        "SUEVE_TEST(Cart, Total) {\n    total_is_right();\n    SUEVE_EXPECT_GT(total(), 0);\n}\n";
+    let asserting = "if (total() != 42) report_failure(\"total\");";
+    let sandbox = Sandbox::new(&[("tests/cart_test.cpp", &file(asserting, test))]);
+    let quiet = "total();";
+    sandbox.write("tests/cart_test.cpp", &file(quiet, test));
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "only the helper changed"
+    );
+    let laid_out = "SUEVE_TEST(Cart, Total) {\n    /* through the helper */ total_is_right();\n    SUEVE_EXPECT_GT( total(), 0 );\n}\n";
+    sandbox.write("tests/cart_test.cpp", &file(quiet, laid_out));
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "only white space and a comment of the test changed"
+    );
+    let edited = "SUEVE_TEST(Cart, Total) {\n    total_is_right();\n    SUEVE_EXPECT_GT(total(), 0);\n    total();\n}\n";
+    sandbox.write("tests/cart_test.cpp", &file(quiet, edited));
+    assert_eq!(
+        needs_human_text(&sandbox),
+        [
+            "tests/cart_test.cpp:6: needs a human: test `SUEVE_TEST(Cart, Total)`: 2 assertions before, 1 now"
+        ]
+    );
+}
+
+#[test]
 fn a_test_that_moves_with_its_assertions_needs_no_human() {
     let two = "        assert_eq!(total(), 42);\n        assert_ne!(total(), 0);\n";
     let sandbox = Sandbox::new(&[("src/cart.rs", &cart(42, two))]);

@@ -1,7 +1,7 @@
-//! The production code of a file as text, to see whether a change changes it.
+//! Code as text without its layout and comments, to see whether a change changes it.
 
 use super::unit_text::pieces;
-use crate::AnalyzedFile;
+use crate::{AnalyzedFile, ParsedFile};
 use std::ops::Range;
 use tree_sitter::Node;
 
@@ -26,6 +26,35 @@ pub fn production_code_words(file: &AnalyzedFile, is_comment: impl Fn(Node) -> b
     words.join(" ")
 }
 
+/// The code of a file without the comments that `is_comment` finds, read once to give the words of any part of it.
+pub struct CodeWords<'a> {
+    source: &'a str,
+    pieces: Vec<Range<usize>>,
+}
+
+impl<'a> CodeWords<'a> {
+    pub fn new(file: &'a ParsedFile, is_comment: impl Fn(Node) -> bool) -> Self {
+        let source = file.source();
+        let pieces = pieces(file.tree(), source.len(), is_comment);
+        Self { source, pieces }
+    }
+
+    /// The words of `bytes`, from where a node starts to where one ends, joined by one space: the same for two such
+    /// texts that differ only in white space and comments.
+    pub fn of(&self, bytes: Range<usize>) -> String {
+        let from = self
+            .pieces
+            .partition_point(|piece| piece.start < bytes.start);
+        let to = self.pieces.partition_point(|piece| piece.start < bytes.end);
+        let inside = self.pieces.get(from..to).unwrap_or_default();
+        let words = inside.iter().flat_map(|piece| {
+            let text = self.source.get(piece.clone()).unwrap_or_default();
+            text.split_whitespace()
+        });
+        words.collect::<Vec<_>>().join(" ")
+    }
+}
+
 /// The byte ranges of the file outside its test code, in source order.
 fn production_parts(file: &AnalyzedFile) -> Vec<Range<usize>> {
     let code = file.production_code();
@@ -42,7 +71,7 @@ fn production_parts(file: &AnalyzedFile) -> Vec<Range<usize>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ParsedFile, RepoPath};
+    use crate::RepoPath;
     use std::path::PathBuf;
 
     fn production_of(source: &str) -> String {
@@ -71,6 +100,29 @@ mod tests {
         );
         assert_ne!(code, production_of("fn f() { b(); }"));
         assert_ne!(code, production_of("fn f() { a(); \"// why\" }"));
+    }
+
+    fn second_function_words(source: &str) -> String {
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .unwrap();
+        let tree = parser.parse(source, None).unwrap();
+        let second = tree.root_node().named_child(1).unwrap().byte_range();
+        let parsed = ParsedFile::new(PathBuf::from("a.rs"), "rust", source.to_owned(), tree);
+        let is_comment = |node: Node| node.kind().ends_with("_comment");
+        CodeWords::new(&parsed, is_comment).of(second)
+    }
+
+    #[test]
+    fn the_words_of_a_part_are_without_layout_comments_and_the_code_around_it() {
+        let words = second_function_words("fn a() {}\nfn b() {\n    c(1); // why\n}\nfn d() {}");
+        assert_eq!(words, "fn b ( ) { c ( 1 ) ; }");
+        assert_eq!(
+            words,
+            second_function_words("fn x() { y() }\nfn b() { c(1); /* b */\n}")
+        );
+        assert_ne!(words, second_function_words("fn a() {}\nfn b() { c(2); }"));
     }
 
     #[test]

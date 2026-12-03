@@ -1,6 +1,6 @@
 //! Function units of a Rust file and their qualified names.
 
-use super::attributes::attribute_items_above;
+use super::attributes::first_attribute_or_itself;
 use crate::paths::{file_name_only, normalize};
 use crate::walk::{Visit, collapsed_text, qualified, walk_scopes};
 use pierzu_core::{ParsedFile, Unit};
@@ -26,7 +26,7 @@ pub(super) fn function_units(file: &ParsedFile) -> Vec<Unit> {
                 let name = names.identifier(name_node);
                 units.push(Unit::function(
                     qualified(scope, &name),
-                    first_attribute(node).unwrap_or(node),
+                    first_attribute_or_itself(node),
                     node,
                     name_node,
                 ));
@@ -140,11 +140,6 @@ impl Names<'_> {
     fn text(&self, node: Node) -> String {
         collapsed_text(self.source, node)
     }
-}
-
-/// The earliest `#[...]` above `item`.
-fn first_attribute(item: Node) -> Option<Node> {
-    attribute_items_above(item).last()
 }
 
 fn has_child(node: Node, kind: &str) -> bool {

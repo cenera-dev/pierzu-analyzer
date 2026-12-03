@@ -162,6 +162,37 @@ src/orders.rs:10: needs a human: test `heavy_costs_more`: 2 assertions before, 1
 measured 100% of the code lines
 ```
 
+Pierzu counts fewer assertions only in a test whose own code changed. Its own code is the test function or the test
+macro, with its attributes. Pierzu does not compare white space and comments.
+
+Example: the test calls a helper, and the helper asserts:
+
+```rust
+fn heavy_costs_less_than_express() {
+    assert!(shipping_cost(20) < express_cost(20));
+}
+
+#[test]
+fn heavy_costs_more() {
+    assert_eq!(shipping_cost(20), 12);
+    heavy_costs_less_than_express();
+}
+```
+
+You remove the assertion from the helper. You do not change the test:
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+0 findings new or worse than main (9771044440)
+measured 100% of the code lines
+```
+
+The exit code is `0`. The test has one assertion less, but Pierzu does not show it. A reviewer of the helper sees this
+change. You also add a comment to the test, or you change only its white space. The output is the same.
+
 Pierzu counts the assertions in the same way as the metric
 [`tests_without_assertions`](metrics.md#tests_without_assertions). An assertion inside another assertion is a part
 of it: `assert_eq!(parse(s).unwrap(), 3)` is one assertion. A test with more assertions than before is not shown.

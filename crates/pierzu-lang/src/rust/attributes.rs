@@ -2,6 +2,11 @@
 
 use tree_sitter::Node;
 
+/// Where `item` starts with its attributes: its earliest `#[...]`, or itself.
+pub(super) fn first_attribute_or_itself(item: Node) -> Node {
+    attribute_items_above(item).last().unwrap_or(item)
+}
+
 /// The `#[...]` items directly above `item`, nearest first; comments between them don't end the run.
 pub(super) fn attribute_items_above<'tree>(item: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
     std::iter::successors(item.prev_sibling(), |node| node.prev_sibling())

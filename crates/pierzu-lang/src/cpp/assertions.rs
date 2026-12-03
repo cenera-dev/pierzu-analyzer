@@ -9,7 +9,7 @@ use crate::test_assertions::{
 };
 use crate::walk::{descendants, descendants_outside};
 use crate::{Cpp, Language};
-use pierzu_core::{ParsedFile, TestAssertions};
+use pierzu_core::{CodeWords, ParsedFile, TestAssertions};
 use std::collections::HashSet;
 use std::ops::Range;
 use tree_sitter::Node;
@@ -81,6 +81,7 @@ pub(super) fn test_assertions(
         return Vec::new();
     }
     let checks = Checks::of(file, added_assertions, &tests);
+    let code = CodeWords::new(file, |node| Cpp.is_comment(node));
     let source = file.source();
     tests
         .into_iter()
@@ -88,6 +89,7 @@ pub(super) fn test_assertions(
         .map(|test| TestAssertions {
             name: test.name(source),
             line: test.call.start_position().row + 1,
+            code: code.of(test.bytes.clone()),
             assertions: outermost(
                 checks
                     .assertions(test.body)

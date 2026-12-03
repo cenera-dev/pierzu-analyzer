@@ -23,6 +23,9 @@ pub struct TestAssertions {
     pub name: String,
     /// 1-based.
     pub line: usize,
+    /// Its words, attributes included, without white space and comments: what tells whether the change changed the
+    /// test itself.
+    pub code: String,
     pub assertions: Vec<Assertion>,
 }
 
@@ -58,10 +61,11 @@ pub struct WeakenedTest<'a> {
 }
 
 /// The tests of `change` that have fewer assertions than in `base`, and, when `production_code_changed`, those with as
-/// many assertions where a literal of an assertion with the same other text changed. A test is paired by its name when
-/// the name is once on each side, else when it is once in the same file on each side: a moved test keeps its pair, a
-/// renamed one has none. `base` and `change` are the files that the change wrote; `elsewhere` names the tests of the
-/// other files, so such a name is not once. `production_code_changed` is asked only when it matters.
+/// many assertions where a literal of an assertion with the same other text changed. Fewer assertions count only in a
+/// test whose own code changed: not those that it loses through a changed helper. A test is paired by its name when the
+/// name is once on each side, else when it is once in the same file on each side: a moved test keeps its pair, a renamed
+/// one has none. `base` and `change` are the files that the change wrote; `elsewhere` names the tests of the other files,
+/// so such a name is not once. `production_code_changed` is asked only when it matters.
 pub fn weakened_tests<'a>(
     [base, change]: [&'a [FileTests]; 2],
     elsewhere: &HashSet<&str>,
@@ -136,10 +140,10 @@ fn weakening<'a>(
     production_code_changed: &impl Fn() -> bool,
 ) -> Option<(usize, Weakening<'a>)> {
     let (before, now) = (old.assertions.len(), new.assertions.len());
-    if now < before {
+    if now < before && old.code != new.code {
         return Some((new.line, Weakening::FewerAssertions { before, now }));
     }
-    if now > before || !production_code_changed() {
+    if now != before || !production_code_changed() {
         return None;
     }
     old.assertions
@@ -157,12 +161,14 @@ fn weakening<'a>(
 mod tests {
     use super::*;
 
-    /// Each assertion is `check(literals...)`.
+    /// Each assertion is `check(literals...)`; the code of the test is its assertions.
     fn test(name: &str, assertions: &[&[&str]]) -> TestAssertions {
+        let code = format!("{name} {assertions:?}");
         let assertions = assertions.iter().enumerate();
         TestAssertions {
             name: name.to_owned(),
             line: 1,
+            code,
             assertions: assertions
                 .map(|(index, literals)| {
                     let placeholders = vec!["_"; literals.len()].join(", ");
@@ -221,6 +227,24 @@ mod tests {
         assert_eq!(found(&base, &renamed, true), NONE);
         let moved = [file("b.rs", vec![test("sums", &[])])];
         assert_eq!(found(&base, &moved, false), ["b.rs:1 sums 2 -> 0"]);
+    }
+
+    #[test]
+    fn a_test_whose_own_code_did_not_change_is_not_weaker() {
+        let base = [file("a.rs", vec![test("sums", &[&["1"], &["2"]])])];
+        let with_the_code_of_the_base = |assertions: &[&[&str]]| {
+            let mut test = test("sums", assertions);
+            test.code = base[0].tests[0].code.clone();
+            [file("a.rs", vec![test])]
+        };
+        let through_a_changed_helper = with_the_code_of_the_base(&[&["1"]]);
+        assert_eq!(found(&base, &through_a_changed_helper, true), NONE);
+        let other_value_in_the_same_words = with_the_code_of_the_base(&[&["1"], &["\"a b\""]]);
+        assert_eq!(
+            found(&base, &other_value_in_the_same_words, true),
+            ["a.rs:3 sums 2 -> \"a b\""],
+            "a value is compared as written"
+        );
     }
 
     #[test]

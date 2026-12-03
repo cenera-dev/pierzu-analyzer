@@ -45,6 +45,10 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 - An expected value that changes in a test that also gets more assertions, or whose assertions move to other
   positions in the test.
 - A test that you rename and weaken in the same change, and a test whose name is two times in the same file.
+- A test that loses assertions from outside its own code. Examples: a helper that the test calls changes, a C++
+  fixture loses its checks, or the test moves to a file where its helper does not assert. Pierzu counts fewer
+  assertions only in a test whose own code changes, white space and comments aside. The own code of a test includes
+  its attributes, for example `#[should_panic]`.
 - A change to the message of an assertion, for example `assert!(ok, "the total")`. For a Rust macro other than the
   standard assertion macros, Pierzu does not compare its texts, because it cannot find its message.
 - A changed expected value in a Rust assertion macro whose first arguments have a comma in `<...>` or between `|`,

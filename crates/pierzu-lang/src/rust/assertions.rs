@@ -1,7 +1,9 @@
 //! Rust tests that check nothing: no assertion macro, no panicking unwrap, no `?` and no asserting helper of the file
 //! in their body, and no `#[should_panic]`.
 
-use super::attributes::{attribute_items_above, attribute_of, last_path_name, path};
+use super::attributes::{
+    attribute_items_above, attribute_of, first_attribute_or_itself, last_path_name, path,
+};
 use super::constant_result::is_literal;
 use super::test_code::test_functions;
 use crate::test_assertions::{
@@ -10,7 +12,7 @@ use crate::test_assertions::{
 };
 use crate::walk::{descendants, descendants_outside};
 use crate::{Language, Rust};
-use pierzu_core::{ParsedFile, TestAssertions};
+use pierzu_core::{CodeWords, ParsedFile, TestAssertions};
 use std::collections::HashSet;
 use std::ops::Range;
 use tree_sitter::Node;
@@ -44,8 +46,9 @@ pub(super) fn test_assertions(
     file: &ParsedFile,
     added_assertions: &[String],
 ) -> Vec<TestAssertions> {
+    let code = CodeWords::new(file, |node| Rust.is_comment(node));
     for_each_test(file, added_assertions, |checks, test| {
-        checks.assertions_of(test)
+        checks.assertions_of(test, &code)
     })
 }
 
@@ -103,13 +106,16 @@ impl<'a> Checks<'a> {
             return None;
         }
         let name = function.child_by_field_name("name")?;
-        let first = attribute_items_above(function).last().unwrap_or(function);
         let text = source[name.byte_range()].to_owned();
-        Some(TestWithoutAssertion::at(text, first, function))
+        Some(TestWithoutAssertion::at(
+            text,
+            first_attribute_or_itself(function),
+            function,
+        ))
     }
 
     /// Of a test that the parser reads.
-    fn assertions_of(&self, function: Node) -> Option<TestAssertions> {
+    fn assertions_of(&self, function: Node, code: &CodeWords) -> Option<TestAssertions> {
         let source = self.file.source();
         let body = function.child_by_field_name("body")?;
         let name = function.child_by_field_name("name")?;
@@ -123,9 +129,11 @@ impl<'a> Checks<'a> {
         let places = self.assertions(function, body).map(place);
         let in_body = outermost(places)
             .map(|place| assertion(&place, &checked_literals(place.0, source), source));
+        let bytes = first_attribute_or_itself(function).start_byte()..function.end_byte();
         Some(TestAssertions {
             name: source[name.byte_range()].to_owned(),
             line: name.start_position().row + 1,
+            code: code.of(bytes),
             assertions: should_panic.into_iter().chain(in_body).collect(),
         })
     }
@@ -453,6 +461,7 @@ mod tests {
         let empty = TestAssertions {
             name: "empty".to_owned(),
             line: 2,
+            code: "# [ test ] fn empty ( ) { }".to_owned(),
             assertions: vec![],
         };
         assert_eq!(assertions(source), [empty]);

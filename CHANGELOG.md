@@ -20,7 +20,8 @@ Pierzu 0.2.0 checks a change, not only a whole project. Read [Checking a change]
   comment, a lint that is switched off once more, a skipped or removed test, a changed `pierzu.toml`, code that is no
   longer analyzed, and production code with findings that becomes test code.
 - A test that the change makes weaker also needs a person: a test with fewer assertions, or a changed value in an
-  assertion when the change also changes production code.
+  assertion when the change also changes production code. Pierzu counts fewer assertions only in a test whose own code
+  changes, white space and comments aside. A test that loses an assertion through a changed helper does not need a person.
 - A change in only the comments or the layout of `pierzu.toml` does not need a person.
 - A change that edits `pierzu.toml` must leave it valid, or the exit code is `2`. A change that corrects or deletes
   the `pierzu.toml` of the commit in common is compared with the default settings, and a person must look at it.

@@ -20,9 +20,9 @@ mod unit;
 pub use analyzed_file::AnalyzedFile;
 pub use code_region::CodeRegion;
 pub use comparison::{
-    Assertion, BlockCounts, ComparedCode, FileTests, MadeTestCode, Mark, MarkKind, Regression,
-    Status, TestAssertions, WeakenedTest, Weakening, became_test_code, compare, compare_shown,
-    needs_human, new_functions, production_code_words, shared_parts, weakened_tests,
+    Assertion, BlockCounts, CodeWords, ComparedCode, FileTests, MadeTestCode, Mark, MarkKind,
+    Regression, Status, TestAssertions, WeakenedTest, Weakening, became_test_code, compare,
+    compare_shown, needs_human, new_functions, production_code_words, shared_parts, weakened_tests,
 };
 pub use engine::{PARSE_ERROR, Registry, run_metrics, run_metrics_with_base};
 pub use finding::{Finding, FindingBasics, Location, Severity};
