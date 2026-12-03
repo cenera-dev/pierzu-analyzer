@@ -11,19 +11,37 @@ pub(super) type TextHash = [u8; 20];
 
 /// The hashes of the units of `file`, in their order.
 pub(super) fn hashes(file: &AnalyzedFile) -> Vec<TextHash> {
-    hashes_of(file, |unit| unit.bytes.clone())
+    hashes_of(file, file.units(), |unit| unit.bytes.clone())
 }
 
-/// As `hashes`, but of the code alone: without the attributes and comments above it.
-pub(super) fn code_hashes(file: &AnalyzedFile) -> Vec<TextHash> {
-    hashes_of(file, |unit| unit.node_bytes.clone())
+/// The functions of `file`, in their order, with the hash of their code alone: without the attributes and comments above
+/// it.
+pub(super) fn function_code_hashes(file: &AnalyzedFile) -> Vec<(&Unit, TextHash)> {
+    let functions: Vec<&Unit> = functions(file).collect();
+    let hashes = hashes_of(file, functions.iter().copied(), |unit| {
+        unit.node_bytes.clone()
+    });
+    functions.into_iter().zip(hashes).collect()
 }
 
-fn hashes_of(file: &AnalyzedFile, bytes: impl Fn(&Unit) -> Range<usize>) -> Vec<TextHash> {
-    let source = file.parsed().source();
-    let pieces = pieces(file.parsed().tree(), source.len());
+pub(super) fn functions(file: &AnalyzedFile) -> impl Iterator<Item = &Unit> {
     file.units()
         .iter()
+        .filter(|unit| unit.kind == UnitKind::Function)
+}
+
+fn hashes_of<'a>(
+    file: &AnalyzedFile,
+    units: impl IntoIterator<Item = &'a Unit>,
+    bytes: impl Fn(&Unit) -> Range<usize>,
+) -> Vec<TextHash> {
+    let mut units = units.into_iter().peekable();
+    if units.peek().is_none() {
+        return Vec::new();
+    }
+    let source = file.parsed().source();
+    let pieces = pieces(file.parsed().tree(), source.len());
+    units
         .map(|unit| {
             let bytes = bytes(unit);
             let from = pieces.partition_point(|piece| piece.start < bytes.start);

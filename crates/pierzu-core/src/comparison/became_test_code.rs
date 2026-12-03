@@ -2,7 +2,7 @@
 
 use super::file_pairs;
 use super::unit_text::{self, TextHash};
-use crate::{AnalyzedFile, RepoPath, Unit, UnitKind};
+use crate::{AnalyzedFile, RepoPath, Unit};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -32,16 +32,16 @@ pub fn became_test_code(
             what: "the whole file".to_owned(),
         })
         .collect();
-    let hashes = |files: &[AnalyzedFile]| -> Vec<Vec<TextHash>> {
-        files.par_iter().map(unit_text::code_hashes).collect()
-    };
-    let (base_hashes, change_hashes) = (hashes(base), hashes(change));
+    if !has_functions_with_findings(base, &had_findings) {
+        return found;
+    }
+    let (base_hashes, change_hashes) = (function_hashes(base), function_hashes(change));
     let mut moved = moved_functions([base, change], [&base_hashes, &change_hashes], had_findings);
     let whole: HashSet<&RepoPath> = whole_files.iter().map(|file| file.path()).collect();
     let files = change.iter().zip(&change_hashes);
     let (whole_files, others): (Vec<_>, Vec<_>) =
         files.partition(|(file, _)| whole.contains(file.path()));
-    for hash in whole_files.into_iter().flat_map(|(_, hashes)| hashes) {
+    for (_, hash) in whole_files.into_iter().flat_map(|(_, hashes)| hashes) {
         if let Some(count) = moved.get_mut(hash) {
             *count = count.saturating_sub(1);
         }
@@ -87,7 +87,7 @@ fn whole_files<'a>(
 /// test code has more of.
 fn moved_functions(
     [base, change]: [&[AnalyzedFile]; 2],
-    [base_hashes, change_hashes]: [&[Vec<TextHash>]; 2],
+    [base_hashes, change_hashes]: [&[FunctionHashes<'_>]; 2],
     had_findings: impl Fn(&RepoPath, Option<&str>) -> bool,
 ) -> HashMap<TextHash, usize> {
     let [base_production, base_tests] = function_counts(base, base_hashes);
@@ -119,18 +119,42 @@ fn is_all_test(file: &AnalyzedFile) -> bool {
 }
 
 /// The functions of a file with the hash of their code.
+type FunctionHashes<'a> = Vec<(&'a Unit, TextHash)>;
+
+fn function_hashes(files: &[AnalyzedFile]) -> Vec<FunctionHashes<'_>> {
+    files
+        .par_iter()
+        .map(unit_text::function_code_hashes)
+        .collect()
+}
+
+fn has_functions_with_findings(
+    base: &[AnalyzedFile],
+    had_findings: &impl Fn(&RepoPath, Option<&str>) -> bool,
+) -> bool {
+    base.iter().any(|file| {
+        unit_text::functions(file).any(|unit| had_function_findings(file, unit, had_findings))
+    })
+}
+
+fn had_function_findings(
+    file: &AnalyzedFile,
+    function: &Unit,
+    had_findings: &impl Fn(&RepoPath, Option<&str>) -> bool,
+) -> bool {
+    had_findings(file.path(), Some(&function.name))
+}
+
 fn functions_of<'a>(
     file: &'a AnalyzedFile,
-    hashes: &'a [TextHash],
+    hashes: &'a FunctionHashes<'a>,
 ) -> impl Iterator<Item = (&'a AnalyzedFile, &'a Unit, &'a TextHash)> {
-    let units = file.units().iter().zip(hashes);
-    let functions = units.filter(|(unit, _)| unit.kind == UnitKind::Function);
-    functions.map(move |(unit, hash)| (file, unit, hash))
+    hashes.iter().map(move |(unit, hash)| (file, *unit, hash))
 }
 
 fn functions<'a>(
     files: &'a [AnalyzedFile],
-    hashes: &'a [Vec<TextHash>],
+    hashes: &'a [FunctionHashes<'a>],
 ) -> impl Iterator<Item = (&'a AnalyzedFile, &'a Unit, &'a TextHash)> {
     files
         .iter()
@@ -140,19 +164,19 @@ fn functions<'a>(
 
 fn functions_with_findings(
     files: &[AnalyzedFile],
-    hashes: &[Vec<TextHash>],
+    hashes: &[FunctionHashes<'_>],
     had_findings: impl Fn(&RepoPath, Option<&str>) -> bool,
 ) -> HashSet<TextHash> {
     let functions = functions(files, hashes);
     let with_findings =
-        functions.filter(|(file, unit, _)| had_findings(file.path(), Some(&unit.name)));
+        functions.filter(|(file, unit, _)| had_function_findings(file, unit, &had_findings));
     with_findings.map(|(_, _, hash)| *hash).collect()
 }
 
 /// How many functions of production code, then of test code, have each code.
 fn function_counts(
     files: &[AnalyzedFile],
-    hashes: &[Vec<TextHash>],
+    hashes: &[FunctionHashes<'_>],
 ) -> [HashMap<TextHash, usize>; 2] {
     let mut counts = [HashMap::new(), HashMap::new()];
     for (_, unit, hash) in functions(files, hashes) {
@@ -200,13 +224,21 @@ mod tests {
     }
 
     fn found(base: &[(&str, &str)], change: &[(&str, &str)]) -> Vec<String> {
+        found_where(base, change, |_, _| true)
+    }
+
+    fn found_where(
+        base: &[(&str, &str)],
+        change: &[(&str, &str)],
+        had_findings: impl Fn(&RepoPath, Option<&str>) -> bool,
+    ) -> Vec<String> {
         let files = |files: &[(&str, &str)]| -> Vec<AnalyzedFile> {
             files
                 .iter()
                 .map(|(path, text)| analyzed(path, text))
                 .collect()
         };
-        let found = became_test_code(&files(base), &files(change), |_, _| true);
+        let found = became_test_code(&files(base), &files(change), had_findings);
         found
             .iter()
             .map(|place| format!("{}:{} {}", place.file, place.line, place.what))
@@ -235,6 +267,19 @@ mod tests {
             found(&[("src/a.rs", F), ("tests/t.rs", "")], &moved),
             expected
         );
+    }
+
+    #[test]
+    fn only_code_with_findings_in_the_base_is_found() {
+        let none: [&str; 0] = [];
+        let base = [("src/a.rs", F), ("tests/t.rs", "")];
+        let moved = [("src/a.rs", ""), ("tests/t.rs", F)];
+        assert_eq!(found_where(&base, &moved, |_, _| false), none);
+        let in_the_file_only = |_: &RepoPath, unit: Option<&str>| unit.is_none();
+        assert_eq!(found_where(&base, &moved, in_the_file_only), none);
+        let whole = ["tests/a.rs:1 the whole file"];
+        let file_moved = found_where(&[("src/a.rs", F)], &[("tests/a.rs", F)], in_the_file_only);
+        assert_eq!(file_moved, whole);
     }
 
     #[test]
