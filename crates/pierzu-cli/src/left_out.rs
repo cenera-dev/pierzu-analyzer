@@ -9,7 +9,7 @@ use pierzu_report::NeedsHuman;
 pub struct LeftOut {
     /// Pointers in the base.
     lfs_in_base: Vec<RepoPath>,
-    /// Files of the change that are pointers, or whose base is one.
+    /// Files of the change that are pointers, or whose base or index entry is one.
     lfs_in_change: Vec<RepoPath>,
     /// Over a limit in the base, and in the change too or not: both sides are left out.
     over_limit_in_base: Vec<OverLimit>,

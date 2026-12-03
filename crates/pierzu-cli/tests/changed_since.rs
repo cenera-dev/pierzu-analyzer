@@ -520,6 +520,25 @@ fn a_change_whose_only_file_goes_over_a_limit_measures_nothing() {
     );
 }
 
+/// Git LFS writes the code into the working tree and the pointer into the index.
+#[test]
+fn files_in_lfs_that_git_downloaded_are_left_out_also_after_a_rename() {
+    let sandbox = Sandbox::new(&[("a.rs", LFS_POINTER), ("b.rs", "fn f() {}\n")]);
+    sandbox.git(&["mv", "a.rs", "renamed.rs"]);
+    sandbox.write("renamed.rs", &function("f", COMPLEX));
+    sandbox.write("pointer.txt", LFS_POINTER);
+    let blob = sandbox.git(&["hash-object", "-w", "pointer.txt"]);
+    let entry = format!("100644,{blob},added.rs");
+    sandbox.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    sandbox.write("added.rs", &function("g", COMPLEX));
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert!(
+        stdout(&output).contains("2 files in Git LFS not compared\n"),
+        "{output:?}"
+    );
+    assert_eq!(results(&output), (0, vec![]));
+}
+
 #[test]
 fn a_folder_of_files_in_lfs_is_still_code_of_the_project() {
     let sandbox = Sandbox::new(&[("assets/a.rs", LFS_POINTER), ("b.rs", "fn f() {}\n")]);

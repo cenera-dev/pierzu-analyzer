@@ -2,6 +2,7 @@ use crate::TemporaryFolder;
 use crate::base_files;
 use crate::command::{Git, GitError};
 use crate::export_path::can_be_written;
+use crate::git_lfs::{can_be_pointer, is_lfs_pointer};
 use crate::reference::Reference;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -53,6 +54,10 @@ pub struct Export {
     pub not_files: NotFiles,
     /// The id of the content of each file of the commit, by path.
     pub ids: HashMap<String, String>,
+    /// The files written whose content is a Git LFS pointer.
+    pub in_git_lfs: BTreeSet<String>,
+    /// Whether the content with each id written is a pointer.
+    is_pointer: HashMap<String, bool>,
 }
 
 impl Export {
@@ -203,17 +208,79 @@ impl Repository {
         }
         let in_working_tree = base_files::in_working_tree(&self.root, &files);
         let stored = self.stored(&files, &in_working_tree)?;
-        let folder = base_files::written(&contents(&files, &in_working_tree, &stored)?)?;
+        let contents = contents(&files, &in_working_tree, &stored)?;
+        let folder = base_files::written(&contents)?;
         std::fs::create_dir(folder.path().join(".git")).map_err(GitError::TemporaryFiles)?;
         let ids = entries.iter().filter(|entry| entry.is_file()).map(|entry| {
             let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
             (text(entry.path), text(entry.content_id_in_commit()))
         });
+        let mut in_git_lfs = BTreeSet::new();
+        let mut is_pointer = HashMap::new();
+        for (&(path, id), &(_, content)) in files.iter().zip(&contents) {
+            let pointer = is_lfs_pointer(content);
+            if pointer {
+                in_git_lfs.insert(path.to_owned());
+            }
+            is_pointer.insert(id.to_owned(), pointer);
+        }
         Ok(Export {
             folder,
             ids: ids.collect(),
             not_files: NotFiles::of(&entries),
+            in_git_lfs,
+            is_pointer,
         })
+    }
+
+    /// The files of `index` that `wanted` accepts and whose content is a Git LFS pointer: those that Git stores in Git LFS,
+    /// also when the working tree has their code. What `base` read is not asked again.
+    pub fn files_in_git_lfs(
+        &self,
+        index: &Index,
+        base: &Export,
+        wanted: impl Fn(&str) -> bool,
+    ) -> Result<BTreeSet<String>, GitError> {
+        let mut found = BTreeSet::new();
+        let mut unknown = Vec::new();
+        for file in index.files.iter().filter(|file| wanted(&file.path)) {
+            match base.is_pointer.get(&file.id) {
+                Some(true) => {
+                    found.insert(file.path.clone());
+                }
+                Some(false) => {}
+                None => unknown.push(file),
+            }
+        }
+        let small = self.blobs_that_can_be_pointers(&unknown)?;
+        let stored = self.cat_file("--batch", small.iter().map(|file| file.id.as_str()))?;
+        let mut rest = stored.as_slice();
+        for file in small {
+            if is_lfs_pointer(next_blob(&mut rest, &file.id)?) {
+                found.insert(file.path.clone());
+            }
+        }
+        Ok(found)
+    }
+
+    /// Those of `files` whose content Git has, as a blob small enough for a pointer.
+    fn blobs_that_can_be_pointers<'a>(
+        &self,
+        files: &[&'a IndexFile],
+    ) -> Result<Vec<&'a IndexFile>, GitError> {
+        let ids = files.iter().map(|file| file.id.as_str());
+        let answer = self.cat_file("--batch-check", ids)?;
+        let mut lines = answer.split(|&byte| byte == b'\n');
+        let mut small = Vec::new();
+        for file in files {
+            let line = lines
+                .next()
+                .ok_or_else(|| unexpected("cat-file", &answer))?;
+            if blob_size(line, &file.id)?.is_some_and(can_be_pointer) {
+                small.push(*file);
+            }
+        }
+        Ok(small)
     }
 
     /// What `cat-file --batch` answers for the files that the working tree does not have as they are stored.
@@ -222,18 +289,24 @@ impl Repository {
         files: &[(&str, &str)],
         in_working_tree: &[Option<Vec<u8>>],
     ) -> Result<Vec<u8>, GitError> {
-        let to_read: String = files
-            .iter()
-            .zip(in_working_tree)
-            .filter(|(_, found)| found.is_none())
-            .map(|((_, id), _)| format!("{id}\n"))
-            .collect();
-        if to_read.is_empty() {
+        let not_in_working_tree = files.iter().zip(in_working_tree);
+        let to_read = not_in_working_tree.filter(|(_, found)| found.is_none());
+        self.cat_file("--batch", to_read.map(|((_, id), _)| *id))
+    }
+
+    /// What `cat-file` answers in `mode` (`--batch`, `--batch-check`) for `ids`, one after the other.
+    fn cat_file<'a>(
+        &self,
+        mode: &str,
+        ids: impl Iterator<Item = &'a str>,
+    ) -> Result<Vec<u8>, GitError> {
+        let asked: String = ids.map(|id| format!("{id}\n")).collect();
+        if asked.is_empty() {
             return Ok(Vec::new());
         }
         self.git("cat-file")
-            .args(["--batch"])
-            .input(to_read.into_bytes())
+            .args([mode])
+            .input(asked.into_bytes())
             .output_so_far()
     }
 
@@ -298,6 +371,24 @@ fn contents<'a>(
             Ok((path, content))
         })
         .collect()
+}
+
+/// The size in a line of `cat-file --batch-check`: `<id> blob <size>`, or `<id> missing` for content that Git does not
+/// have, as for a file added with `--intent-to-add`.
+fn blob_size(line: &[u8], id: &str) -> Result<Option<usize>, GitError> {
+    let about = utf8(line)?
+        .strip_prefix(id)
+        .and_then(|about| about.strip_prefix(' '));
+    match about {
+        Some("missing") => Ok(None),
+        Some(about) => {
+            let size = about
+                .strip_prefix("blob ")
+                .and_then(|size| size.parse().ok());
+            size.map(Some).ok_or_else(|| unexpected("cat-file", line))
+        }
+        None => Err(unexpected("cat-file", line)),
+    }
 }
 
 /// The output of `cat-file --batch` for one blob: `<id> blob <size>`, a line end, the bytes, a line end.
@@ -367,6 +458,22 @@ mod tests {
         assert_eq!(next_blob(&mut rest, "aa").unwrap(), b"x\ny");
         assert_eq!(next_blob(&mut rest, "bb").unwrap(), b"");
         assert!(rest.is_empty());
+    }
+
+    #[test]
+    fn a_size_is_that_of_a_blob_or_none_for_content_that_git_does_not_have() {
+        assert_eq!(blob_size(b"aa blob 12", "aa").unwrap(), Some(12));
+        assert_eq!(blob_size(b"aa missing", "aa").unwrap(), None);
+        for line in [
+            "",
+            "aa",
+            "bb blob 1",
+            "aa tree 1",
+            "aa blob x",
+            "aa ambiguous",
+        ] {
+            assert!(blob_size(line.as_bytes(), "aa").is_err(), "{line}");
+        }
     }
 
     #[test]

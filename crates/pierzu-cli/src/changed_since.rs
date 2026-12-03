@@ -9,17 +9,16 @@ use crate::weakened_tests::weakened;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
-use pierzu_git::{Commit, Export, Index, NotFiles, Repository};
+use pierzu_git::{Commit, Export, Index, NotFiles, Repository, is_lfs_pointer};
 use pierzu_lang::{OverLimit, ParseSettings, ProjectMacros, language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// What an analysis reads besides the source files.
 const PROJECT_FILES: [&str; 4] = ["pierzu.toml", ".gitignore", "Cargo.toml", "CACHEDIR.TAG"];
-const LFS_POINTER: &str = "version https://git-lfs.github.com/spec/";
 
 pub struct Comparison {
     pub report: String,
@@ -43,7 +42,8 @@ pub fn compare_with(
     let index = index_without_conflicts(&repository)?;
     let (commit, export) = export_base(&repository, reference, &real_root)?;
     let config = configuration(&export, commit.id())?;
-    let (base, change, left_out) = sides([export.path(), &root], &config, &index.not_files)?;
+    let git = (&repository, &index, &export);
+    let (base, change, left_out) = sides([export.path(), &root], &config, git)?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
     let paths = all_paths([&base, &change], &left_out);
     check_has_code(path, &shown, paths, is_shown)?;
@@ -96,40 +96,77 @@ fn export_base(
     Ok((commit, export))
 }
 
+/// The paths that Git stores as a Git LFS pointer.
+struct StoredInGitLfs<'a> {
+    base: &'a BTreeSet<String>,
+    index: BTreeSet<String>,
+}
+
+impl<'a> StoredInGitLfs<'a> {
+    fn read(
+        repository: &Repository,
+        (index, base): (&Index, &'a Export),
+        root: &Path,
+    ) -> Result<Self, String> {
+        // A file of a sparse checkout that is not on the disk is not analyzed, and in a partial clone Git would download it.
+        let is_on_disk = |path: &str| is_read(path) && root.join(path).is_file();
+        let index = repository.files_in_git_lfs(index, base, is_on_disk);
+        Ok(Self {
+            base: &base.in_git_lfs,
+            index: index.map_err(|error| error.to_string())?,
+        })
+    }
+
+    fn is_in_base(&self, file: &AnalyzedFile) -> bool {
+        self.base.contains(file.path().as_str())
+    }
+
+    fn pointers_of_base(&self, files: &[AnalyzedFile]) -> Vec<RepoPath> {
+        let pointers = files.iter().filter(|file| self.is_in_base(file));
+        pointers.map(|file| file.path().clone()).collect()
+    }
+
+    fn with_pointers_of_index(&self, pointers_in_base: &[RepoPath]) -> PathsOnDisk {
+        let base = pointers_in_base.iter().map(RepoPath::as_str);
+        base.chain(self.index.iter().map(String::as_str)).collect()
+    }
+}
+
 /// Both sides, without what is not the project's code: other repositories, links, and files in Git LFS, whose code is
 /// not in Git; and without the files over a safety limit.
 ///
-/// A file that is a pointer or over a limit only in the working tree keeps its base: code with findings that moves into
-/// Git LFS or goes over a limit is then a file that is no longer analyzed.
+/// A file that is a pointer only in the working tree or the index, or over a limit only in the working tree, keeps its
+/// base: code with findings that moves into Git LFS or goes over a limit is then a file that is no longer analyzed.
 fn sides(
     [base_root, root]: [&Path; 2],
     config: &Config,
-    not_files: &NotFiles,
+    (repository, index, export): (&Repository, &Index, &Export),
 ) -> Result<(Side, Side, LeftOut), String> {
+    let stored_in_lfs = StoredInGitLfs::read(repository, (index, export), root)?;
     let settings = parse_settings([base_root, root], config);
     let base = load_project(base_root, config, &settings)?;
     let mut change = load_project(root, config, &settings)?;
-    let pointers = base.files.iter().filter(|file| is_lfs_pointer(file));
-    let pointers_in_base: Vec<RepoPath> = pointers.map(|file| file.path().clone()).collect();
-    let had_pointer: PathsOnDisk = pointers_in_base.iter().collect();
-    let base = analyze_loaded(base, config, None, |file| !is_lfs_pointer(file));
+    let pointers_in_base = stored_in_lfs.pointers_of_base(&base.files);
+    let stored_as_pointer = stored_in_lfs.with_pointers_of_index(&pointers_in_base);
+    let base = analyze_loaded(base, config, None, |file| !stored_in_lfs.is_in_base(file));
     let base = Side::new(base, |_| false)?;
     let over_limit_in_base = base.analyzed.loaded.over_limit.clone();
     let base_code = base.files().iter().map(AnalyzedFile::path);
     let base_code = base_code.chain(over_limit_in_base.iter().map(|file| &file.file));
-    let others = OtherCode::new(root, not_files, base_code.chain(&pointers_in_base));
+    let others = OtherCode::new(root, &index.not_files, base_code.chain(&pointers_in_base));
     // Not named, and their lines do not count as not measured: other code is not the project's, and a file in Git LFS is
     // counted as one.
     change.leave_out_over_limit(|file| others.has(&file.file));
     let over_base_limit: PathsOnDisk = over_limit_in_base.iter().map(|file| &file.file).collect();
-    let lfs_over_limit = change.leave_out_over_limit(|file| had_pointer.has(&file.file));
+    let lfs_over_limit = change.leave_out_over_limit(|file| stored_as_pointer.has(&file.file));
     let over_limit_now = change
         .over_limit
         .iter()
         .filter(|file| !over_base_limit.has(&file.file));
     let over_limit_now: Vec<OverLimit> = over_limit_now.cloned().collect();
     let is_in_git_lfs = |file: &AnalyzedFile| {
-        let left_out = is_lfs_pointer(file) || had_pointer.has(file.path());
+        let source = file.parsed().source().as_bytes();
+        let left_out = is_lfs_pointer(source) || stored_as_pointer.has(file.path());
         left_out && !others.has(file.path()) && !over_base_limit.has(file.path())
     };
     let lfs_files_of_change = change.files.iter().filter(|file| is_in_git_lfs(file));
@@ -158,13 +195,6 @@ fn parse_settings([base_root, root]: [&Path; 2], config: &Config) -> ParseSettin
     let base = ProjectMacros::read(base_root, &config.ignore);
     let change = ProjectMacros::read(root, &config.ignore);
     config.parsing.with_export_macros_of(&base, &[&change])
-}
-
-/// Git LFS writes a pointer as a few short `key value` lines, with the header first.
-fn is_lfs_pointer(file: &AnalyzedFile) -> bool {
-    const LONGEST_POINTER: usize = 1024;
-    let text = file.parsed().source();
-    text.len() <= LONGEST_POINTER && text.starts_with(LFS_POINTER) && text.contains("\noid ")
 }
 
 struct Side {

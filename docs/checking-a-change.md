@@ -316,8 +316,9 @@ measured 100% of the code lines
 The exit code is `0`. Pierzu does not analyze the two files, before or after your change. Pierzu does not show a problem
 in them. The JSON report gives the number in `comparison.files_in_git_lfs`.
 
-Pierzu finds a file in Git LFS by its pointer: in the commit in common, or in your working tree when Git did not download
-the file. If you move a file with findings into Git LFS, Pierzu shows it as `no_longer_analyzed`, and a person must look.
+Pierzu finds a file in Git LFS by its pointer: in the commit in common, in the Git index, or in your working tree when Git
+did not download the file. Pierzu also does not compare a file in Git LFS that you rename with `git mv` or add with `git add`. If you move a file with
+findings into Git LFS, Pierzu shows it as `no_longer_analyzed`, and a person must look.
 
 ### Files over a safety limit
 

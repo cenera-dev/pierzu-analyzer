@@ -694,3 +694,33 @@ fn long_paths_are_exported() {
     let text = std::fs::read_to_string(export.path().join(&long)).unwrap();
     assert_eq!(text, "a");
 }
+
+const LFS_POINTER: &str = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 12\n";
+
+#[test]
+fn files_in_git_lfs_are_those_that_git_stores_as_a_pointer() {
+    let sandbox = Sandbox::new(&[
+        ("a.rs", LFS_POINTER),
+        ("b.rs", BODY),
+        ("c.txt", LFS_POINTER),
+    ]);
+    let is_code = |path: &str| path.ends_with(".rs");
+    let repository = sandbox.repository();
+    let export = repository.export(&sandbox.head(), is_code).unwrap();
+    assert_eq!(export.in_git_lfs.iter().collect::<Vec<_>>(), ["a.rs"]);
+    sandbox.git(&["mv", "a.rs", "renamed.rs"]);
+    sandbox.write("renamed.rs", BODY);
+    sandbox.write("pointer.txt", LFS_POINTER);
+    sandbox.add_entry("100644", "pointer.txt", "added.rs");
+    sandbox.write("added.rs", BODY);
+    sandbox.write("planned.rs", BODY);
+    sandbox.git(&["add", "--intent-to-add", "planned.rs"]);
+    sandbox.write("b.rs", LFS_POINTER);
+    let index = repository.index().unwrap();
+    let found = repository
+        .files_in_git_lfs(&index, &export, is_code)
+        .unwrap();
+    let expected = ["added.rs", "renamed.rs"];
+    let found: Vec<&String> = found.iter().collect();
+    assert_eq!(found, expected, "as Git stores them, not as downloaded");
+}
