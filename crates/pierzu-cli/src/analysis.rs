@@ -14,7 +14,6 @@ pub struct Analyzed {
     pub findings: Vec<Finding>,
     /// How many findings inline suppressions removed.
     pub suppressed: usize,
-    pub measured: Measured,
     pub configuration: ConfigurationEffect,
 }
 
@@ -65,7 +64,6 @@ pub fn analyze_loaded(
     let mut findings = suppressions.findings;
     findings.retain(|finding| config.reports(finding));
     Analyzed {
-        measured: measured(&loaded.files, loaded.unread_lines),
         configuration: ConfigurationEffect {
             switched_off: config.switched_off(),
             allowed_in_some_files: config.allowed_in_some_files(),
@@ -77,8 +75,10 @@ pub fn analyze_loaded(
     }
 }
 
-fn measured(files: &[AnalyzedFile], unread_lines: usize) -> Measured {
-    let per_file: Vec<(&AnalyzedFile, Coverage)> = files
+/// The lines of the files that could not be analyzed count, but are not measured.
+pub fn measured(loaded: &Loaded) -> Measured {
+    let per_file: Vec<(&AnalyzedFile, Coverage)> = loaded
+        .files
         .iter()
         .map(|file| (file, Coverage::of(file)))
         .collect();
@@ -91,7 +91,7 @@ fn measured(files: &[AnalyzedFile], unread_lines: usize) -> Measured {
         (file.path().clone(), measured)
     });
     Measured {
-        lines: total.lines + unread_lines,
+        lines: total.lines + loaded.unread_lines,
         measured_lines: total.measured_lines,
         per_file: per_file.collect(),
     }

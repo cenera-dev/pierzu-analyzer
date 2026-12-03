@@ -1,4 +1,4 @@
-use crate::analysis::{Analyzed, analyze};
+use crate::analysis::{Analyzed, analyze, measured};
 use crate::changed_since::compare_with;
 use crate::{print, tell};
 use clap::ValueEnum;
@@ -49,9 +49,9 @@ pub enum Outcome {
 /// Prints the report on stdout.
 pub fn run(args: &Args) -> Result<Outcome, String> {
     let Some(reference) = &args.changed_since else {
-        let (report, health, measured) = whole_report(args)?;
+        let (report, result) = whole_report(args)?;
         print(&report)?;
-        return Ok(outcome(args, Some(health.score), Some(&measured)));
+        return Ok(outcome(args, &result));
     };
     check_change(args, reference)
 }
@@ -67,13 +67,15 @@ fn check_change(args: &Args, reference: &str) -> Result<Outcome, String> {
             comparison_sarif(report).map_err(|error| format!("cannot write SARIF: {error}"))
         }
     })?;
-    let score = match args.min_health.is_some() && comparison.has_files {
-        true => Some(health(&analyze(&project_root(&args.path))?).score),
-        false => None,
+    let result = ProjectResult {
+        health: match args.min_health.is_some() && comparison.has_files {
+            true => Some(health(&analyze(&project_root(&args.path))?).score),
+            false => None,
+        },
+        measured: comparison.has_files.then_some(comparison.measured),
     };
-    let measured = comparison.has_files.then_some(&comparison.measured);
     print(&comparison.report)?;
-    let outcome = outcome(args, score, measured);
+    let outcome = outcome(args, &result);
     if comparison.needs_human {
         return Ok(Outcome::NeedsHuman);
     }
@@ -83,9 +85,18 @@ fn check_change(args: &Args, reference: &str) -> Result<Outcome, String> {
     })
 }
 
-fn whole_report(args: &Args) -> Result<(String, Health, Measured), String> {
+/// What the minimums judge. With `--changed-since` the health is that of a plain check of the project as it is, with its
+/// own `pierzu.toml`, and the measured lines are those that the report shows: of the whole project as it is in the
+/// working tree, without the files that the comparison leaves out.
+struct ProjectResult {
+    health: Option<u32>,
+    measured: Option<Measured>,
+}
+
+fn whole_report(args: &Args) -> Result<(String, ProjectResult), String> {
     let analyzed = analyze(&args.path)?;
     let health = health(&analyzed);
+    let measured = measured(&analyzed.loaded);
     let skipped = analyzed.loaded.skipped();
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
@@ -93,7 +104,7 @@ fn whole_report(args: &Args) -> Result<(String, Health, Measured), String> {
         skipped: &skipped,
         health: &health,
         suppressed: analyzed.suppressed,
-        measured: &analyzed.measured,
+        measured: &measured,
         configuration: &analyzed.configuration,
         export_macros: &analyzed.loaded.export_macros,
     };
@@ -105,7 +116,11 @@ fn whole_report(args: &Args) -> Result<(String, Health, Measured), String> {
             sarif(&analysis).map_err(|error| format!("cannot write SARIF: {error}"))?
         }
     };
-    Ok((report, health, analyzed.measured))
+    let result = ProjectResult {
+        health: Some(health.score),
+        measured: Some(measured),
+    };
+    Ok((report, result))
 }
 
 fn warn_above_sarif_limit(results: usize) {
@@ -117,8 +132,9 @@ fn warn_above_sarif_limit(results: usize) {
 }
 
 /// A minimum is checked only when its value is known. Both minimums are told.
-fn outcome(args: &Args, score: Option<u32>, measured: Option<&Measured>) -> Outcome {
-    let low_health = score
+fn outcome(args: &Args, result: &ProjectResult) -> Outcome {
+    let low_health = result
+        .health
         .zip(args.min_health)
         .filter(|(score, minimum)| score < minimum);
     if let Some((score, minimum)) = low_health {
@@ -126,7 +142,9 @@ fn outcome(args: &Args, score: Option<u32>, measured: Option<&Measured>) -> Outc
             "health {score}/{BEST_SCORE} is below the minimum {minimum}"
         ));
     }
-    let low_coverage = measured
+    let low_coverage = result
+        .measured
+        .as_ref()
         .zip(args.min_coverage)
         .filter(|(measured, minimum)| measured.is_below(*minimum));
     if let Some((measured, minimum)) = low_coverage {

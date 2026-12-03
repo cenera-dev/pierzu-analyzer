@@ -1,6 +1,6 @@
 //! `--changed-since`: what the working tree makes new or worse against the last commit in common with a reference.
 
-use crate::analysis::{Analyzed, analyze_loaded, read_project};
+use crate::analysis::{Analyzed, analyze_loaded, measured, read_project};
 use crate::left_out::LeftOut;
 use crate::marks::marks;
 use crate::no_longer_analyzed::no_longer_analyzed;
@@ -25,7 +25,7 @@ pub struct Comparison {
     pub is_worse: bool,
     pub needs_human: bool,
     pub has_files: bool,
-    /// Of the change side, as the report shows it, so `--min-coverage` judges what the report says.
+    /// Of the change side.
     pub measured: Measured,
 }
 
@@ -58,6 +58,7 @@ pub fn compare_with(
     )?);
     let files = [base.files(), change.files()];
     needs_human.extend(weakened(files, &config, is_compared));
+    let measured = measured(&change.analyzed.loaded);
     let report = ComparedReport {
         needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
@@ -66,7 +67,7 @@ pub fn compare_with(
         regressions: &regressions,
         files_in_git_lfs: left_out.lfs_shown_in_change(is_shown),
         not_compared: &left_out.over_limit_messages(is_shown),
-        measured: &change.analyzed.measured,
+        measured: &measured,
         configuration: &change.analyzed.configuration,
         export_macros: &change.analyzed.loaded.export_macros,
     };
@@ -76,7 +77,7 @@ pub fn compare_with(
         is_worse: regressions.iter().any(|regression| regression.fails()),
         has_files: !change.files().is_empty() || left_out.has_over_limit(),
         needs_human: !needs_human.is_empty(),
-        measured: change.analyzed.measured,
+        measured,
     })
 }
 
