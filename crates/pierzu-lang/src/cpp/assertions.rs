@@ -43,13 +43,17 @@ const ASSERTION_NAMES: &[&str] = &[
     "SUCCEED",
     "GTEST_SUCCEED",
     "SUEVE_SUCCEED",
+    // sueve's own tests fail through the functions that its macros call.
+    "report_failure",
+    "FailureBuilder",
 ];
 /// They end the program, so the test fails, as with Rust's `panic!`. Only free functions: `scope.exit()` is another
 /// function.
 const PROGRAM_ENDS: &[&str] = &["abort", "terminate", "exit", "quick_exit", "_Exit"];
 const ASSERTION_KEYWORDS: &[&str] = &["static_assert", "throw"];
-/// sueve and Catch2 skip a test with them when it runs; `skipped_tests` does not know them.
-const SKIPPING_MACROS: &[&str] = &["SKIP", "SUEVE_SKIP"];
+/// sueve and Catch2 skip a test with them when it runs (sueve's own tests with the functions its macro calls);
+/// `skipped_tests` does not know them.
+const SKIPPING_CALLS: &[&str] = &["SKIP", "SUEVE_SKIP", "report_skip", "SkipBuilder"];
 
 pub(super) fn tests_without_assertions(
     file: &ParsedFile,
@@ -129,7 +133,7 @@ impl<'a> Checks<'a> {
     fn is_not_reported(&self, body: Node) -> bool {
         let source = self.file.source();
         let skips = |node: Node| {
-            called_name(node, source).is_some_and(|name| SKIPPING_MACROS.contains(&name))
+            called_name(node, source).is_some_and(|name| SKIPPING_CALLS.contains(&name))
         };
         is_empty(body, |node| Cpp.is_comment(node))
             || self.file.first_unaccepted_error(body).is_some()

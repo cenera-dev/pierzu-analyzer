@@ -1098,7 +1098,9 @@ TEST(Shapes, Compiles) {
   `SUEVE_ASSERT_`; `FAIL()`, `FAIL_CHECK()`, `GTEST_FAIL()`, `BOOST_FAIL()`, `BOOST_ERROR()`, `SUEVE_FAIL()`,
   `SUEVE_ADD_FAILURE()`; `assert`, `static_assert` and `throw`; a call of the function `abort`, `exit`, `terminate`,
   `quick_exit` or `_Exit` (also with `std::`), because it ends the program; `SUCCEED()`, `GTEST_SUCCEED()` and
-  `SUEVE_SUCCEED()`, because the test says that it passes when it runs to its end.
+  `SUEVE_SUCCEED()`, because the test says that it passes when it runs to its end; a call of `report_failure` or
+  `FailureBuilder(..)` with any scope (`sueve::report_failure`, `reporter.report_failure`), with which the tests of
+  sueve itself fail.
 - Both: a call of a function whose name starts with the word `check`, `expect` or `verify` (for example
   `expect_sum(..)` or `CheckSum(..)`, but not `expected_sum(..)`); a call of a function or a macro of the same file
   whose code has an assertion, also through other functions and macros of the same file. A test is not such a
@@ -1107,7 +1109,7 @@ TEST(Shapes, Compiles) {
 An assertion in a closure or a lambda counts. An assertion in a nested function or in a method of a local class does
 not count for the test around it.
 
-**Not reported:** a skipped test (see [`skipped_tests`](#skipped_tests)), a C++ test that calls `SKIP(..)` or `SUEVE_SKIP(..)`, a test with an empty body, and a test with code that the parser cannot read.
+**Not reported:** a skipped test (see [`skipped_tests`](#skipped_tests)), a C++ test that calls `SKIP(..)`, `SUEVE_SKIP(..)`, `report_skip(..)` or `SkipBuilder(..)`, a test with an empty body, and a test with code that the parser cannot read.
 
 The severity is Info. To add the assertion macros of your own test framework, use `assertion_macros` (see
 [Configuration](configuration.md#add-your-own-assertions-assertion_macros)).

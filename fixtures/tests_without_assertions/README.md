@@ -34,6 +34,10 @@ Presence rule, PerFile, **runs on test code only**. Rust (`.rs`) and C++ (`.cpp`
 
 ## Cases the rule decides
 
+- `report_failure` and `FailureBuilder(..)` count as assertions, and a test that calls `report_skip` or `SkipBuilder(..)`
+  is skipped: sueve's own tests fail and skip with them (user decision). They match by the last name, with any scope
+  (`sueve::report_failure`, also a method of that name); only the call form, not `SkipBuilder{..}` or a named object
+  (`negative/tests/tests_without_assertions_cpp_sueve_reports.cpp`).
 - `SUCCEED()`, `GTEST_SUCCEED()` and `SUEVE_SUCCEED()` count as assertions: the test says on purpose that it passes
   when it runs to its end (`negative/tests/tests_without_assertions_cpp_succeed.cpp`).
 - An assertion in a nested function or in a method of a local class does not count for the test around it.
