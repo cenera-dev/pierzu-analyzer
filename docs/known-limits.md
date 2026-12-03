@@ -67,8 +67,10 @@ it.
 - A name in the project can put a false line or a CI command in the output.
 - A file that never ends, or a link to one, can stop Pierzu or use all the memory.
 - A link can make Pierzu read a file outside the project.
-- Pierzu has no limit for very large or deeply nested files.
-- The `pierzu.toml` of the project can switch off metrics. The report can then show 100/100 and does not tell you.
+- Pierzu skips a file that is larger than 10 MB, nested more than 1,000 levels deep, or slower than 10 s to parse. See
+  [Safety limits](#safety-limits).
+- The `pierzu.toml` of the project can switch off metrics. The report can then show 100/100. The line
+  `set by pierzu.toml:` tells you which metrics are off.
 
 ## C++
 
