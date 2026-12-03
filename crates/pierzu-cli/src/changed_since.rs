@@ -41,7 +41,7 @@ pub fn compare_with(
     let repository = open(&root, &real_root)?;
     let index = index_without_conflicts(&repository)?;
     let (commit, export) = export_base(&repository, reference, &real_root)?;
-    let config = configuration(&export, commit.id())?;
+    let (config, mut needs_human) = settings(&export, commit.id(), &root)?;
     let git = (&repository, &index, &export);
     let (base, change, left_out) = sides([export.path(), &root], &config, git)?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
@@ -49,13 +49,13 @@ pub fn compare_with(
     check_has_code(path, &shown, paths, is_shown)?;
     let regressions = compare_shown(&base.code(), &change.code(), |one| is_shown(one.file()));
     let is_compared = |file: &RepoPath| is_shown(file) && !left_out.is_over_a_limit_now(file);
-    let mut needs_human = left_out.over_a_limit_now(base.files(), is_shown);
+    needs_human.extend(left_out.over_a_limit_now(base.files(), is_shown));
     needs_human.extend(changes_for_a_human(
         [export.path(), &root],
         [&base, &change],
         (&export.ids, &index),
         is_compared,
-    )?);
+    ));
     let files = [base.files(), change.files()];
     needs_human.extend(weakened(files, &config, is_compared));
     let measured = measured(&change.analyzed.loaded);
@@ -293,14 +293,13 @@ fn made_test_code(
         .collect()
 }
 
-/// Those of the configuration, and those in the files shown.
+/// Those in the files shown.
 fn changes_for_a_human(
     [base_root, root]: [&Path; 2],
     [base, change]: [&Side; 2],
     (base_ids, index): (&HashMap<String, String>, &Index),
     is_shown: impl Fn(&RepoPath) -> bool,
-) -> Result<Vec<NeedsHuman>, String> {
-    let mut needs_human = configuration_change(base_root, root)?;
+) -> Vec<NeedsHuman> {
     let findings = &base.analyzed.findings;
     let in_units: HashSet<(&RepoPath, &str)> = findings
         .iter()
@@ -309,12 +308,12 @@ fn changes_for_a_human(
     let in_files: HashSet<&RepoPath> = findings.iter().map(Finding::file).collect();
     // A file or a function without findings hides none when it is no longer analyzed.
     let is_reported = |path: &RepoPath| is_shown(path) && in_files.contains(path);
-    needs_human.extend(no_longer_analyzed(
+    let mut needs_human = no_longer_analyzed(
         [base_root, root],
         [base.files(), change.files()],
         (base_ids, index),
         is_reported,
-    ));
+    );
     needs_human.extend(made_test_code(
         [base, change],
         (&in_units, &in_files),
@@ -335,7 +334,7 @@ fn changes_for_a_human(
     ));
     let found = pierzu_core::needs_human(&before, &after, &is_shown).into_iter();
     needs_human.extend(found.filter(|mark| is_shown(&mark.file)).map(needing_human));
-    Ok(needs_human)
+    needs_human
 }
 
 /// Where the parser reads less than in the base, tests and assertions that it no longer reads may still be there.
@@ -381,28 +380,47 @@ fn per_file(marks: &[Mark]) -> BTreeMap<&RepoPath, usize> {
 
 const CONFIGURATION: &str = "pierzu.toml";
 
-/// Its thresholds and lists count for both sides only as the base has them.
-fn configuration_change(base: &Path, root: &Path) -> Result<Vec<NeedsHuman>, String> {
+/// The base's settings count for both sides, so that a weaker threshold in the change hides nothing. A change that
+/// edits `pierzu.toml` must leave it valid; when it edits one that is not valid in the base, both sides use the default
+/// settings. Also gives the change of `pierzu.toml` that a person must look at, if there is one.
+fn settings(export: &Export, base: &str, root: &Path) -> Result<(Config, Vec<NeedsHuman>), String> {
+    let metrics = pierzu_metrics::all();
+    let change = configuration_change(export.path(), root)?;
+    if change.is_some() {
+        Config::load(root, &metrics)?;
+    }
+    let (config, what) = match (Config::load(export.path(), &metrics), change) {
+        (Ok(config), what) => (config, what.map(str::to_owned)),
+        (Err(error), None) => return Err(in_the_base(error, export, base)),
+        (Err(_), Some(what)) => (
+            Config::default(),
+            Some(format!(
+                "{what}; Pierzu cannot read it in the commit in common, so both sides use the default settings"
+            )),
+        ),
+    };
+    let changed = what.map(|what| NeedsHuman {
+        kind: "configuration",
+        file: CONFIGURATION.to_owned(),
+        line: 0,
+        message: format!("{what}; it counts from the next comparison, once it is on the reference"),
+    });
+    Ok((config, changed.into_iter().collect()))
+}
+
+fn configuration_change(base: &Path, root: &Path) -> Result<Option<&'static str>, String> {
     let read = |folder: &Path| match std::fs::read_to_string(folder.join(CONFIGURATION)) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!("{CONFIGURATION}: {error}")),
     };
-    let what = match (read(base)?, read(root)?) {
-        (None, None) => return Ok(Vec::new()),
-        (Some(before), Some(after)) if pierzu_config::same_settings(&before, &after) => {
-            return Ok(Vec::new());
-        }
-        (None, Some(_)) => "it is new",
-        (Some(_), None) => "it is deleted",
-        _ => "it changed",
-    };
-    Ok(vec![NeedsHuman {
-        kind: "configuration",
-        file: CONFIGURATION.to_owned(),
-        line: 0,
-        message: format!("{what}; it counts from the next comparison, once it is on the reference"),
-    }])
+    Ok(match (read(base)?, read(root)?) {
+        (None, None) => None,
+        (Some(before), Some(after)) if pierzu_config::same_settings(&before, &after) => None,
+        (None, Some(_)) => Some("it is new"),
+        (Some(_), None) => Some("it is deleted"),
+        _ => Some("it changed"),
+    })
 }
 
 fn needing_human(mark: &Mark) -> NeedsHuman {
@@ -480,13 +498,11 @@ fn check_temporary_folder(real_root: &Path) -> Result<(), String> {
     ))
 }
 
-fn configuration(export: &Export, base: &str) -> Result<Config, String> {
-    Config::load(export.path(), &pierzu_metrics::all()).map_err(|error| {
-        let folder = export.path().display().to_string();
-        let error = error.replace(&folder, "");
-        let error = error.trim_start_matches(['/', '\\']);
-        format!("{error} (in the base, the commit {base}: correct it there first)")
-    })
+fn in_the_base(error: String, export: &Export, base: &str) -> String {
+    let folder = export.path().display().to_string();
+    let error = error.replace(&folder, "");
+    let error = error.trim_start_matches(['/', '\\']);
+    format!("{error} (in the base, the commit {base}: correct it there first)")
 }
 
 fn is_read(path: &str) -> bool {

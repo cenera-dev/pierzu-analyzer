@@ -279,8 +279,8 @@ fn the_configuration_of_the_base_counts_on_both_sides() {
     sandbox.write("pierzu.toml", "this is not valid");
     assert_eq!(
         sandbox.changed().0,
-        3,
-        "only the base's configuration is read"
+        2,
+        "the change must leave its configuration valid"
     );
     let sandbox = Sandbox::new(&[
         ("a.rs", "fn f() {}\n"),
@@ -1144,10 +1144,52 @@ fn a_temporary_folder_inside_the_project_is_an_error() {
 #[test]
 fn a_configuration_of_the_base_that_is_not_valid_is_named() {
     let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", "[metrics.old]\n")]);
-    sandbox.remove("pierzu.toml");
+    sandbox.write("pierzu.toml", "# the same settings\n[metrics.old]\n");
     let output = sandbox.check(&["--changed-since", "main"]);
     assert_error(&output, "pierzu: pierzu.toml: unknown metric");
     assert!(stderr(&output).contains("in the base"), "{output:?}");
+}
+
+#[test]
+fn a_change_that_corrects_the_configuration_of_the_base_uses_the_defaults() {
+    let sandbox = Sandbox::new(&[
+        ("a.rs", &function("f", COMPLEX)),
+        ("pierzu.toml", "[metrics.old]\n"),
+    ]);
+    let corrected = "[metrics.cyclomatic_complexity]\nwarn = 90\nerror = 99\n";
+    for (what, change) in [("changed", Some(corrected)), ("is deleted", None)] {
+        match change {
+            Some(text) => sandbox.write("pierzu.toml", text),
+            None => sandbox.remove("pierzu.toml"),
+        }
+        sandbox.write("a.rs", &function("f", COMPLEX + 1));
+        let text = stdout(&sandbox.check(&["--changed-since", "main"]));
+        assert!(
+            text.contains("a.rs:1: Warning cyclomatic_complexity"),
+            "{what}: the defaults count, not the change's thresholds: {text}"
+        );
+        assert_eq!(
+            needs_human_text(&sandbox),
+            [format!(
+                "pierzu.toml: needs a human: it {what}; Pierzu cannot read it in the commit in common, so both sides use the default \
+                 settings; it counts from the next comparison, once it is on the reference"
+            )],
+        );
+        assert_eq!(needs_human(&sandbox).0, 3, "{what}");
+    }
+}
+
+#[test]
+fn a_change_that_leaves_the_configuration_not_valid_is_named() {
+    for base in ["[metrics.old]\n", ""] {
+        let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n"), ("pierzu.toml", base)]);
+        sandbox.write("pierzu.toml", "ignored_macros = [\"API\"]\n");
+        let output = sandbox.check(&["--changed-since", "main"]);
+        assert_error(&output, "pierzu.toml: TOML parse error");
+        let error = stderr(&output);
+        assert!(error.contains("unknown field `ignored_macros`"), "{error}");
+        assert!(!error.contains("in the base"), "{error}");
+    }
 }
 
 #[test]
@@ -1796,19 +1838,22 @@ fn a_configuration_with_other_settings_needs_a_human() {
             "a list as it is written",
             TEAM_CONFIGURATION.replace("\"lib/\"", "\"lib/\", \"lib/\""),
         ),
-        (
-            "a key after a table belongs to the table",
-            format!(
-                "{}{ignore_line}",
-                TEAM_CONFIGURATION.replacen(ignore_line, "", 1)
-            ),
-        ),
-        ("not valid", format!("{TEAM_CONFIGURATION}\nnot valid\n")),
     ];
     for (what, text) in edits {
         sandbox.write("pierzu.toml", &text);
         assert_eq!(needs_human(&sandbox), changed, "{what}");
     }
+    let key_after_a_table = format!(
+        "{}{ignore_line}",
+        TEAM_CONFIGURATION.replacen(ignore_line, "", 1)
+    );
+    sandbox.write("pierzu.toml", &key_after_a_table);
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_error(&output, "pierzu.toml: TOML parse error");
+    assert!(
+        stderr(&output).contains("unknown field `ignore`"),
+        "{output:?}"
+    );
 }
 
 #[test]

@@ -227,8 +227,33 @@ These changes need a human:
 - a `warn`, `error` or `enabled` that you add, remove or change, also when its value is the default value;
 - a `[metrics.<name>]` table that you add or remove, also when it is empty;
 - a different order of the items in a list;
-- a new or a deleted `pierzu.toml`;
-- a different text, when Pierzu cannot read one of the two `pierzu.toml` files.
+- a new or a deleted `pierzu.toml`.
+
+Pierzu also reads the `pierzu.toml` of your change when you edit it. If Pierzu cannot read it, the exit code is `2`.
+Example: you add `ignored_macros` above the tables, not in the `[cpp]` table.
+
+```toml
+ignore = ["dependencies/"]
+ignored_macros = ["MYLIB_API"]
+```
+
+```text
+pierzu: /home/me/shop/pierzu.toml: TOML parse error at line 2, column 1
+  |
+2 | ignored_macros = ["MYLIB_API"]
+  | ^^^^^^^^^^^^^^
+unknown field `ignored_macros`, expected one of `ignore`, `cpp`, `metrics`
+```
+
+Move the line into the `[cpp]` table and run the check again.
+
+The `pierzu.toml` of the commit in common can also be one that Pierzu cannot read. If your change does not edit it, the
+exit code is `2`, and the message tells you to correct it in the commit in common. If your change corrects it or
+deletes it, Pierzu compares both sides with the default settings, and a person must look at the change:
+
+```text
+pierzu.toml: needs a human: it changed; Pierzu cannot read it in the commit in common, so both sides use the default settings; it counts from the next comparison, once it is on the reference
+```
 
 ## Exit codes
 
@@ -282,6 +307,7 @@ Pierzu also gives `2` in these cases:
 - The repository is a shallow clone. Get the full history, for example with `git fetch --unshallow`.
 - There are unmerged files. Resolve the conflicts first.
 - Pierzu cannot read a file of the commit in common.
+- Pierzu cannot read the `pierzu.toml` that your change edits. See [A change to `pierzu.toml`](#a-change-to-pierzutoml).
 
 ## What Pierzu compares
 

@@ -22,6 +22,8 @@ Pierzu 0.2.0 checks a change, not only a whole project. Read [Checking a change]
 - A test that the change makes weaker also needs a person: a test with fewer assertions, or a changed value in an
   assertion when the change also changes production code.
 - A change in only the comments or the layout of `pierzu.toml` does not need a person.
+- A change that edits `pierzu.toml` must leave it valid, or the exit code is `2`. A change that corrects or deletes
+  the `pierzu.toml` of the commit in common is compared with the default settings, and a person must look at it.
 - Pierzu does not compare files in Git LFS. The report gives their number.
 - Unreadable code in test files does not fail the change check.
 - `--changed-since` runs `git`. Use it only in repositories that you trust.
