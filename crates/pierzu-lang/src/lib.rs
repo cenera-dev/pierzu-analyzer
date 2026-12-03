@@ -8,6 +8,7 @@ mod ignore_comments;
 mod ignored_macros;
 mod ignored_text;
 mod language;
+mod limits;
 mod lines_of_code;
 mod load;
 mod parse;
@@ -27,8 +28,9 @@ pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_igno
 pub use export_macros::ProjectMacros;
 pub use ignored_macros::{IgnoredMacros, check_macro_name};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
+pub use limits::{Limit, Limits};
 pub use lines_of_code::{CodeLines, production_lines_of_code};
-pub use load::{Loaded, load};
+pub use load::{Loaded, OverLimit, load};
 pub use parse::{
     ParseError, ParseSettings, parse_file, parse_source, parse_source_with, read_source,
 };

@@ -86,10 +86,11 @@ fn check_change(args: &Args, reference: &str) -> Result<Outcome, String> {
 fn whole_report(args: &Args) -> Result<(String, Health, Measured), String> {
     let analyzed = analyze(&args.path)?;
     let health = health(&analyzed);
+    let skipped = analyzed.loaded.skipped();
     let analysis = Analysis {
         tool_version: env!("CARGO_PKG_VERSION"),
         findings: &analyzed.findings,
-        skipped: &analyzed.loaded.errors,
+        skipped: &skipped,
         health: &health,
         suppressed: analyzed.suppressed,
         measured: &analyzed.measured,

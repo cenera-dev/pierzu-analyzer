@@ -173,10 +173,50 @@ Pierzu counts each `if constexpr` in a chain as a decision, like `if`.
 - Pierzu does not tell you when it cannot read a `.gitignore` file.
 - A file or folder that Pierzu cannot read gives a warning. The exit code can still be `0`. Look at `skipped` in the
   JSON report.
+- A file over a [safety limit](#safety-limits) gives a warning, and Pierzu does not analyze it.
 - If you write a path with different uppercase and lowercase letters, or through a link to a folder, `ignore` and
   `allow_in` can have no effect, and unit names can be wrong. Write the path as it is on the disk.
 - If Pierzu cannot read a `Cargo.toml`, the unit names of that crate change.
 - Pierzu cannot resolve paths on some RAM disks.
+
+## Safety limits
+
+Pierzu does not analyze a file that is over one of these limits. One unusual file cannot stop or crash the run:
+
+| Limit | Message |
+|---|---|
+| The file is larger than 10 MB. | `src/tables.cpp: larger than 10 MB, not analyzed` |
+| The syntax tree of the file is more than 1,000 levels deep. | `src/parser.rs: nested more than 1,000 levels deep, not analyzed` |
+| The parser needs more than 10 seconds for the file. | `src/huge.cpp: takes more than 10 s to parse, not analyzed` |
+
+Example: you check a project with a generated table of 12 MB:
+
+```sh
+pierzu check .
+```
+
+```text
+pierzu: warning: src/tables.cpp: larger than 10 MB, not analyzed
+0 findings (0 errors, 0 warnings, 0 info) in 4 files
+measured 41.1% of the code lines (250000 of 425000 not read)
+health 100/100
+```
+
+Pierzu analyzes the other files. The JSON report gives the same message in `skipped`. The lines of the file are not
+measured, so `--min-coverage` sees them.
+
+The nesting limit counts the levels of the syntax tree, not only blocks. Each nested block, each `else if` and each
+operator in a long expression adds levels. For example, more than 500 nested `if` blocks or an `a + b + c ...` with 1,000 terms are
+over the limit. Normal code is far below it.
+
+You cannot change the limits.
+
+The time limit depends on the speed of the computer. A file that the parser needs about 10 seconds for can be analyzed
+in one run and not in the next run. Normal files need much less than one second.
+
+With `--changed-since`, Pierzu does not compare a file that is over a limit before or after the change. See
+[Checking a change](checking-a-change.md#files-over-a-safety-limit). Only the text and JSON reports name these files.
+The SARIF report does not.
 
 ## Suppressions
 

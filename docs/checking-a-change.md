@@ -319,6 +319,38 @@ in them. The JSON report gives the number in `comparison.files_in_git_lfs`.
 Pierzu finds a file in Git LFS by its pointer: in the commit in common, or in your working tree when Git did not download
 the file. If you move a file with findings into Git LFS, Pierzu shows it as `no_longer_analyzed`, and a person must look.
 
+### Files over a safety limit
+
+Pierzu does not compare a file that is over a [safety limit](known-limits.md#safety-limits) before or after your change.
+
+Example: `src/tables.cpp` is a generated table of 12 MB. You change `src/orders.rs`:
+
+```sh
+pierzu check . --changed-since main
+```
+
+```text
+0 findings new or worse than main (09af32037d)
+src/tables.cpp: larger than 10 MB, not compared
+measured 41.1% of the code lines (250000 of 425000 not read)
+```
+
+The exit code is `0`. Pierzu does not analyze `src/tables.cpp`, before or after your change. The JSON report gives the
+same line in `skipped`.
+
+If your change makes a file go over a limit, a person must look. Pierzu does not see the findings and the tests in the
+file any more:
+
+```text
+src/rules.rs: needs a human: larger than 10 MB now, so it is not analyzed any more
+0 findings new or worse than main (09af32037d)
+1 change that a person has to look at
+src/rules.rs: larger than 10 MB, not compared
+measured 37.9% of the code lines (260000 of 419300 not read)
+```
+
+The exit code is `3`.
+
 ## Check one folder
 
 Give a folder instead of `.`:
@@ -351,7 +383,7 @@ pierzu check . --changed-since main --format json
 
 ```json
 {
-  "version": 13,
+  "version": 14,
   "tool_version": "0.2.0",
   "comparison": {
     "reference": "main",
@@ -386,7 +418,8 @@ pierzu check . --changed-since main --format json
       "line": 1,
       "message": "a `pierzu-ignore` comment more: `pierzu-ignore cognitive_complexity: one table of prices`"
     }
-  ]
+  ],
+  "skipped": []
 }
 ```
 

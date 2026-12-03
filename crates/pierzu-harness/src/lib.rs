@@ -74,8 +74,9 @@ pub fn check_fixture(
     let wanted = expected_findings(dir, languages)?;
     let loaded = pierzu_lang::load(dir, &PathPatterns::default(), &parse_settings(dir)?)
         .map_err(|error| error.to_string())?;
-    if !loaded.errors.is_empty() {
-        return Err(loaded.errors.join("\n"));
+    let skipped = loaded.skipped();
+    if !skipped.is_empty() {
+        return Err(skipped.join("\n"));
     }
     let files: Vec<_> = loaded
         .files
@@ -113,7 +114,10 @@ fn parse_settings(dir: &Path) -> Result<ParseSettings, String> {
         Err(error) => return Err(at_path(&error)),
     };
     let ignored_macros = IgnoredMacros::new(names).map_err(|error| at_path(&error))?;
-    Ok(ParseSettings { ignored_macros })
+    Ok(ParseSettings {
+        ignored_macros,
+        ..ParseSettings::default()
+    })
 }
 
 /// The entries of `dir/expected.json` for files in one of `languages`.

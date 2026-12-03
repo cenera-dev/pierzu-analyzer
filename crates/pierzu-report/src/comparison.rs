@@ -17,6 +17,8 @@ pub struct ComparedReport<'a> {
     pub needs_human: &'a [NeedsHuman],
     /// Left out of both sides: their code is not in Git.
     pub files_in_git_lfs: usize,
+    /// Files over a safety limit, one message each (`src/big.cpp: larger than 10 MB, not compared`).
+    pub not_compared: &'a [String],
     /// Of the whole project after the change.
     pub measured: &'a Measured,
     pub configuration: &'a ConfigurationEffect,
@@ -79,10 +81,7 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         let count = counted(report.needs_human.len(), "change");
         let _ = writeln!(out, "{count} that a person has to look at");
     }
-    if report.files_in_git_lfs > 0 {
-        let count = counted(report.files_in_git_lfs, "file");
-        let _ = writeln!(out, "{count} in Git LFS not compared");
-    }
+    write_not_compared(&mut out, report);
     write_coverage(
         &mut out,
         report.measured,
@@ -90,6 +89,16 @@ pub fn comparison_text(report: &ComparedReport) -> String {
         report.configuration,
     );
     out
+}
+
+fn write_not_compared(out: &mut String, report: &ComparedReport) {
+    if report.files_in_git_lfs > 0 {
+        let count = counted(report.files_in_git_lfs, "file");
+        let _ = writeln!(out, "{count} in Git LFS not compared");
+    }
+    for file in report.not_compared {
+        let _ = writeln!(out, "{file}");
+    }
 }
 
 /// `file:line: needs a human: message`, without the line for the whole file.
@@ -111,6 +120,18 @@ mod tests {
         let expected =
             "0 findings new or worse than main (0123456789)\nmeasured 100% of the code lines\n";
         assert_eq!(comparison_text(&comparison(&[], 0)), expected);
+    }
+
+    #[test]
+    fn files_over_a_limit_are_named_after_those_in_git_lfs() {
+        let not_compared = ["src/big.cpp: larger than 10 MB, not compared".to_owned()];
+        let report = ComparedReport {
+            not_compared: &not_compared,
+            ..comparison(&[], 1)
+        };
+        let expected = "0 findings new or worse than main (0123456789)\n1 file in Git LFS not compared\n\
+                        src/big.cpp: larger than 10 MB, not compared\nmeasured 100% of the code lines\n";
+        assert_eq!(comparison_text(&report), expected);
     }
 
     #[test]

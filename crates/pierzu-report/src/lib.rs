@@ -96,6 +96,7 @@ pub(crate) mod sample {
             regressions: &[],
             needs_human,
             files_in_git_lfs,
+            not_compared: &[],
             measured: &ALL_MEASURED,
             configuration: &NO_CONFIGURATION,
             export_macros: &[],

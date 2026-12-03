@@ -31,13 +31,16 @@ pub(crate) fn parse_ignoring(
         file,
         damage,
     };
-    for _ in 0..MOST_REPEATS {
+    'repeats: for _ in 0..MOST_REPEATS {
         if best.damage.is_empty() {
             break;
         }
         let mut attempts = Vec::new();
         for ignored in best.with_less_ignored() {
-            let file = parse(blanked(source, &ignored))?;
+            let file = match parse(blanked(source, &ignored)) {
+                Err(ParseError::OverLimit { .. }) => break 'repeats,
+                file => file?,
+            };
             let damage = original.damage_in(&file);
             attempts.push(Reading {
                 ignored,
@@ -264,6 +267,7 @@ mod tests {
     fn settings() -> ParseSettings {
         ParseSettings {
             ignored_macros: IgnoredMacros::new(["API".to_owned()]).unwrap(),
+            ..ParseSettings::default()
         }
     }
 
@@ -298,6 +302,30 @@ mod tests {
         ] {
             assert_eq!(read(source), source);
         }
+    }
+
+    #[test]
+    fn a_repeat_over_a_limit_keeps_the_reading_found_so_far() {
+        let source = "int API;\nvoid zz() { abort(); }\n";
+        let mut parses = 0;
+        let parse = |text: String| {
+            parses += 1;
+            match parses {
+                1 => parse_source(
+                    &Cpp,
+                    "a.cpp".into(),
+                    "int    ;\nvoid zz( { abort(); }\n".to_owned(),
+                ),
+                2 => parse_source(&Cpp, "a.cpp".into(), text),
+                _ => Err(ParseError::OverLimit {
+                    path: "a.cpp".into(),
+                    limit: crate::Limit::ParseTime(Duration::ZERO),
+                }),
+            }
+        };
+        let file = parse_ignoring(&Cpp, source, vec![Range { start: 4, end: 7 }], parse).unwrap();
+        assert_eq!(file.source(), source);
+        assert!(parses > 2, "{parses}");
     }
 
     #[test]
@@ -425,8 +453,12 @@ mod tests {
         ];
         for (first, second) in pieces {
             let source = first.repeat(8_000) + &second.repeat(8_000);
+            let settings = ParseSettings {
+                limits: crate::parse::without_limits(),
+                ..settings()
+            };
             let start = Instant::now();
-            read(&source);
+            parse_source_with(&Cpp, "a.cpp".into(), source, &settings).unwrap();
             assert!(start.elapsed() < Duration::from_secs(60), "{first:?}");
         }
     }

@@ -1032,7 +1032,7 @@ mod tests {
         ] {
             let source = format!("using P = int S::*;\n{}", piece.repeat(2_000));
             let start = Instant::now();
-            parse(&source);
+            crate::parse::parse_without_limits(&Cpp, "a.cpp", source);
             assert!(start.elapsed() < Duration::from_secs(60), "{piece:?}");
         }
     }

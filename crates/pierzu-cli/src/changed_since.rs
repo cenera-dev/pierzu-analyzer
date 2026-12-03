@@ -1,14 +1,16 @@
 //! `--changed-since`: what the working tree makes new or worse against the last commit in common with a reference.
 
 use crate::analysis::{Analyzed, analyze_loaded, load_project};
+use crate::left_out::LeftOut;
 use crate::marks::marks;
 use crate::no_longer_analyzed::no_longer_analyzed;
+use crate::paths_on_disk::PathsOnDisk;
 use crate::weakened_tests::weakened;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Commit, Export, Index, NotFiles, Repository};
-use pierzu_lang::{ParseSettings, ProjectMacros, language_for_path, project_root};
+use pierzu_lang::{OverLimit, ParseSettings, ProjectMacros, language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
@@ -41,26 +43,35 @@ pub fn compare_with(
     let index = index_without_conflicts(&repository)?;
     let (commit, export) = export_base(&repository, reference, &real_root)?;
     let config = configuration(&export, commit.id())?;
-    let (base, change, in_git_lfs) = sides([export.path(), &root], &config, &index.not_files)?;
+    let (base, change, left_out) = sides([export.path(), &root], &config, &index.not_files)?;
     let is_shown = |file: &RepoPath| Path::new(file.as_str()).starts_with(&shown);
     let files = [&base, &change].into_iter().flat_map(Side::files);
-    let files = files.map(AnalyzedFile::path).chain(in_git_lfs.paths());
+    let files = files.map(AnalyzedFile::path).chain(left_out.paths());
     check_has_code(path, &shown, files, is_shown)?;
     let regressions = compare_shown(&base.code(), &change.code(), |one| is_shown(one.file()));
-    let mut needs_human = changes_for_a_human(
+    let is_compared_and_shown =
+        |file: &RepoPath| is_shown(file) && !left_out.is_over_a_limit_now(file);
+    let mut needs_human = left_out.over_a_limit_now(base.files(), is_shown);
+    needs_human.extend(changes_for_a_human(
         [export.path(), &root],
         [&base, &change],
         (&export.ids, &index),
-        is_shown,
-    )?;
-    needs_human.extend(weakened([base.files(), change.files()], &config, is_shown));
+        is_compared_and_shown,
+    )?);
+    needs_human.extend(weakened(
+        [base.files(), change.files()],
+        &config,
+        is_compared_and_shown,
+    ));
+    let not_compared = left_out.over_limit_messages(is_shown);
     let report = ComparedReport {
         needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
         reference,
         base: commit.id(),
         regressions: &regressions,
-        files_in_git_lfs: in_git_lfs.shown_in_change(is_shown),
+        files_in_git_lfs: left_out.lfs_shown_in_change(is_shown),
+        not_compared: &not_compared,
         measured: &change.analyzed.measured,
         configuration: &change.analyzed.configuration,
         export_macros: &change.analyzed.loaded.export_macros,
@@ -69,7 +80,7 @@ pub fn compare_with(
     Ok(Comparison {
         report,
         is_worse: regressions.iter().any(|regression| regression.fails()),
-        has_files: !change.files().is_empty(),
+        has_files: !change.files().is_empty() || left_out.has_over_limit(),
         needs_human: !needs_human.is_empty(),
         measured: change.analyzed.measured,
     })
@@ -91,68 +102,60 @@ fn export_base(
     Ok((commit, export))
 }
 
-/// The files that are left out of the comparison because they are in Git LFS.
-struct InGitLfs {
-    /// Pointers in the base.
-    base: Vec<RepoPath>,
-    /// Files of the change that are pointers, or whose base is one.
-    change: Vec<RepoPath>,
-}
-
-impl InGitLfs {
-    fn paths(&self) -> impl Iterator<Item = &RepoPath> {
-        self.base.iter().chain(&self.change)
-    }
-
-    fn shown_in_change(&self, is_shown: impl Fn(&RepoPath) -> bool) -> usize {
-        self.change.iter().filter(|file| is_shown(file)).count()
-    }
-}
-
 /// Both sides, without what is not the project's code: other repositories, links, and files in Git LFS, whose code is
-/// not in Git.
+/// not in Git; and without the files over a safety limit.
 ///
-/// A file that is a pointer only in the working tree keeps its base: code with findings that moves into Git LFS is then
-/// a file that is no longer analyzed.
+/// A file that is a pointer or over a limit only in the working tree keeps its base: code with findings that moves into
+/// Git LFS or goes over a limit is then a file that is no longer analyzed.
 fn sides(
     [base_root, root]: [&Path; 2],
     config: &Config,
     not_files: &NotFiles,
-) -> Result<(Side, Side, InGitLfs), String> {
+) -> Result<(Side, Side, LeftOut), String> {
     let settings = parse_settings([base_root, root], config);
     let base = load_project(base_root, config, &settings)?;
-    let change = load_project(root, config, &settings)?;
+    let mut change = load_project(root, config, &settings)?;
     let pointers = base.files.iter().filter(|file| is_lfs_pointer(file));
     let pointers_in_base: Vec<RepoPath> = pointers.map(|file| file.path().clone()).collect();
-    let had_pointer: HashSet<String> = pointers_in_base
-        .iter()
-        .map(|path| as_on_disk(path.as_str()))
-        .collect();
-    let is_in_git_lfs = |file: &AnalyzedFile| {
-        let path = || as_on_disk(file.path().as_str());
-        is_lfs_pointer(file) || (!had_pointer.is_empty() && had_pointer.contains(&path()))
-    };
+    let had_pointer: PathsOnDisk = pointers_in_base.iter().collect();
     let base = analyze_loaded(base, config, None, |file| !is_lfs_pointer(file));
     let base = Side::new(base, |_| false)?;
+    let over_limit_in_base = base.analyzed.loaded.over_limit.clone();
     let base_code = base.files().iter().map(AnalyzedFile::path);
+    let base_code = base_code.chain(over_limit_in_base.iter().map(|file| &file.file));
     let others = OtherCode::new(root, not_files, base_code.chain(&pointers_in_base));
-    let lfs_files_of_change: Vec<RepoPath> = change
-        .files
+    // Not named, and their lines do not count as not measured: other code is not the project's, and a file in Git LFS is
+    // counted as one.
+    change.leave_out_over_limit(|file| others.has(&file.file));
+    let over_base_limit: PathsOnDisk = over_limit_in_base.iter().map(|file| &file.file).collect();
+    let lfs_over_limit = change.leave_out_over_limit(|file| had_pointer.has(&file.file));
+    let over_limit_now = change
+        .over_limit
         .iter()
-        .filter(|file| is_in_git_lfs(file) && !others.has(file.path()))
+        .filter(|file| !over_base_limit.has(&file.file));
+    let over_limit_now: Vec<OverLimit> = over_limit_now.cloned().collect();
+    let is_in_git_lfs = |file: &AnalyzedFile| {
+        let left_out = is_lfs_pointer(file) || had_pointer.has(file.path());
+        left_out && !others.has(file.path()) && !over_base_limit.has(file.path())
+    };
+    let lfs_files_of_change = change.files.iter().filter(|file| is_in_git_lfs(file));
+    let lfs_files_of_change: Vec<RepoPath> = lfs_files_of_change
         .map(|file| file.path().clone())
+        .chain(lfs_over_limit.into_iter().map(|file| file.file))
         .collect();
     let left_out_for_lfs: HashSet<&RepoPath> = lfs_files_of_change.iter().collect();
-    let is_compared =
-        |file: &AnalyzedFile| !left_out_for_lfs.contains(file.path()) && !others.has(file.path());
+    let is_compared = |file: &AnalyzedFile| {
+        let path = file.path();
+        !left_out_for_lfs.contains(path) && !others.has(path) && !over_base_limit.has(path)
+    };
     let is_left_out = |error: &str| others.has_error(error);
     let change = analyze_loaded(change, config, Some(base.files()), is_compared);
     let change = Side::new(change, is_left_out)?;
-    let in_git_lfs = InGitLfs {
-        base: pointers_in_base,
-        change: lfs_files_of_change,
-    };
-    Ok((base, change, in_git_lfs))
+    let left_out = LeftOut::new(
+        [pointers_in_base, lfs_files_of_change],
+        [over_limit_in_base, over_limit_now],
+    );
+    Ok((base, change, left_out))
 }
 
 /// With the export macros that the base defines, so that a change cannot hide its own code with a new definition, and
@@ -449,8 +452,8 @@ fn is_read(path: &str) -> bool {
 /// target in it, and the files of other repositories.
 struct OtherCode<'a> {
     root: &'a Path,
-    links: HashSet<String>,
-    submodules: HashSet<String>,
+    links: PathsOnDisk,
+    submodules: PathsOnDisk,
     folders_with_base_code: HashSet<&'a Path>,
     known: RefCell<HashMap<PathBuf, bool>>,
 }
@@ -460,16 +463,8 @@ impl<'a> OtherCode<'a> {
         let paths = base.map(|path| Path::new(path.as_str()));
         Self {
             root,
-            links: not_files
-                .links
-                .iter()
-                .map(|path| as_on_disk(path))
-                .collect(),
-            submodules: not_files
-                .submodules
-                .iter()
-                .map(|path| as_on_disk(path))
-                .collect(),
+            links: not_files.links.iter().map(String::as_str).collect(),
+            submodules: not_files.submodules.iter().map(String::as_str).collect(),
             folders_with_base_code: paths.flat_map(|path| path.ancestors().skip(1)).collect(),
             known: RefCell::new(HashMap::new()),
         }
@@ -484,8 +479,7 @@ impl<'a> OtherCode<'a> {
     }
 
     fn has(&self, file: &RepoPath) -> bool {
-        let is_link = !self.links.is_empty() && self.links.contains(&as_on_disk(file.as_str()));
-        is_link || {
+        self.links.has(file) || {
             let folders = Path::new(file.as_str()).ancestors().skip(1);
             let mut folders = folders.filter(|folder| !folder.as_os_str().is_empty());
             folders.any(|folder| self.is_known_other_repository(folder))
@@ -505,22 +499,14 @@ impl<'a> OtherCode<'a> {
     /// A folder with code in the base is of the project whatever is in it, or else `git init` would hide a change.
     fn is_other_repository(&self, folder: &Path) -> bool {
         let is_submodule = || {
-            let path = folder.to_str().map(as_on_disk);
-            !self.submodules.is_empty() && path.is_some_and(|path| self.submodules.contains(&path))
+            folder
+                .to_str()
+                .is_some_and(|path| self.submodules.contains(path))
         };
         let is_nested = || {
             !self.folders_with_base_code.contains(folder)
                 && self.root.join(folder).join(".git").exists()
         };
         is_submodule() || is_nested()
-    }
-}
-
-/// Two paths that Git writes with another case are one where the disk does not tell them apart.
-fn as_on_disk(path: &str) -> String {
-    if cfg!(any(windows, target_os = "macos")) {
-        path.to_lowercase()
-    } else {
-        path.to_owned()
     }
 }

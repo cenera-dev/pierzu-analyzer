@@ -30,7 +30,10 @@ pub(crate) fn parse_around_unreadable_forms(
     let mut parts = forms.concat();
     parts.sort_by_key(|part| part.start);
     let source = file.source();
-    let other = parse_ignoring(language, source, parts.clone(), parse)?;
+    let other = match parse_ignoring(language, source, parts.clone(), parse) {
+        Err(ParseError::OverLimit { .. }) => return Ok(file),
+        other => other?,
+    };
     let is_blank = |part: &Range<usize>| other.source()[part.clone()] != source[part.clone()];
     if !has_whole_forms(&forms, is_blank)
         || loses_function(&readable, &language.function_units(&other))
@@ -131,6 +134,30 @@ mod tests {
         ));
         assert!(loses_function(&before, &units("int f() {}")));
         assert!(loses_function(&before, &units("int f() {}  int g() {}")));
+    }
+
+    #[test]
+    fn a_new_reading_over_a_limit_keeps_the_first_one() {
+        let source = "struct T { int f(long) { return 1; } };\n\
+                      static_assert(std::is_same_v<decltype(&T::f), int (T::*)(long)>);";
+        let blanked = parse_source(&Cpp, PathBuf::from("a.cpp"), source.to_owned()).unwrap();
+        assert_ne!(
+            blanked.source(),
+            source,
+            "without a limit, the form is blank"
+        );
+        let mut parser = tree_sitter::Parser::new();
+        parser.set_language(&Cpp.grammar()).unwrap();
+        let tree = parser.parse(source, None).unwrap();
+        let as_written = ParsedFile::new("a.cpp".into(), "cpp", source.to_owned(), tree);
+        let over_limit = |_| {
+            Err(ParseError::OverLimit {
+                path: PathBuf::from("a.cpp"),
+                limit: crate::Limit::Nesting(1),
+            })
+        };
+        let kept = parse_around_unreadable_forms(&Cpp, as_written, over_limit).unwrap();
+        assert_eq!(kept.source(), source);
     }
 
     #[test]

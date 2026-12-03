@@ -728,12 +728,12 @@ fn a_readable_function_next_to_unreadable_code_is_still_a_clone() {
 fn deep_code_and_many_errors_are_measured_in_time() {
     let chain = format!(
         "fn f() {{ x{}; }}\nfn g() {{ let = ; }}\n",
-        ".unwrap()".repeat(1000)
+        ".unwrap()".repeat(300)
     );
     let nested = format!(
         "fn f() {{ {}{} }}\nfn g() {{ let = ; }}\n",
-        "{ x.unwrap(); ".repeat(500),
-        "}".repeat(500)
+        "{ x.unwrap(); ".repeat(300),
+        "}".repeat(300)
     );
     let suppressions = format!(
         "fn f() {{\n{}}}\n",
@@ -741,7 +741,7 @@ fn deep_code_and_many_errors_are_measured_in_time() {
     );
     let casts = format!(
         "int x = {} 1;\nvoid g(R* r) {{ (r->*(e))(); }}\n",
-        "(int)a +".repeat(500)
+        "(int)a +".repeat(300)
     );
     let initializer = format!(
         "int t[] = {{\n{}1}};\nvoid g(R* r) {{ (r->*(e))(); }}\n",

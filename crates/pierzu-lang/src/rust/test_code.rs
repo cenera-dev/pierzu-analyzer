@@ -198,6 +198,7 @@ fn is_left_out_of_every_build(attribute: Node, source: &str) -> bool {
 mod tests {
     use super::*;
 
+    use crate::parse::parse_without_limits;
     use crate::{Rust, parse_source};
 
     #[test]
@@ -229,7 +230,7 @@ mod tests {
             .map(|i| format!(" else if x == {i} {{ {i} }}"))
             .collect();
         let source = format!("fn f(x: u32) -> u32 {{ if x == 0 {{ 0 }}{branches} else {{ 1 }} }}");
-        let file = parse_source(&Rust, "src/lib.rs".into(), source).unwrap();
+        let file = parse_without_limits(&Rust, "src/lib.rs", source);
         assert!(test_ranges(&file).is_empty());
     }
 }

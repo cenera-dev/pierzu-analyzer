@@ -29,14 +29,15 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
         &config.parsing.for_project(path, &config.ignore),
     )?;
     let analyzed = analyze_loaded(loaded, &config, None, |_| true);
-    for error in &analyzed.loaded.errors {
-        tell(&format!("warning: {error}"));
+    for skipped in analyzed.loaded.skipped() {
+        tell(&format!("warning: {skipped}"));
     }
     if analyzed.loaded.files.is_empty() {
-        return Err(format!(
-            "{}: no Rust or C++ files to analyze",
-            path.display()
-        ));
+        let why = match analyzed.loaded.over_limit.is_empty() {
+            true => "no Rust or C++ files to analyze",
+            false => "no Rust or C++ files to analyze under the safety limits",
+        };
+        return Err(format!("{}: {why}", path.display()));
     }
     Ok(analyzed)
 }

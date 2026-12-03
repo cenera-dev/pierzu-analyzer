@@ -68,7 +68,7 @@ ask first.
 
 ## 3. Read the JSON
 
-If `version` is not `13`, tell the user that this skill is for report version 13, and stop.
+If `version` is not `14`, tell the user that this skill is for report version 14, and stop.
 
 - Full report: `summary` (`score`, `files`, `findings`, `errors`, `warnings`, `info`, `suppressed`, `measured`,
   `configuration`, `export_macros`), `files[]` (`file`, `score`, `lines_of_code`, `code_lines`, `measured_lines`), `findings[]`,
@@ -78,8 +78,8 @@ If `version` is not `13`, tell the user that this skill is for report version 13
   macros that Pierzu found by itself and read as blank space.
 - Report of a change: `comparison` (`reference`, `base`, `new`, `worse`, `failing`, `information`,
   `files_in_git_lfs`), `findings[]` with `status` (`new` or `worse`) and `base_value`, `needs_human[]` (`kind`,
-  `file`, `line`, `message`), `measured` and `configuration` of the whole project after the change, and `export_macros` (those that the
-  commit in common defines).
+  `file`, `line`, `message`), `skipped` (files over a safety limit, not compared), `measured` and `configuration` of the
+  whole project after the change, and `export_macros` (those that the commit in common defines).
 - Each finding: `metric`, `file`, `line`, `unit`, `value`, `threshold`, `severity`, `message`, `hint`.
 
 ## 4. Report
@@ -95,7 +95,8 @@ link.
    - `measured.share` is below 100: Pierzu did not measure that share of the code lines. Give the share.
    - `configuration` is not empty: `pierzu.toml` switches metrics off, allows them in some files, or ignores files.
      Say which. The result does not cover them.
-   - `skipped` is not empty: Pierzu could not read those files. The result is not complete.
+   - `skipped` is not empty: Pierzu could not read those files, or they are over a safety limit (larger than 10 MB,
+     nested too deep, or too slow to parse). The result is not complete. Give each line.
    - `comparison.files_in_git_lfs` is above 0: Pierzu did not compare that number of files in Git LFS. Give the number.
    - There are `unreadable_code` findings: Pierzu did not measure that code. For a C++ export macro, the user can list
      it in `ignored_macros` in `pierzu.toml`.

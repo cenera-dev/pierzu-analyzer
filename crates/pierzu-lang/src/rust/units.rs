@@ -55,6 +55,25 @@ struct Names<'a> {
     source: &'a str,
 }
 
+/// The text of a type name before and after the type that is inside it.
+#[derive(Default)]
+struct Around {
+    before: String,
+    after: String,
+}
+
+impl Around {
+    fn wrap(&mut self, before: &str, after: &str) {
+        self.before.push_str(before);
+        self.after.insert_str(0, after);
+    }
+}
+
+enum InsideType<'tree> {
+    Next(Node<'tree>),
+    Innermost(String),
+}
+
 impl Names<'_> {
     /// `Parser` for an inherent impl, `<Parser as Display>` for a trait impl; generic arguments are dropped.
     fn impl_name(&self, node: Node) -> Option<String> {
@@ -68,44 +87,48 @@ impl Names<'_> {
     /// A type as written (paths like `super::X` are not resolved), without generic arguments or lifetimes:
     /// `Foo<T>` → `Foo`, `a::B<'a>` → `a::B`, `&mut Foo<T>` → `&mut Foo`, `dyn Shape` → `<dyn Shape>` (the
     /// form Rust paths use for it).
-    fn type_name(&self, node: Node) -> String {
-        let field = |name| node.child_by_field_name(name);
-        match node.kind() {
-            "generic_type" => {
-                field("type").map_or_else(|| self.text(node), |inner| self.type_name(inner))
+    ///
+    /// Written as a loop that goes into the type, not as a recursion: a type can be nested as deep as the nesting limit.
+    fn type_name(&self, mut node: Node) -> String {
+        let mut around = Around::default();
+        let innermost = loop {
+            match self.inside_type(node, &mut around) {
+                InsideType::Next(inner) => node = inner,
+                InsideType::Innermost(name) => break name,
             }
-            "scoped_type_identifier" | "scoped_identifier" => self.scoped_name(node),
-            "reference_type" => self.reference_name(node),
-            "dynamic_type" => match field("trait") {
-                Some(trait_type) => format!("<dyn {}>", self.type_name(trait_type)),
-                None => self.text(node),
-            },
-            "type_identifier" | "identifier" => self.identifier(node),
-            _ => self.text(node),
-        }
-    }
-
-    fn scoped_name(&self, node: Node) -> String {
-        let field = |name| node.child_by_field_name(name);
-        match (field("path"), field("name")) {
-            (Some(path), Some(name)) => {
-                format!("{}::{}", self.type_name(path), self.identifier(name))
-            }
-            (None, Some(name)) => self.identifier(name),
-            _ => self.text(node),
-        }
-    }
-
-    fn reference_name(&self, node: Node) -> String {
-        let mutable = if has_child(node, "mutable_specifier") {
-            "mut "
-        } else {
-            ""
         };
-        let inner = node
-            .child_by_field_name("type")
-            .map_or_else(String::new, |inner| self.type_name(inner));
-        format!("&{mutable}{inner}")
+        format!("{}{innermost}{}", around.before, around.after)
+    }
+
+    /// What `node` adds to the name around the type inside it.
+    fn inside_type<'tree>(&self, node: Node<'tree>, around: &mut Around) -> InsideType<'tree> {
+        let field = |name| node.child_by_field_name(name);
+        let inner = match node.kind() {
+            "generic_type" => field("type"),
+            "scoped_type_identifier" | "scoped_identifier" => {
+                return match (field("path"), field("name")) {
+                    (Some(path), Some(name)) => {
+                        around.wrap("", &format!("::{}", self.identifier(name)));
+                        InsideType::Next(path)
+                    }
+                    (None, Some(name)) => InsideType::Innermost(self.identifier(name)),
+                    _ => InsideType::Innermost(self.text(node)),
+                };
+            }
+            "reference_type" => {
+                let mutable = has_child(node, "mutable_specifier");
+                around.wrap(if mutable { "&mut " } else { "&" }, "");
+                let inner = field("type");
+                return inner
+                    .map_or_else(|| InsideType::Innermost(String::new()), InsideType::Next);
+            }
+            "dynamic_type" => field("trait").inspect(|_| around.wrap("<dyn ", ">")),
+            "type_identifier" | "identifier" => {
+                return InsideType::Innermost(self.identifier(node));
+            }
+            _ => None,
+        };
+        inner.map_or_else(|| InsideType::Innermost(self.text(node)), InsideType::Next)
     }
 
     /// A name without its raw-identifier prefix (`r#match` → `match`), so `#` only ever starts a `#N` suffix.
@@ -227,7 +250,13 @@ mod tests {
             "{ ".repeat(depth),
             "} ".repeat(depth)
         );
-        assert_eq!(names(&source), ["crate::outer", "crate::outer::inner"]);
+        let file = crate::parse::parse_without_limits(&Rust, "src/lib.rs", source)
+            .with_name_path(PathBuf::from("src/lib.rs"));
+        let names: Vec<String> = function_units(&file)
+            .into_iter()
+            .map(|unit| unit.name)
+            .collect();
+        assert_eq!(names, ["crate::outer", "crate::outer::inner"]);
     }
 
     #[test]

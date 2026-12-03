@@ -3,8 +3,10 @@
 mod analysis;
 mod changed_since;
 mod check;
+mod left_out;
 mod marks;
 mod no_longer_analyzed;
+mod paths_on_disk;
 mod weakened_tests;
 
 use check::Outcome;

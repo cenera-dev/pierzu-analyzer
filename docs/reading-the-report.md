@@ -179,7 +179,7 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 13,
+  "version": 14,
   "tool_version": "0.2.0",
   "summary": {
     "files": 3,
@@ -262,12 +262,12 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `13` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `14` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
 | `files` | array | Every analyzed file (also files with health 100). |
-| `skipped` | array of strings | Files or folders that Pierzu could not read. When it is not empty, the result is not complete. |
+| `skipped` | array of strings | Files or folders that Pierzu could not read, and files over a [safety limit](known-limits.md#safety-limits). When it is not empty, the result is not complete. |
 
 ### `summary`
 
@@ -278,7 +278,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `errors`, `warnings`, `info` | The number of findings for each severity. |
 | `suppressed` | The number of findings that `// pierzu-ignore` comments suppressed. |
 | `score` | The project health, 1 to 100. |
-| `measured.lines` | The code lines of the analyzed files, test code included, and of the files that Pierzu could not read or parse. |
+| `measured.lines` | The code lines of the analyzed files, test code included, and of the files that Pierzu could not read or parse or that are over a safety limit. |
 | `measured.measured_lines` | The code lines that Pierzu measured. |
 | `measured.share` | `measured_lines` as a percent of `lines`, rounded down to one decimal. |
 | `configuration.switched_off` | The metrics that `pierzu.toml` switches off. |
@@ -327,6 +327,7 @@ same fields as in `summary`, for the whole project after the change. Pierzu find
 | `comparison.failing` | The number of those findings that give exit code `1`: severity `Warning` or `Error`, and more `unreadable_code` outside test files. |
 | `comparison.information` | The number of the other findings, with severity `Info`. They do not fail. |
 | `comparison.files_in_git_lfs` | The number of files in Git LFS that Pierzu did not compare. It is `0` when there are none. |
+| `skipped` | The files over a [safety limit](known-limits.md#safety-limits) that Pierzu did not compare, one message each, for example `"src/tables.cpp: larger than 10 MB, not compared"`. It is empty when there are none. |
 | `findings[].status` | `"new"` or `"worse"`. |
 | `findings[].base_value` | The value before the change, or `null` for a new finding or when there is no single value. |
 | `needs_human[].kind` | What the change does, for example `pierzu_ignore`. [Checking a change](checking-a-change.md#changes-that-a-person-must-look-at) lists the kinds. |

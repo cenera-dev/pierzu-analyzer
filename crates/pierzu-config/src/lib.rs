@@ -97,7 +97,10 @@ impl Config {
             .map_err(|error| format!("`ignored_macros` in [cpp]: {error}"))?;
         Ok(Self {
             ignore: PathPatterns::new(dir, &file.ignore)?,
-            parsing: ParseSettings { ignored_macros },
+            parsing: ParseSettings {
+                ignored_macros,
+                ..ParseSettings::default()
+            },
             metrics: settings,
         })
     }

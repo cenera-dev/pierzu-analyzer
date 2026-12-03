@@ -422,6 +422,104 @@ fn files_in_lfs_are_left_out_of_both_sides_and_counted() {
     left_out("2 files");
 }
 
+/// A function nested deeper than the safety limit allows.
+fn too_deep(name: &str) -> String {
+    format!(
+        "fn {name}() {{ {}0{} }}\n",
+        "(".repeat(1000),
+        ")".repeat(1000)
+    )
+}
+
+const TOO_DEEP: &str = "a.rs: nested more than 1,000 levels deep, not compared\n";
+
+#[test]
+fn a_file_over_a_limit_in_the_base_is_left_out_of_both_sides_and_named() {
+    let sandbox = Sandbox::new(&[("a.rs", &too_deep("f")), ("b.rs", "fn g() {}\n")]);
+    let left_out = || {
+        let output = sandbox.check(&["--changed-since", "main"]);
+        assert!(stdout(&output).contains(TOO_DEEP), "{output:?}");
+        assert!(!stderr(&output).contains("a.rs"), "{output:?}");
+        results(&output).0
+    };
+    assert_eq!(left_out(), 0, "the same");
+    sandbox.write(
+        "a.rs",
+        &format!("{}{}", too_deep("f"), function("h", COMPLEX)),
+    );
+    assert_eq!(left_out(), 0, "deeper still, with a finding");
+    sandbox.write("a.rs", &function("h", COMPLEX));
+    assert_eq!(left_out(), 0, "readable now, with a finding");
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["skipped"], serde_json::json!([TOO_DEEP.trim_end()]));
+}
+
+#[test]
+fn a_file_in_lfs_over_a_limit_is_counted_as_in_lfs() {
+    let sandbox = Sandbox::new(&[("a.rs", LFS_POINTER), ("b.rs", "fn g() {}\n")]);
+    sandbox.write("a.rs", &too_deep("f"));
+    let output = sandbox.check(&["--changed-since", "main"]);
+    let text = stdout(&output);
+    assert!(
+        text.contains("1 file in Git LFS not compared\n"),
+        "{output:?}"
+    );
+    assert!(!text.contains("levels deep"), "{output:?}");
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+}
+
+#[test]
+fn a_file_of_another_repository_over_a_limit_is_not_named_nor_counted() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    let nested = Sandbox::new(&[("lib.rs", &too_deep("g"))]);
+    let vendor = sandbox.path().join("vendor");
+    std::fs::rename(nested.path(), &vendor).unwrap();
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    std::fs::rename(&vendor, nested.path()).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["skipped"], serde_json::json!([]));
+    assert_eq!(report["measured"]["share"], 100.0);
+}
+
+#[test]
+fn code_with_findings_that_goes_over_a_limit_needs_a_human() {
+    let sandbox = Sandbox::new(&[("a.rs", &function("f", COMPLEX)), ("b.rs", "fn g() {}\n")]);
+    sandbox.write(
+        "a.rs",
+        &format!("{}{}", function("f", COMPLEX), too_deep("h")),
+    );
+    let output = sandbox.check(&["--changed-since", "main"]);
+    let text = stdout(&output);
+    let for_a_human = "a.rs: needs a human: nested more than 1,000 levels deep now, so it is not analyzed any more\n";
+    assert!(text.contains(for_a_human), "{output:?}");
+    assert!(text.contains(TOO_DEEP), "{output:?}");
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    sandbox.write("b.rs", &format!("fn g() {{}}\n{}", too_deep("h")));
+    assert_eq!(
+        needs_human(&sandbox),
+        (3, vec!["a.rs".to_owned(), "b.rs".to_owned()]),
+        "without findings in the base too: its tests can be gone"
+    );
+}
+
+#[test]
+fn a_change_whose_only_file_goes_over_a_limit_measures_nothing() {
+    let sandbox = Sandbox::new(&[("a.rs", "fn f() {}\n")]);
+    sandbox.write("a.rs", &too_deep("f"));
+    let output = sandbox.check(&["--changed-since", "main", "--min-coverage", "90"]);
+    assert!(
+        stderr(&output).contains("below the minimum 90"),
+        "{output:?}"
+    );
+    let output = pierzu_in(sandbox.path(), &["check", "a.rs"]);
+    assert_error(
+        &output,
+        "a.rs: no Rust or C++ files to analyze under the safety limits",
+    );
+}
+
 #[test]
 fn a_folder_of_files_in_lfs_is_still_code_of_the_project() {
     let sandbox = Sandbox::new(&[("assets/a.rs", LFS_POINTER), ("b.rs", "fn f() {}\n")]);
@@ -1009,7 +1107,7 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
     assert_eq!(output.status.code(), Some(1));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["version"], 13);
+    assert_eq!(report["version"], 14);
     assert_eq!(report["export_macros"], serde_json::json!([]));
     let comparison = &report["comparison"];
     assert_eq!(comparison["reference"], "main");

@@ -3,7 +3,7 @@ use pierzu_core::{FileHealth, Finding, Regression, Status};
 use serde::Serialize;
 
 /// The version of the JSON report. Any change to the shape or to the metric names bumps it (the output is an API for agents and CI).
-const JSON_VERSION: u32 = 13;
+const JSON_VERSION: u32 = 14;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -117,6 +117,8 @@ struct ComparedOutput<'a> {
     findings: Vec<ComparedFinding<'a>>,
     /// Changes that a person has to look at.
     needs_human: &'a [NeedsHuman],
+    /// Files over a safety limit, left out of the comparison.
+    skipped: &'a [String],
     measured: JsonMeasured,
     configuration: &'a ConfigurationEffect,
     export_macros: &'a [String],
@@ -182,6 +184,7 @@ pub fn comparison_json(report: &ComparedReport) -> serde_json::Result<String> {
         },
         findings: regressions.iter().map(ComparedFinding::from).collect(),
         needs_human: report.needs_human,
+        skipped: report.not_compared,
         measured: JsonMeasured::from(report.measured),
         configuration: report.configuration,
         export_macros: report.export_macros,
@@ -235,10 +238,10 @@ mod tests {
     #[test]
     fn a_comparison_has_the_status_and_the_value_in_the_base() {
         let report = sample::comparison(&[], 0);
-        let expected = "{\n  \"version\": 13,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
+        let expected = "{\n  \"version\": 14,\n  \"tool_version\": \"0.0.0-test\",\n  \"comparison\": {\n    \"reference\": \"main\",\n    \
                         \"base\": \"0123456789abcdef\",\n    \"new\": 0,\n    \"worse\": 0,\n    \"failing\": 0,\n    \"information\": 0,\n    \
                         \"files_in_git_lfs\": 0\n  },\n  \
-                        \"findings\": [],\n  \"needs_human\": [],\n  \"measured\": {\n    \"lines\": 210,\n    \
+                        \"findings\": [],\n  \"needs_human\": [],\n  \"skipped\": [],\n  \"measured\": {\n    \"lines\": 210,\n    \
                         \"measured_lines\": 210,\n    \"share\": 100.0\n  },\n  \"configuration\": {\n    \
                         \"switched_off\": [],\n    \"allowed_in_some_files\": [],\n    \"ignored\": 0\n  },\n  \"export_macros\": []\n}\n";
         assert_eq!(comparison_json(&report).unwrap(), expected);

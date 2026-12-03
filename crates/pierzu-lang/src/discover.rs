@@ -1,7 +1,8 @@
+use crate::limits::read_start;
+use crate::parse::{decode, read_source_shown_as};
 use crate::paths::{Location, locate};
 use crate::{
-    Language, ParseError, ParseSettings, PathPatterns, language_for_path, parse_source_with,
-    read_source,
+    Language, Limits, ParseError, ParseSettings, PathPatterns, language_for_path, parse_source_with,
 };
 use ignore::{DirEntry, Walk, WalkBuilder};
 use pierzu_core::{ParsedFile, RepoPath};
@@ -24,14 +25,25 @@ pub struct SourceFile {
 
 impl SourceFile {
     /// The file's text, or `None` when it is generated (see [`is_generated`]): generated files are never analyzed.
-    pub fn read(&self) -> Result<Option<String>, ParseError> {
-        let source = read_source(&self.path)?;
-        Ok((!is_generated(&source)).then_some(source))
+    /// A file larger than the limit is not read, only its start, which tells whether it is generated; it is named by its
+    /// `repo_path`.
+    pub fn read(&self, limits: &Limits) -> Result<Option<String>, ParseError> {
+        let shown = Path::new(self.repo_path.as_str());
+        match read_source_shown_as(&self.path, shown, limits) {
+            Ok(source) => Ok((!is_generated(&source)).then_some(source)),
+            Err(ParseError::OverLimit { .. }) if self.starts_as_generated() => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn starts_as_generated(&self) -> bool {
+        const START: u64 = 1024 * 1024;
+        read_start(&self.path, START).is_ok_and(|start| is_generated(&decode(start)))
     }
 
     /// `None` when the file is generated.
     pub fn parse(&self, settings: &ParseSettings) -> Result<Option<ParsedFile>, ParseError> {
-        let Some(source) = self.read()? else {
+        let Some(source) = self.read(&settings.limits)? else {
             return Ok(None);
         };
         let file = parse_source_with(
