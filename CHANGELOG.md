@@ -104,7 +104,7 @@ Pierzu reads more valid C++ code. Each of these was a parse error before:
 - functions that return an array;
 - pointers to members;
 - small standard forms, for example bit-fields with a value and operators called by name;
-- an attribute on an enum, and the `extern "C"` guard of a C header;
+- an attribute on an enum or before `friend`, and the `extern "C"` guard of a C header;
 - an explicit instantiation declaration with `extern`;
 - a pack expansion of values in braces;
 - a declaration or a type as the argument of a macro;

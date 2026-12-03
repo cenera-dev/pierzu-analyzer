@@ -263,8 +263,13 @@ impl<'a> Code<'a> {
 
     /// The tokens of the form at `at`; the comments between them are no part of it.
     fn form_at(&self, at: usize, first: usize) -> Option<Range<usize>> {
-        if self.are(at, ['[', '[']) && self.follows_enum_key(at, first) {
-            return Some(at..self.end_of_attribute(at)? + 1);
+        if self.are(at, ['[', '[']) && !self.follows_attribute(at) {
+            let mut end = self.end_of_attribute(at)?;
+            while self.are(end + 1, ['[', '[']) {
+                end = self.end_of_attribute(end + 1)?;
+            }
+            let is_read_without_it = self.follows_enum_key(at, first) || self.precedes_friend(end);
+            return is_read_without_it.then_some(at..end + 1);
         }
         if self.are(at, [':', ':', '*']) && self.touch(at) {
             let start = self.start_of_qualifier(at, first)?;
@@ -288,6 +293,16 @@ impl<'a> Code<'a> {
             before(back).is_some_and(|token| self.is_word(token, words))
         };
         is_word(1, &["enum"]) || (is_word(1, &["class", "struct"]) && is_word(2, &["enum"]))
+    }
+
+    /// A list of attributes in a row is one form, from the first.
+    fn follows_attribute(&self, at: usize) -> bool {
+        at.checked_sub(1).is_some_and(|before| self.is(before, ']'))
+    }
+
+    /// `friend` just after the attributes that end at `end`, where the grammar takes none.
+    fn precedes_friend(&self, end: usize) -> bool {
+        self.is_word(end + 1, &["friend"])
     }
 
     /// The second `]` of the `]]` that closes the attribute opened at `at`; none past a statement or far away.
@@ -485,8 +500,8 @@ impl<'a> Code<'a> {
     }
 
     fn is_word(&self, at: usize, words: &[&str]) -> bool {
-        match &self.tokens[at].0 {
-            Token::Identifier(word) => words.contains(&&self.source[word.clone()]),
+        match self.tokens.get(at) {
+            Some((Token::Identifier(word), _)) => words.contains(&&self.source[word.clone()]),
             _ => false,
         }
     }
@@ -696,6 +711,34 @@ mod tests {
         }
         let attribute_elsewhere = "class [[nodiscard]] Expected {};\nint a[[] { return 1; }()];";
         assert_eq!(parse(attribute_elsewhere).source(), attribute_elsewhere);
+    }
+
+    #[test]
+    fn an_attribute_before_friend_is_read() {
+        for (source, blanked) in [
+            (
+                "struct T {\n  [[deprecated]] friend std::ostream& operator<<(std::ostream& os, const T&) { return os; }\n};",
+                "struct T {\n  ______________ friend std::ostream& operator<<(std::ostream& os, const T&) { return os; }\n};",
+            ),
+            (
+                "struct U {\n  [[nodiscard, deprecated(\"x\")]] friend int f(U) { return 1; }\n};",
+                "struct U {\n  ______________________________ friend int f(U) { return 1; }\n};",
+            ),
+            (
+                "struct W {\n  [[nodiscard]] [[deprecated]] friend int f(W) { return 1; }\n};",
+                "struct W {\n  ____________________________ friend int f(W) { return 1; }\n};",
+            ),
+        ] {
+            assert_read(source, blanked);
+            let functions = Cpp.function_units(&parse(source));
+            assert_eq!(functions.len(), 1, "{source}");
+        }
+        let friend_without_error =
+            "struct V {\n  friend int g(V) { return 2; }\n};\n[[nodiscard]] int h();";
+        assert_eq!(parse(friend_without_error).source(), friend_without_error);
+        for unfinished in ["[[nodiscard]]", "int f(\n[[nodiscard]] [[deprecated]]"] {
+            assert_eq!(parse(unfinished).source(), unfinished);
+        }
     }
 
     #[test]
