@@ -110,6 +110,10 @@ impl Syntax for CppSyntax {
         }
     }
 
+    fn declares_local(&self, name: Node, _source: &str) -> bool {
+        name.kind() == "identifier" && is_declared_name(name)
+    }
+
     fn is_recursive_call(
         &self,
         _function: Node,
@@ -241,6 +245,33 @@ impl Syntax for CppSyntax {
         }
         Some(declaration)
     }
+}
+
+/// The name in the declarator of a parameter, a variable or a structured binding: not an array size, an initial value,
+/// a field or a function that a block declares.
+fn is_declared_name(name: Node) -> bool {
+    let mut child = name;
+    while let Some(parent) = child.parent() {
+        let is_declarator = || {
+            let mut cursor = parent.walk();
+            let mut declarators = parent.children_by_field_name("declarator", &mut cursor);
+            declarators.any(|declarator| declarator == child)
+        };
+        match parent.kind() {
+            "parameter_declaration"
+            | "optional_parameter_declaration"
+            | "declaration"
+            | "for_range_loop" => return is_declarator(),
+            "reference_declarator"
+            | "parenthesized_declarator"
+            | "structured_binding_declarator" => {}
+            "function_declarator" if child.kind() == "parenthesized_declarator" => {}
+            "pointer_declarator" | "array_declarator" | "init_declarator" if is_declarator() => {}
+            _ => return false,
+        }
+        child = parent;
+    }
+    false
 }
 
 /// A `case` with a value belongs to the nearest `switch` around it, wherever it sits in that switch's body.

@@ -1,7 +1,8 @@
 //! Reimplemented helpers: a function that a change adds although its base has one that is nearly the same. Functions
-//! are compared by the shingles of five tokens of their bodies, with names and literals replaced as for renamed clones
-//! except the names of the called functions, so the measure is the share of the shingles that both have: two functions
-//! of the same shape that call other functions do other work. Only a comparison with a base reports it.
+//! are compared by the shingles of five tokens of their bodies, with literals and the names of parameters and locals
+//! replaced as for renamed clones, so the measure is the share of the shingles that both have. Every other name is
+//! compared as written: two functions of the same shape that call other functions, or map the values of other enums,
+//! do other work. Only a comparison with a base reports it.
 
 use crate::clones::{self, blanked_in, within};
 use crate::fake_implementations::may_override_unseen;
@@ -10,7 +11,9 @@ use pierzu_core::{
     AnalyzedFile, Ctx, Finding, Metric, RepoPath, Scope, Severity, Unit, UnitKind, new_functions,
     shared_parts, without_number,
 };
-use pierzu_lang::{Language, Stream, Token, called_name_starts, file_tokens, language_named};
+use pierzu_lang::{
+    Language, Placeholder, Stream, Token, file_tokens, language_named, renamable_name_starts,
+};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -210,11 +213,14 @@ impl<'a> Body<'a> {
             return None;
         }
         let own_path: Vec<&str> = without_number(&unit.name).split("::").collect();
-        let called = called_name_starts(language, file.node(unit), &own_path, parsed.source());
+        let renamable =
+            renamable_name_starts(language, file.node(unit), &own_path, parsed.source());
         let hashes: Vec<u64> = tokens
             .iter()
             .map(|token| {
-                let stream = if called.contains(&token.start) {
+                let is_kept_name = token.placeholder == Some(Placeholder::Name)
+                    && !renamable.contains(&token.start);
+                let stream = if is_kept_name {
                     Stream::Exact
                 } else {
                     Stream::Normalized
@@ -687,5 +693,87 @@ unsigned long {name}(Object& object) {{
             method("B").replace("sum + sum / 10", "sum - sum / 10")
         );
         assert!(messages(&Cpp, &[("a.cpp", &base)], &[("a.cpp", &change)]).is_empty());
+    }
+
+    const TO_COLOR_FORMAT: &str = "pub fn to_color_format(format: VkFormat) -> ColorFormat {
+    match format {
+        VkFormat::B8g8r8a8Unorm => ColorFormat::Bgra8,
+        VkFormat::R8g8b8a8Unorm => ColorFormat::Rgba8,
+        VkFormat::B8g8r8a8Srgb => ColorFormat::Bgra8Srgb,
+        VkFormat::R8g8b8a8Srgb => ColorFormat::Rgba8Srgb,
+        _ => ColorFormat::Unknown,
+    }
+}
+";
+
+    const BUILTIN_PAIR: &str = "pub fn builtin_pair(set: ShaderSet) -> ShaderPair {
+    match set {
+        ShaderSet::Flat => ShaderPair::FlatColor,
+        ShaderSet::Textured => ShaderPair::Texture,
+        ShaderSet::Lit => ShaderPair::Lighting,
+        ShaderSet::Shadow => ShaderPair::ShadowMap,
+        _ => ShaderPair::Fallback,
+    }
+}
+";
+
+    const CPP_TO_COLOR_FORMAT: &str = "ColorFormat to_color_format(VkFormat format) {
+    switch (format) {
+    case VK_FORMAT_B8G8R8A8_UNORM: return ColorFormat::Bgra8;
+    case VK_FORMAT_R8G8B8A8_UNORM: return ColorFormat::Rgba8;
+    case VK_FORMAT_B8G8R8A8_SRGB: return ColorFormat::Bgra8Srgb;
+    case VK_FORMAT_R8G8B8A8_SRGB: return ColorFormat::Rgba8Srgb;
+    default: return ColorFormat::Unknown;
+    }
+}
+";
+
+    const CPP_BUILTIN_PAIR: &str = "ShaderPair builtin_pair(ShaderSet set) {
+    switch (set) {
+    case SHADER_SET_FLAT: return ShaderPair::FlatColor;
+    case SHADER_SET_TEXTURED: return ShaderPair::Texture;
+    case SHADER_SET_LIT: return ShaderPair::Lighting;
+    case SHADER_SET_SHADOW: return ShaderPair::ShadowMap;
+    default: return ShaderPair::Fallback;
+    }
+}
+";
+
+    #[test]
+    fn mapping_switches_over_different_enums_are_not_copies() {
+        let change = format!("{TO_COLOR_FORMAT}{BUILTIN_PAIR}");
+        assert!(rust(TO_COLOR_FORMAT, &change).is_empty());
+        let change = format!("{CPP_TO_COLOR_FORMAT}{CPP_BUILTIN_PAIR}");
+        let found = messages(
+            &Cpp,
+            &[("a.cpp", CPP_TO_COLOR_FORMAT)],
+            &[("a.cpp", &change)],
+        );
+        assert!(found.is_empty(), "{found:?}");
+    }
+
+    /// `total` with other names for its parameters and locals, and one operator changed.
+    fn with_renamed_locals(source: &str) -> String {
+        source
+            .replace("items", "entries")
+            .replace("discount", "rebate")
+            .replace("sum", "amount")
+            .replace("item", "entry")
+            .replace("floor", "minimum")
+            .replace("amount + amount / 10", "amount - amount / 10")
+    }
+
+    #[test]
+    fn a_copy_that_renames_only_its_locals_and_parameters_is_reported() {
+        let renamed = with_renamed_locals(&named(TOTAL, "total_minus_tax"));
+        let found = rust(TOTAL, &format!("{TOTAL}\n{renamed}"));
+        assert_eq!(found.len(), 1, "{found:?}");
+        let copy = with_renamed_locals(&CPP_TOTAL.replace("total(", "total_minus_tax("));
+        let found = messages(
+            &Cpp,
+            &[("a.cpp", CPP_TOTAL)],
+            &[("a.cpp", CPP_TOTAL), ("b.cpp", &copy)],
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
     }
 }

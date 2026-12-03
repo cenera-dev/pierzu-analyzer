@@ -81,6 +81,12 @@ pub trait Syntax: Send + Sync {
     /// The name that `node` calls when it is a call: `f` in `f(..)`, `a::f(..)`, `x.f(..)` and `f::<T>(..)`.
     fn called_name<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>>;
 
+    /// Whether `name` is a name that a function gives to a parameter or a local: Rust a name in the pattern of a
+    /// parameter, `let`, `for`, closure, `if let`, `while let` or match arm, except one that starts with a capital
+    /// letter (a constant or an enum variant); C++ the declared name of a parameter, a lambda or `catch` parameter, a
+    /// local variable or a structured binding.
+    fn declares_local(&self, name: Node, source: &str) -> bool;
+
     /// Whether `node` calls `function` itself. `own_path` is the function's qualified unit name split at `::`
     /// (`["geo", "Rect", "area"]`). Rust: `f(..)` in a free function, `Self::f(..)` or `self.f(..)` in a method.
     /// C++: `f(..)`, `this->f(..)`, or a call whose written scope ends the function's own (`Rect::f(..)`).

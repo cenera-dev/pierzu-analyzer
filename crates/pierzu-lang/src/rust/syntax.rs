@@ -105,6 +105,16 @@ impl Syntax for RustSyntax {
         }
     }
 
+    fn declares_local(&self, name: Node, source: &str) -> bool {
+        let is_constant = || {
+            let text = source.get(name.byte_range()).unwrap_or_default();
+            text.starts_with(|c: char| c.is_uppercase())
+        };
+        matches!(name.kind(), "identifier" | "shorthand_field_identifier")
+            && is_in_binding_pattern(name)
+            && !is_constant()
+    }
+
     fn is_recursive_call(
         &self,
         function: Node,
@@ -172,6 +182,35 @@ impl Syntax for RustSyntax {
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "block"
     }
+}
+
+/// Inside the patterns that bind names, up to the parameter, `let`, `for`, closure, condition or match arm that holds
+/// them: not the path of a tuple struct or struct pattern, a range bound or the guard of an arm.
+fn is_in_binding_pattern(name: Node) -> bool {
+    let mut child = name;
+    while let Some(parent) = child.parent() {
+        let is_field = |field: &str| parent.child_by_field_name(field) == Some(child);
+        match parent.kind() {
+            "parameter" | "let_declaration" | "for_expression" | "let_condition" => {
+                return is_field("pattern");
+            }
+            "closure_parameters" => return true,
+            "match_pattern" => return !is_field("condition"),
+            "tuple_struct_pattern" | "struct_pattern" if is_field("type") => return false,
+            "tuple_pattern"
+            | "tuple_struct_pattern"
+            | "struct_pattern"
+            | "field_pattern"
+            | "ref_pattern"
+            | "mut_pattern"
+            | "reference_pattern"
+            | "slice_pattern"
+            | "or_pattern"
+            | "captured_pattern" => child = parent,
+            _ => return false,
+        }
+    }
+    false
 }
 
 fn has_two_arms(match_block: Node) -> bool {

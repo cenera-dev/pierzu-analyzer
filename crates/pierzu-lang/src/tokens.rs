@@ -104,20 +104,42 @@ pub fn file_tokens<'a>(language: &dyn Language, file: &'a ParsedFile) -> Vec<Tok
     tokens
 }
 
-/// Where the names that the calls inside `function` call start, the byte offsets of their tokens; not those of the
-/// calls of `function` itself. `own_path` is its qualified name split at `::`, `source` the file's text.
-pub fn called_name_starts(
+/// Where the names that a copy of `function` can rename and still do the same work start, the byte offsets of their
+/// tokens: each use of a name that it gives to a parameter or a local, and the calls of `function` itself. `own_path` is
+/// its qualified name split at `::`, `source` the file's text.
+pub fn renamable_name_starts(
     language: &dyn Language,
     function: Node,
     own_path: &[&str],
     source: &str,
 ) -> HashSet<usize> {
     let syntax = language.syntax();
-    descendants(function)
-        .filter(|&node| !syntax.is_recursive_call(function, own_path, node, source))
-        .filter_map(|node| syntax.called_name(node))
-        .map(|name| name.start_byte())
-        .collect()
+    let (mut local_kinds, mut locals) = (HashSet::new(), HashSet::new());
+    let mut called = HashSet::new();
+    let mut own_calls = HashSet::new();
+    let mut leaves = Vec::new();
+    for node in descendants(function) {
+        if syntax.declares_local(node, source) {
+            local_kinds.insert(node.kind());
+            locals.insert(text(node, source));
+        }
+        if let Some(name) = syntax.called_name(node) {
+            match syntax.is_recursive_call(function, own_path, node, source) {
+                true => own_calls.insert(name.start_byte()),
+                false => called.insert(name.start_byte()),
+            };
+        }
+        if node.child_count() == 0 {
+            leaves.push(node);
+        }
+    }
+    let is_use = |leaf: &Node| {
+        local_kinds.contains(leaf.kind())
+            && !called.contains(&leaf.start_byte())
+            && locals.contains(text(*leaf, source))
+    };
+    let uses = leaves.iter().filter(|leaf| is_use(leaf));
+    uses.map(Node::start_byte).chain(own_calls).collect()
 }
 
 fn text<'a>(node: Node, source: &'a str) -> &'a str {
@@ -147,13 +169,17 @@ mod tests {
     use super::*;
     use crate::{Cpp, Rust, parse_source};
 
-    fn called_names(language: &dyn Language, source: &str) -> Vec<String> {
+    fn sorted_renamable_starts(language: &dyn Language, source: &str) -> Vec<usize> {
         let file = parse_source(language, "sample".into(), source.to_string()).unwrap();
-        let root = file.tree().root_node();
-        let mut starts: Vec<usize> = called_name_starts(language, root, &[], source)
+        let function = file.tree().root_node().child(0).unwrap();
+        let mut starts: Vec<usize> = renamable_name_starts(language, function, &["f"], source)
             .into_iter()
             .collect();
         starts.sort_unstable();
+        starts
+    }
+
+    fn distinct_renamable_names(language: &dyn Language, source: &str) -> Vec<String> {
         let word = |start: usize| {
             source[start..]
                 .split(|c: char| !(c.is_alphanumeric() || c == '_'))
@@ -161,24 +187,61 @@ mod tests {
                 .unwrap()
                 .to_owned()
         };
-        starts.into_iter().map(word).collect()
+        let mut seen = HashSet::new();
+        let names = sorted_renamable_starts(language, source)
+            .into_iter()
+            .map(word);
+        names.filter(|name| seen.insert(name.clone())).collect()
     }
 
     #[test]
-    fn called_names_are_the_last_names_of_the_callees() {
+    fn rust_parameters_locals_and_own_calls_are_renamable() {
+        let source = "fn f(a: u32, (b, c): (u8, u8), S { x, y: z }: S, mut w: &mut u8) {
+            let mut d = a; let (e, ref g) = h; for i in j {} let k = |l, m: u8| l + m;
+            if let Some(n) = o {} match p { Some(q) => {}, None => {}, Color::Red => {}, r @ 1..=2 if r > s => {} }
+            while let Ok(t) = u {} x.y(); f(z); other(w);
+        }";
         assert_eq!(
-            called_names(
-                &Rust,
-                "fn f(x: X) { a(); m::b(); x.c(); d::<u8>(); x.e::<u8>(); g; }"
-            ),
-            ["a", "b", "c", "d", "e"]
+            distinct_renamable_names(&Rust, source),
+            [
+                "a", "b", "c", "x", "z", "w", "d", "e", "g", "i", "k", "l", "m", "n", "q", "r",
+                "t", "f"
+            ]
         );
+    }
+
+    #[test]
+    fn fields_and_calls_named_like_a_local_are_not_renamable() {
+        let rust = "fn f(&self, S { pos }: S) -> u32 { let width = self.width(); let len = len(); \
+                    width * len + S { width }.width + pos - 1 }";
+        let at = |source: &str, part: &str| source.find(part).unwrap();
+        let rust_uses = [
+            "pos }", "width = ", "len = ", "width * ", "len + ", "width }", "pos - ",
+        ]
+        .map(|part| at(rust, part));
+        assert_eq!(sorted_renamable_starts(&Rust, rust), rust_uses);
+        let cpp = "void f(Point& p, int x) { void helper(int); helper(x); p.x = x; }";
+        let cpp_uses = ["p, ", "x) {", "x);", "p.x", "x; }"].map(|part| at(cpp, part));
         assert_eq!(
-            called_names(
-                &Cpp,
-                "void f(X x) { a(); m::b(); x.c(); d<int>(); x.template e<int>(); g; }"
-            ),
-            ["a", "b", "c", "d", "e"]
+            sorted_renamable_starts(&Cpp, cpp),
+            cpp_uses,
+            "not the field `x` nor the declared `helper`"
+        );
+    }
+
+    #[test]
+    fn cpp_parameters_locals_and_own_calls_are_renamable() {
+        let source = "int f(int a, const std::vector<int>& b, int* c, int d[N], int (*e)(int)) {
+            int g = 0, *h = nullptr; auto& [i, j] = pair; for (int k : b) {} for (int l = 0; l < M; ++l) {}
+            auto m = [&](int n) { return n; }; try {} catch (const std::exception& o) {} if (int p = 1) {}
+            switch (x) { case Color::Red: return f(a); } Foo q(1), r{W}; s.t = u; return other(g);
+        }";
+        assert_eq!(
+            distinct_renamable_names(&Cpp, source),
+            [
+                "a", "b", "c", "d", "e", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "f",
+                "q", "r"
+            ]
         );
     }
 

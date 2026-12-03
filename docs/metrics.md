@@ -476,9 +476,12 @@ measured 100% of the code lines
 The finding points at the name of the new function. The message names the old function and the place where it is
 now. The exit code is `0`: an `Info` does not fail the check.
 
-**How Pierzu compares two functions:** Pierzu replaces the names and the literal values in the bodies, as for
-`renamed_clones`. Pierzu keeps the names of the functions that the bodies call, except a call of the function itself.
-So two functions with the same shape that call different functions are less similar. Then Pierzu takes each run of
+**How Pierzu compares two functions:** Pierzu replaces the literal values in the bodies, as for `renamed_clones`. It
+replaces only the names of parameters and local variables, and the name of a call of the function itself. It keeps
+all other names as you write them: types, enum values, fields, namespaces and the functions that the bodies call. So
+two functions with the same shape that call different functions, or that map the values of different enums, are less
+similar. Example: a `switch` that maps `VkFormat` values to `ColorFormat` values is not a copy of a `switch` that maps
+`ShaderSet` values to shader pairs. Then Pierzu takes each run of
 5 tokens in a row. The similarity is the number of runs that both bodies
 have, divided by the number of runs that one or both bodies have.
 

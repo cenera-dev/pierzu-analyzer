@@ -40,5 +40,5 @@ pub use syntax::{
     BooleanOperator, ConstDeclaration, Construct, ConstructKind, Placeholder, Syntax, TokenRole,
 };
 pub use test_assertions::TestWithoutAssertion;
-pub use tokens::{Stream, Token, called_name_starts, file_tokens, tokens};
+pub use tokens::{Stream, Token, file_tokens, renamable_name_starts, tokens};
 pub use walk::next_outside_subtree;
