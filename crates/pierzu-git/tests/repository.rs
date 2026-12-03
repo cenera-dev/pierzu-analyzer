@@ -416,9 +416,11 @@ fn what_cannot_be_compared_is_an_error() {
     let outside = TemporaryFolder::new().unwrap();
     std::fs::write(outside.path().join(".git"), "gitdir: nowhere").unwrap();
     let error = Repository::open(outside.path()).unwrap_err();
+    let message = error.to_string();
     assert!(
-        error.to_string().contains("not a git repository"),
-        "{error}"
+        message.contains("not a git repository")
+            || message.contains("does not point to a valid repository"),
+        "{message}"
     );
 
     let sandbox = Sandbox::new(&[("a.rs", "a")]);

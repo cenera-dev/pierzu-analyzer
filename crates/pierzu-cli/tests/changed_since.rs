@@ -777,7 +777,7 @@ fn lock(path: &Path) -> std::fs::File {
 fn lock(path: &Path) -> std::fs::File {
     use std::os::unix::fs::PermissionsExt;
     let file = std::fs::File::open(path).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0)).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
     file
 }
 
