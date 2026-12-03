@@ -22,9 +22,15 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
   `u128 as u64`).
 - A Rust `unsafe` block, `unsafe fn` or `unsafe impl` with a `// SAFETY:` (or `/* SAFETY:`) comment directly above
   it on its own line, with only attributes or other comments between and no blank line, is Info; for a block also
-  above the `let`, assignment or expression statement whose value it is, or as its first line inside. A doc comment,
-  a comment at the end of a line of code, a blank line, a statement between, or a comment above a statement with
-  blocks deeper inside (match arms, arguments) keeps the Warning (`positive/unsafe_code_safety_comment.rs`).
+  as its first line inside, or above the `let` or expression statement, the tail expression or the match arm whose
+  expression holds the block: as its value, in an argument, as the receiver of a method call, or as the whole body of
+  a closure (also in braces or parentheses). A doc comment, a comment at the end of a line of code, a blank line, a
+  statement between, a comment above the function, a comment above a `match`, an `if`, a loop or a `let ... else` for
+  the blocks in its arms, branches or body, or a comment above a statement for a block in a closure with more in its
+  body keeps the Warning (`positive/unsafe_code_safety_comment.rs`,
+  `positive/unsafe_code_safety_comment_in_statement.rs`). clippy's `undocumented_unsafe_blocks` agrees on each case of
+  that file. clippy also accepts a comment on the line directly above the `unsafe` keyword in a few more places (a
+  one-line `if` or `let ... else`, a comment inside a statement above an argument that holds the block deeper down); there Pierzu keeps the Warning.
 - A Rust `unsafe fn` whose outer doc comment (`///`, `/** */` or `#[doc = "..."]`) has a Markdown heading named `Safety`,
   of any level (`# Safety`, `## Safety`), is Info. Without it the `unsafe fn` stays a Warning; the heading does not count
   for an `unsafe` block (also one inside that function) or an `unsafe impl` (`positive/unsafe_code_safety_section.rs`).

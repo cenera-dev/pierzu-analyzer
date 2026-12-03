@@ -607,8 +607,26 @@ src/rules.rs:3: Info unsafe_code rules::first_byte: `unsafe` block
 
 - Put the comment on its own line directly above the `unsafe` block, `unsafe fn` or `unsafe impl`. Only attributes
   and other comments can be between the comment and the code. A blank line stops the search.
-- For an `unsafe` block, you can also put the comment above the `let`, assignment or statement whose value is the
-  block, or on the first line inside the block. Each block in a `match` arm or in an argument needs its own comment.
+- For an `unsafe` block, you can also put the comment on the first line inside the block. You can also put it above
+  the statement, the tail expression or the `match` arm that holds the block. The block can be the value, an argument
+  of a call, the receiver of a method call, or the whole body of a closure:
+
+  ```rust
+  pub fn run(pass: &Pass, tree: &Tree) -> Result<(), Error> {
+      // SAFETY: the pass and the tree are alive.
+      check(unsafe { sys::run_pass(pass.raw(), tree.raw()) })?;
+      // SAFETY: `message` is a string that ends with a zero byte.
+      log(unsafe { CStr::from_ptr(pass.message()) }.to_string_lossy());
+      // SAFETY: the callback stays valid while the program runs.
+      INSTALL.call_once(|| unsafe { sys::set_callback(Some(forward)) });
+      Ok(())
+  }
+  ```
+
+- A comment above the function does not count. A comment above a `match`, an `if`, a loop or a `let ... else` does not
+  count for the blocks in its arms, branches or body. When a closure has more than the `unsafe` block in its body, the
+  comment above the outer statement does not count for the `unsafe` block. Put the comment directly above the
+  `unsafe` block or the `match` arm.
 - `/* SAFETY: ... */` also counts. A doc comment (`/// SAFETY:`) and a comment at the end of a line of code do not
   count.
 

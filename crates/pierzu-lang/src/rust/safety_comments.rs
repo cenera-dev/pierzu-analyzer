@@ -4,18 +4,22 @@
 use super::Rust;
 use super::attributes::{attribute_of, comments_and_attributes_above, path};
 use crate::Language;
-use crate::walk::{child_of_kind, last_row, starts_its_line};
+use crate::walk::{
+    child_of_kind, has_parent_of_kind, last_row, only_named_code_child, starts_its_line,
+};
 use tree_sitter::Node;
 
 /// An `unsafe` block, `unsafe fn` or `unsafe impl` with a `SAFETY:` comment on its own line directly above it, where
-/// only attributes and other comments may stand between and no blank line; for a block, also above the `let`,
-/// assignment or expression statement that it is the value of, or as its first line inside. An `unsafe fn` also with a
-/// `# Safety` heading in its doc comment, as clippy's `missing_safety_doc` asks for it.
+/// only attributes and other comments may stand between and no blank line; for a block, also above what holds it, or
+/// as its first line inside. An `unsafe fn` also with a `# Safety` heading in its doc comment, as clippy's
+/// `missing_safety_doc` asks for it.
 pub(super) fn has_safety_comment(unsafe_code: Node, source: &str) -> bool {
     match unsafe_code.kind() {
         "unsafe_block" => {
             opens_with_safety_comment(unsafe_code, source)
-                || safety_comment_above(statement_of(unsafe_code), source)
+                || places_for_safety_comment(unsafe_code)
+                    .into_iter()
+                    .any(|place| safety_comment_above(place, source))
         }
         "function_item" => {
             safety_comment_above(unsafe_code, source) || has_safety_section(unsafe_code, source)
@@ -31,17 +35,38 @@ fn opens_with_safety_comment(unsafe_block: Node, source: &str) -> bool {
         .is_some_and(|first| is_safety_comment(first, source))
 }
 
-fn statement_of(unsafe_block: Node) -> Node {
-    let mut statement = unsafe_block;
-    while let Some(parent) = statement.parent().filter(|parent| {
-        matches!(
-            parent.kind(),
-            "let_declaration" | "expression_statement" | "assignment_expression"
-        )
-    }) {
-        statement = parent;
+/// The `unsafe` block itself, and the statement, tail expression or match arm that holds it, where clippy's
+/// `undocumented_unsafe_blocks` accepts the comment. Of the blocks on the way, only the braces of a closure whose whole
+/// body is the `unsafe` block let the search go on.
+fn places_for_safety_comment(unsafe_block: Node) -> Vec<Node> {
+    let mut places = vec![unsafe_block];
+    let mut holds_only_the_unsafe_block = true;
+    let mut inner = unsafe_block;
+    while let Some(parent) = inner.parent() {
+        match parent.kind() {
+            "let_declaration" | "match_arm" => {
+                places.push(parent);
+                break;
+            }
+            "block" => {
+                places.push(inner);
+                if !(holds_only_the_unsafe_block && is_whole_body_of_closure(parent, inner)) {
+                    break;
+                }
+            }
+            "closure_expression" if !holds_only_the_unsafe_block => break,
+            "parenthesized_expression" | "expression_statement" => {}
+            kind if kind.ends_with("_item") => break,
+            _ => holds_only_the_unsafe_block = false,
+        }
+        inner = parent;
     }
-    statement
+    places
+}
+
+fn is_whole_body_of_closure(block: Node, node: Node) -> bool {
+    has_parent_of_kind(block, "closure_expression")
+        && only_named_code_child(block, |child| Rust.is_comment(child)) == Some(node)
 }
 
 fn safety_comment_above(node: Node, source: &str) -> bool {
