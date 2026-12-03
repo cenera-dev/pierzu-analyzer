@@ -33,6 +33,21 @@ jobs:
           cargo run --quiet --locked -p pierzu-cli -- check . --format json > "$RUNNER_TEMP/pierzu-report.json"
           python3 .github/no_findings.py "$RUNNER_TEMP/pierzu-report.json"
 
+  time-budget:
+    name: Time budget (Linux, release build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A change check takes about 2.8 times a whole check, so the fixed second of its budget is a smaller margin on a slow
+    # runner: the job shows the times without blocking a merge until it has a record on CI. A release build for each push
+    # to a pull request costs too much for a job that blocks nothing, so it runs on main only.
+    if: github.event_name == 'push'
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --release --locked -p pierzu-cli --test changed_since -- --ignored time_budget --nocapture
+
   cross-platform:
     name: Lint and test (${{ matrix.os }})
     strategy:

@@ -108,6 +108,18 @@ PIERZU_FUZZ_SECONDS=3600 cargo test --release -p pierzu-metrics --test fuzz -- -
 Set `PIERZU_FUZZ_SEEDS` to a folder to add its Rust and C++ files to the fixtures. Set `PIERZU_FUZZ_SEED` to start at
 another seed.
 
+Check the time budget on a generated C++ project of 1,000 files. A check of the whole project must take 5 seconds or
+less. A check with `--changed-since` must take at most two times the time of the whole check, and one second more. The test takes the median of 3
+runs, and it needs a release build:
+
+```sh
+cargo test --release -p pierzu-cli --test changed_since -- --ignored time_budget --nocapture
+```
+
+```text
+1000 files: whole project 625.418ms, change 1.689255s (median of 3 runs)
+```
+
 Build the release binary. The script writes `pierzu.exe` (`pierzu` on Linux and macOS), its SHA-256 checksum and a copy
 of `CHANGELOG.md` to `dist/<version>/`. It does not tag, push or install:
 
