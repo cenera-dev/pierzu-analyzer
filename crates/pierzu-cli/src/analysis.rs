@@ -3,7 +3,7 @@
 use crate::tell;
 use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, Finding, MetricIds, apply_suppressions, run_metrics_with_base};
-use pierzu_lang::{Loaded, ParseSettings};
+use pierzu_lang::{Loaded, ReadFiles};
 use pierzu_metrics::Coverage;
 use pierzu_report::{ConfigurationEffect, FileMeasured, Measured};
 use std::path::Path;
@@ -23,11 +23,8 @@ pub struct Analyzed {
 pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     let project_root = pierzu_lang::project_root(path);
     let config = Config::load(&project_root, &pierzu_metrics::all())?;
-    let loaded = load_project(
-        path,
-        &config,
-        &config.parsing.for_project(path, &config.ignore),
-    )?;
+    let loaded = pierzu_lang::load_project(path, &config.ignore, &config.parsing)
+        .map_err(|error| error.to_string())?;
     let analyzed = analyze_loaded(loaded, &config, None, |_| true);
     for skipped in analyzed.loaded.skipped() {
         tell(&format!("warning: {skipped}"));
@@ -42,12 +39,9 @@ pub fn analyze(path: &Path) -> Result<Analyzed, String> {
     Ok(analyzed)
 }
 
-pub fn load_project(
-    path: &Path,
-    config: &Config,
-    settings: &ParseSettings,
-) -> Result<Loaded, String> {
-    pierzu_lang::load(path, &config.ignore, settings).map_err(|error| error.to_string())
+pub fn read_project(path: &Path, config: &Config) -> Result<ReadFiles, String> {
+    pierzu_lang::read_files(path, &config.ignore, config.parsing.limits)
+        .map_err(|error| error.to_string())
 }
 
 /// Only the files that `is_analyzed` accepts: the others are still found and parsed, so that the order of the files

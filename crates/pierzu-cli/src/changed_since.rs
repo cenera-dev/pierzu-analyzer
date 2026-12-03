@@ -1,6 +1,6 @@
 //! `--changed-since`: what the working tree makes new or worse against the last commit in common with a reference.
 
-use crate::analysis::{Analyzed, analyze_loaded, load_project};
+use crate::analysis::{Analyzed, analyze_loaded, read_project};
 use crate::left_out::LeftOut;
 use crate::marks::marks;
 use crate::no_longer_analyzed::no_longer_analyzed;
@@ -10,7 +10,7 @@ use pierzu_config::Config;
 use pierzu_core::{AnalyzedFile, BlockCounts, ComparedCode, Finding, RepoPath, compare_shown};
 use pierzu_core::{Mark, MarkKind};
 use pierzu_git::{Commit, Export, Index, NotFiles, Repository, is_lfs_pointer};
-use pierzu_lang::{OverLimit, ParseSettings, ProjectMacros, language_for_path, project_root};
+use pierzu_lang::{Loaded, OverLimit, language_for_path, project_root};
 use pierzu_metrics::block_counts;
 use pierzu_report::{ComparedReport, Measured, NeedsHuman};
 use std::cell::RefCell;
@@ -150,9 +150,7 @@ fn sides(
     (repository, index, export): (&Repository, &Index, &Export),
 ) -> Result<(Side, Side, LeftOut), String> {
     let stored_in_lfs = StoredInGitLfs::read(repository, (index, export), root)?;
-    let settings = parse_settings([base_root, root], config);
-    let base = load_project(base_root, config, &settings)?;
-    let mut change = load_project(root, config, &settings)?;
+    let (base, mut change) = load_sides([base_root, root], config)?;
     let pointers_in_base = stored_in_lfs.pointers_of_base(&base.files);
     let base = analyze_loaded(base, config, None, |file| !stored_in_lfs.is_in_base(file));
     let base = Side::new(base, |_| false)?;
@@ -198,10 +196,20 @@ fn sides(
 
 /// With the export macros that the base defines, so that a change cannot hide its own code with a new definition, and
 /// that either side uses, so that the first use of one is read.
-fn parse_settings([base_root, root]: [&Path; 2], config: &Config) -> ParseSettings {
-    let base = ProjectMacros::read(base_root, &config.ignore);
-    let change = ProjectMacros::read(root, &config.ignore);
-    config.parsing.with_export_macros_of(&base, &[&change])
+fn load_sides([base_root, root]: [&Path; 2], config: &Config) -> Result<(Loaded, Loaded), String> {
+    let (base, change) = rayon::join(
+        || read_project(base_root, config),
+        || read_project(root, config),
+    );
+    let (base, change) = (base?, change?);
+    let ignore = &config.ignore;
+    let ignored_macros = config
+        .parsing
+        .ignored_macros_with_exports_of(&base.macros(ignore), &[&change.macros(ignore)]);
+    Ok(rayon::join(
+        || base.parse(ignored_macros.clone()),
+        || change.parse(ignored_macros.clone()),
+    ))
 }
 
 struct Side {

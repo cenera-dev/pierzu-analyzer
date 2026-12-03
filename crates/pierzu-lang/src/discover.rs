@@ -28,12 +28,19 @@ impl SourceFile {
     /// A file larger than the limit is not read, only its start, which tells whether it is generated; it is named by its
     /// `repo_path`.
     pub fn read(&self, limits: &Limits) -> Result<Option<String>, ParseError> {
+        self.read_text(limits).analyzed()
+    }
+
+    /// [`Self::read`], with the text of a generated file kept.
+    pub(crate) fn read_text(&self, limits: &Limits) -> SourceText {
         let shown = Path::new(self.repo_path.as_str());
-        match read_source_shown_as(&self.path, shown, limits) {
-            Ok(source) => Ok((!is_generated(&source)).then_some(source)),
-            Err(ParseError::OverLimit { .. }) if self.starts_as_generated() => Ok(None),
-            Err(error) => Err(error),
-        }
+        let text = read_source_shown_as(&self.path, shown, limits);
+        let is_generated = match &text {
+            Ok(source) => is_generated(source),
+            Err(ParseError::OverLimit { .. }) => self.starts_as_generated(),
+            Err(_) => false,
+        };
+        SourceText { text, is_generated }
     }
 
     fn starts_as_generated(&self) -> bool {
@@ -46,6 +53,14 @@ impl SourceFile {
         let Some(source) = self.read(&settings.limits)? else {
             return Ok(None);
         };
+        self.parse_text(source, settings).map(Some)
+    }
+
+    pub(crate) fn parse_text(
+        &self,
+        source: String,
+        settings: &ParseSettings,
+    ) -> Result<ParsedFile, ParseError> {
         let file = parse_source_with(
             self.language,
             PathBuf::from(self.repo_path.as_str()),
@@ -53,7 +68,24 @@ impl SourceFile {
             settings,
         )?;
         let name_path = self.language.name_path(&self.path, &self.project_root);
-        Ok(Some(file.with_name_path(name_path)))
+        Ok(file.with_name_path(name_path))
+    }
+}
+
+/// What reading a file gave: its text or why there is none, and whether it is generated.
+#[derive(Debug)]
+pub(crate) struct SourceText {
+    pub(crate) text: Result<String, ParseError>,
+    pub(crate) is_generated: bool,
+}
+
+impl SourceText {
+    /// The text to analyze: none for a generated file.
+    pub(crate) fn analyzed(self) -> Result<Option<String>, ParseError> {
+        match self.is_generated {
+            true => Ok(None),
+            false => self.text.map(Some),
+        }
     }
 }
 

@@ -1,20 +1,18 @@
 //! C++ export macros that Pierzu finds by itself and reads like the names in `ignored_macros`.
 
 use crate::cpp::{MacroDefinitions, add_definition};
-use crate::discover::is_generated;
 use crate::{
-    IgnoredMacros, Language, ParseError, PathPatterns, SourceFile, discover_ignoring, read_source,
+    IgnoredMacros, Language, ParseError, PathPatterns, ReadFiles, SourceFile, discover_ignoring,
 };
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
-use std::path::Path;
 
 /// Names that C++ reads as keywords in some places: a project that defines one as nothing does it for old compilers, not
 /// to mark an export.
 const CONTEXTUAL_KEYWORDS: &[&str] = &["final", "import", "module", "override"];
 
 /// What the C++ files of a project say about its macros.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct ProjectMacros {
     /// Each name that a `#define` of the project defines, and whether every one of its definitions is an export mark.
     only_export_marks: BTreeMap<String, bool>,
@@ -25,45 +23,43 @@ pub struct ProjectMacros {
 }
 
 impl ProjectMacros {
-    /// Reads the `#define` lines of every C++ file of the project of `root`, and the code of those under `root`, without
-    /// what `ignored` matches.
-    pub fn read(root: &Path, ignored: &PathPatterns) -> Self {
+    /// Reads the `#define` lines of every C++ file of the project of `files`, and the code of `files`.
+    pub(crate) fn of(files: &ReadFiles, ignored: &PathPatterns) -> Self {
         let incomplete = Self {
             is_incomplete: true,
             ..Self::default()
         };
-        let Ok(discovery) = discover_ignoring(root, ignored) else {
+        if !files.discovery_errors.is_empty() {
+            return incomplete;
+        }
+        let others = match files.root_in_project.as_os_str().is_empty() {
+            true => Some(Vec::new()),
+            false => others_of_the_project(files.cpp_files(), ignored),
+        };
+        let Some(others) = others else {
             return incomplete;
         };
-        let analyzed: Vec<SourceFile> = discovery.files.into_iter().filter(is_cpp).collect();
-        let others = if discovery.root_in_project.as_os_str().is_empty() {
-            Some(Vec::new())
-        } else {
-            others_of_the_project(&analyzed, ignored)
-        };
-        let Some(others) = others.filter(|_| discovery.errors.is_empty()) else {
-            return incomplete;
-        };
-        let files: Vec<(SourceFile, bool)> = analyzed
-            .into_iter()
-            .map(|file| (file, true))
-            .chain(others.into_iter().map(|file| (file, false)))
-            .collect();
-        files
+        let limits = files.limits;
+        let of_others = others
             .into_par_iter()
-            .fold(Self::default, |mut macros, (file, is_analyzed)| {
-                match read_source(&file.path) {
-                    Ok(source) => {
-                        let reads_uses = is_analyzed && !is_generated(&source);
-                        macros.add(MacroDefinitions::of(&source, reads_uses));
-                    }
-                    // Like the analysis, which does not read it either.
-                    Err(ParseError::OverLimit { .. }) => {}
-                    Err(_) => macros.is_incomplete = true,
-                }
-                macros
+            .map(|file| {
+                let text = file.read_text(&limits).text;
+                Self::of_file(text.as_deref(), false)
             })
-            .reduce(Self::default, Self::merged)
+            .reduce(Self::default, Self::merged);
+        of_others.merged(files.macros_of_files.clone())
+    }
+
+    /// The `#define` lines of one file, and the names in its code when `reads_uses`.
+    pub(crate) fn of_file(text: Result<&str, &ParseError>, reads_uses: bool) -> Self {
+        let mut macros = Self::default();
+        match text {
+            Ok(source) => macros.add(MacroDefinitions::of(source, reads_uses)),
+            // Like the analysis, which does not read it either.
+            Err(ParseError::OverLimit { .. }) => {}
+            Err(_) => macros.is_incomplete = true,
+        }
+        macros
     }
 
     fn add(&mut self, file: MacroDefinitions) {
@@ -73,7 +69,7 @@ impl ProjectMacros {
         self.used_in_code.extend(file.used_in_code);
     }
 
-    fn merged(mut self, other: Self) -> Self {
+    pub(crate) fn merged(mut self, other: Self) -> Self {
         for (name, is_mark) in other.only_export_marks {
             add_definition(&mut self.only_export_marks, name, is_mark);
         }
@@ -111,21 +107,19 @@ impl ProjectMacros {
 
 /// The C++ files of the project of the analyzed files that are not among them; `None` when a file or folder of the
 /// project cannot be read.
-fn others_of_the_project(
-    analyzed: &[SourceFile],
+fn others_of_the_project<'a>(
+    analyzed: impl Iterator<Item = &'a SourceFile>,
     ignored: &PathPatterns,
 ) -> Option<Vec<SourceFile>> {
-    let Some(first) = analyzed.first() else {
+    let mut analyzed = analyzed.peekable();
+    let Some(first) = analyzed.peek() else {
         return Some(Vec::new());
     };
     let project = discover_ignoring(&first.project_root, ignored).ok()?;
     if !project.errors.is_empty() {
         return None;
     }
-    let known: HashSet<&str> = analyzed
-        .iter()
-        .map(|file| file.repo_path.as_str())
-        .collect();
+    let known: HashSet<&str> = analyzed.map(|file| file.repo_path.as_str()).collect();
     let others = project
         .files
         .into_iter()
@@ -133,6 +127,6 @@ fn others_of_the_project(
     Some(others.collect())
 }
 
-fn is_cpp(file: &SourceFile) -> bool {
+pub(crate) fn is_cpp(file: &SourceFile) -> bool {
     file.language.name() == crate::Cpp.name()
 }

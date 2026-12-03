@@ -1,7 +1,8 @@
+use crate::export_macros::is_cpp;
 use crate::limits::count_non_blank_lines;
 use crate::{
-    DiscoverError, Limit, Limits, ParseError, ParseSettings, PathPatterns, SourceFile,
-    discover_ignoring,
+    DiscoverError, IgnoredMacros, Limit, Limits, ParseError, ParseSettings, PathPatterns,
+    ProjectMacros, SourceFile, discover_ignoring,
 };
 use pierzu_core::{AnalyzedFile, RepoPath};
 use rayon::iter::Either;
@@ -81,38 +82,129 @@ pub fn load(
     ignored: &PathPatterns,
     settings: &ParseSettings,
 ) -> Result<Loaded, DiscoverError> {
+    let files = read_files(root, ignored, settings.limits)?;
+    Ok(files.parse(settings.ignored_macros.clone()))
+}
+
+/// [`load`] with the export macros of the project of `root` read like the names in `ignored_macros`: see
+/// [`ProjectMacros`].
+pub fn load_project(
+    root: &Path,
+    ignored: &PathPatterns,
+    settings: &ParseSettings,
+) -> Result<Loaded, DiscoverError> {
+    let files = read_files(root, ignored, settings.limits)?;
+    let ignored_macros = settings.ignored_macros_with_exports_of(&files.macros(ignored), &[]);
+    Ok(files.parse(ignored_macros))
+}
+
+/// The supported files under a root, read but not parsed yet, so that the `#define` lines of all of them can choose how
+/// each is parsed without a second read.
+#[derive(Debug)]
+pub struct ReadFiles {
+    /// In discovery order (sorted by path).
+    files: Vec<ReadFile>,
+    /// Of the C++ files among `files`, also the generated ones.
+    pub(crate) macros_of_files: ProjectMacros,
+    pub(crate) discovery_errors: Vec<ignore::Error>,
+    pub(crate) root_in_project: PathBuf,
+    /// How many files and folders the `ignored` patterns skipped.
+    ignored_count: usize,
+    pub(crate) limits: Limits,
+}
+
+#[derive(Debug)]
+struct ReadFile {
+    source: SourceFile,
+    /// `None` when the file is generated.
+    text: Result<Option<String>, ParseError>,
+}
+
+/// Discovers and reads every supported file under `root` (in parallel), without the paths `ignored` matches (see
+/// [`discover_ignoring`]); a file over the size limit of `limits` is not read.
+pub fn read_files(
+    root: &Path,
+    ignored: &PathPatterns,
+    limits: Limits,
+) -> Result<ReadFiles, DiscoverError> {
     let discovery = discover_ignoring(root, ignored)?;
-    let (files, not_loaded): (Vec<_>, Vec<_>) = discovery
+    let (files, macros): (Vec<ReadFile>, Vec<ProjectMacros>) = discovery
         .files
-        .par_iter()
-        .filter_map(|source| {
-            analyze(source, settings)
-                .map_err(|error| not_loaded(source, error, &settings.limits))
-                .transpose()
+        .into_par_iter()
+        .map(|source| {
+            let read = source.read_text(&limits);
+            let macros = match is_cpp(&source) {
+                true => ProjectMacros::of_file(read.text.as_deref(), !read.is_generated),
+                false => ProjectMacros::default(),
+            };
+            let text = read.analyzed();
+            (ReadFile { source, text }, macros)
         })
-        .partition_map(|result| match result {
-            Ok(file) => Either::Left(file),
-            Err(not_loaded) => Either::Right(not_loaded),
-        });
-    let mut loaded = Loaded {
+        .unzip();
+    Ok(ReadFiles {
         files,
-        unread_lines: discovery.errors.len(),
+        macros_of_files: macros
+            .into_par_iter()
+            .reduce(ProjectMacros::default, ProjectMacros::merged),
+        discovery_errors: discovery.errors,
         root_in_project: discovery.root_in_project,
-        ignored: discovery.ignored,
-        export_macros: settings.ignored_macros.found().to_vec(),
-        ..Loaded::default()
-    };
-    for (not_loaded, lines) in not_loaded {
-        loaded.unread_lines += lines;
-        match not_loaded {
-            NotLoaded::OverLimit(file) => loaded.over_limit.push(file),
-            NotLoaded::Error(message) => loaded.errors.push(message),
-        }
+        ignored_count: discovery.ignored,
+        limits,
+    })
+}
+
+impl ReadFiles {
+    /// The other files of the project are found without what `ignored` matches.
+    pub fn macros(&self, ignored: &PathPatterns) -> ProjectMacros {
+        ProjectMacros::of(self, ignored)
     }
-    loaded
-        .errors
-        .extend(discovery.errors.iter().map(ToString::to_string));
-    Ok(loaded)
+
+    /// The C++ files among them.
+    pub(crate) fn cpp_files(&self) -> impl Iterator<Item = &SourceFile> {
+        self.files
+            .iter()
+            .map(|file| &file.source)
+            .filter(|file| is_cpp(file))
+    }
+
+    /// Parses the files that are not generated (in parallel), with the limits they were read with.
+    pub fn parse(self, ignored_macros: IgnoredMacros) -> Loaded {
+        let settings = ParseSettings {
+            ignored_macros,
+            limits: self.limits,
+        };
+        let (files, not_loaded): (Vec<_>, Vec<_>) = self
+            .files
+            .into_par_iter()
+            .filter_map(|ReadFile { source, text }| {
+                analyze(&source, text, &settings)
+                    .map_err(|error| not_loaded(&source, error, &settings.limits))
+                    .transpose()
+            })
+            .partition_map(|result| match result {
+                Ok(file) => Either::Left(file),
+                Err(not_loaded) => Either::Right(not_loaded),
+            });
+        let mut loaded = Loaded {
+            files,
+            unread_lines: self.discovery_errors.len(),
+            root_in_project: self.root_in_project,
+            ignored: self.ignored_count,
+            export_macros: settings.ignored_macros.found().to_vec(),
+            ..Loaded::default()
+        };
+        for (not_loaded, lines) in not_loaded {
+            loaded.unread_lines += lines;
+            match not_loaded {
+                NotLoaded::OverLimit(file) => loaded.over_limit.push(file),
+                NotLoaded::Error(message) => loaded.errors.push(message),
+            }
+        }
+        loaded
+            .errors
+            .extend(self.discovery_errors.iter().map(ToString::to_string));
+        loaded
+    }
 }
 
 fn not_loaded(source: &SourceFile, error: ParseError, limits: &Limits) -> (NotLoaded, usize) {
@@ -145,11 +237,13 @@ fn unread_lines(source: &SourceFile, limits: &Limits) -> usize {
 
 fn analyze(
     source: &SourceFile,
+    text: Result<Option<String>, ParseError>,
     settings: &ParseSettings,
 ) -> Result<Option<AnalyzedFile>, ParseError> {
-    let Some(parsed) = source.parse(settings)? else {
+    let Some(text) = text? else {
         return Ok(None);
     };
+    let parsed = source.parse_text(text, settings)?;
     Ok(Some(
         source.language.analyze(source.repo_path.clone(), parsed),
     ))

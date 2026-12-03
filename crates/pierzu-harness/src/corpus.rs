@@ -92,12 +92,8 @@ impl Project {
         require_project_root(folder)?;
         let (report, time) = timed_report(pierzu, folder, deadline)?;
         let config = Config::load(folder, &pierzu_metrics::all())?;
-        let loaded = pierzu_lang::load(
-            folder,
-            &config.ignore,
-            &config.parsing.for_project(folder, &config.ignore),
-        )
-        .map_err(|error| error.to_string())?;
+        let loaded = pierzu_lang::load_project(folder, &config.ignore, &config.parsing)
+            .map_err(|error| error.to_string())?;
         let coverage = loaded.files.iter().map(Coverage::of).sum();
         if Instant::now() >= deadline {
             return Err(over_time_limit());

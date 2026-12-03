@@ -28,7 +28,7 @@ pub use ignored_macros::{IgnoredMacros, check_macro_name};
 pub use language::{LANGUAGES, Language, language_for_path, language_named};
 pub use limits::{Limit, Limits};
 pub use lines_of_code::{CodeLines, production_lines_of_code};
-pub use load::{Loaded, OverLimit, load};
+pub use load::{Loaded, OverLimit, ReadFiles, load, load_project, read_files};
 pub use parse::{
     ParseError, ParseSettings, parse_file, parse_source, parse_source_with, read_source,
 };
