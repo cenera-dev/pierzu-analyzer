@@ -94,7 +94,7 @@ pub fn load_project(
     settings: &ParseSettings,
 ) -> Result<Loaded, DiscoverError> {
     let files = read_files(root, ignored, settings.limits)?;
-    let ignored_macros = settings.ignored_macros_with_exports_of(&files.macros(ignored), &[]);
+    let ignored_macros = settings.ignored_macros_with_exports_of(&files.macros(ignored));
     Ok(files.parse(ignored_macros))
 }
 

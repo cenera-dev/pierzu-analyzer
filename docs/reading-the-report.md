@@ -316,7 +316,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 With `--changed-since`, the JSON report has other fields. [Checking a change](checking-a-change.md#the-json-report) shows
 an example. `summary` and `files` are not in it. `measured`, `configuration` and `export_macros` are at the top level, with the
-same fields as in `summary`, for the whole project after the change. Pierzu finds `export_macros` with the `#define` lines of the commit in common.
+same fields as in `summary`, for the whole project after the change. Pierzu finds `export_macros` with the `#define` lines of the commit in common and of the change.
 
 | Field | Meaning |
 |---|---|

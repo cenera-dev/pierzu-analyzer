@@ -375,7 +375,7 @@ A name in `ignored_macros` is always ignored, whatever its `#define`. It is not 
 Pierzu uses the same rules as for `ignored_macros`. If the parser can read less of a file without a macro, Pierzu keeps
 the macro there.
 
-With `--changed-since`, Pierzu uses the `#define` lines of the commit in common for both sides. See
+With `--changed-since`, Pierzu uses the `#define` lines of the commit in common and of your change, for both sides. See
 [Checking a change](checking-a-change.md#what-pierzu-compares).
 
 ## Mistakes in `pierzu.toml`

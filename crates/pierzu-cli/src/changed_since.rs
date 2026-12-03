@@ -194,8 +194,7 @@ fn sides(
     Ok((base, change, left_out))
 }
 
-/// With the export macros that the base defines, so that a change cannot hide its own code with a new definition, and
-/// that either side uses, so that the first use of one is read.
+/// With the export macros of both sides, so that a change that adds one reads its uses and the base reads the same names.
 fn load_sides([base_root, root]: [&Path; 2], config: &Config) -> Result<(Loaded, Loaded), String> {
     let (base, change) = rayon::join(
         || read_project(base_root, config),
@@ -203,9 +202,8 @@ fn load_sides([base_root, root]: [&Path; 2], config: &Config) -> Result<(Loaded,
     );
     let (base, change) = (base?, change?);
     let ignore = &config.ignore;
-    let ignored_macros = config
-        .parsing
-        .ignored_macros_with_exports_of(&base.macros(ignore), &[&change.macros(ignore)]);
+    let macros = base.macros(ignore).merged(change.macros(ignore));
+    let ignored_macros = config.parsing.ignored_macros_with_exports_of(&macros);
     Ok(rayon::join(
         || base.parse(ignored_macros.clone()),
         || change.parse(ignored_macros.clone()),

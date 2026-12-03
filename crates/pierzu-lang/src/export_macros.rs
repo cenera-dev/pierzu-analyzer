@@ -69,7 +69,8 @@ impl ProjectMacros {
         self.used_in_code.extend(file.used_in_code);
     }
 
-    pub(crate) fn merged(mut self, other: Self) -> Self {
+    /// The definitions and uses of both: a name with another definition in either is no export macro.
+    pub fn merged(mut self, other: Self) -> Self {
         for (name, is_mark) in other.only_export_marks {
             add_definition(&mut self.only_export_marks, name, is_mark);
         }
@@ -79,17 +80,9 @@ impl ProjectMacros {
     }
 
     /// In name order, the object-like macros that every `#define` of the project defines as nothing, `__declspec(...)`,
-    /// `__attribute__((...))`, `[[...]]` or calling conventions, and that the analyzed code here or in one of
-    /// `also_used_in` uses, without the names of `configured`.
-    pub fn export_macros(
-        &self,
-        also_used_in: &[&ProjectMacros],
-        configured: &IgnoredMacros,
-    ) -> Vec<String> {
-        let is_used = |name: &str| {
-            let mut sides = std::iter::once(self).chain(also_used_in.iter().copied());
-            sides.any(|side| side.used_in_code.contains(name))
-        };
+    /// `__attribute__((...))`, `[[...]]` or calling conventions, and that the analyzed code uses, without the names of
+    /// `configured`.
+    pub fn export_macros(&self, configured: &IgnoredMacros) -> Vec<String> {
         self.only_export_marks
             .iter()
             .filter(|&(name, &is_mark)| {
@@ -98,7 +91,7 @@ impl ProjectMacros {
                     && IgnoredMacros::is_macro_name(name)
                     && !CONTEXTUAL_KEYWORDS.contains(&name.as_str())
                     && !configured.contains(name)
-                    && is_used(name)
+                    && self.used_in_code.contains(name)
             })
             .map(|(name, _)| name.clone())
             .collect()

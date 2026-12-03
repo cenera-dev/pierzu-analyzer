@@ -823,16 +823,13 @@ const EXPORTED: &str = "#include \"export.h\"\nMYLIB_API int mylib_version(void)
 const FOUND: &str = "\nexport macros found: MYLIB_API\n";
 
 #[test]
-fn a_new_export_macro_hides_nothing_in_its_own_change() {
+fn a_change_that_adds_an_export_macro_reads_its_uses() {
     let sandbox = Sandbox::new(&[("src/a.cpp", "int f() { return 1; }\n")]);
     sandbox.write("src/export.h", EXPORT_HEADER);
     sandbox.write("src/api.h", EXPORTED);
-    let (code, found) = sandbox.changed();
-    assert_eq!(code, 1, "{found:?}");
-    assert!(!found.is_empty());
-    let unreadable =
-        |line: &String| line.starts_with("src/api.h:") && line.ends_with(" unreadable_code new");
-    assert!(found.iter().all(unreadable), "{found:?}");
+    let output = sandbox.check(&["--changed-since", "main"]);
+    assert_eq!(results(&output), (0, vec![]));
+    assert!(stdout(&output).ends_with(FOUND), "{}", stdout(&output));
     sandbox.commit();
     assert_eq!(sandbox.changed(), (0, vec![]));
     let text = stdout(&sandbox.check(&["--changed-since", "main"]));
@@ -840,7 +837,7 @@ fn a_new_export_macro_hides_nothing_in_its_own_change() {
 }
 
 #[test]
-fn export_macros_are_those_that_the_base_defines() {
+fn export_macros_come_from_the_definitions_of_both_sides() {
     let sandbox = Sandbox::new(&[("src/export.h", EXPORT_HEADER)]);
     sandbox.write("src/api.h", EXPORTED);
     let output = sandbox.check(&["--changed-since", "main"]);
@@ -852,12 +849,13 @@ fn export_macros_are_those_that_the_base_defines() {
         "#define MYLIB_API extern\nMYLIB_API int legacy(void);\n",
     );
     let output = sandbox.check(&["--changed-since", "main"]);
+    let new = vec!["src/legacy.h:2 unreadable_code new".to_owned()];
     assert_eq!(
         results(&output),
-        (0, vec![]),
-        "another definition counts from the next comparison"
+        (1, new),
+        "another definition in the change leaves the name out of both sides"
     );
-    assert!(stdout(&output).ends_with(FOUND), "{}", stdout(&output));
+    assert!(!stdout(&output).contains("export macros found"));
 }
 
 #[test]

@@ -79,7 +79,7 @@ If `version` is not `14`, tell the user that this skill is for report version 14
 - Report of a change: `comparison` (`reference`, `base`, `new`, `worse`, `failing`, `information`,
   `files_in_git_lfs`), `findings[]` with `status` (`new` or `worse`) and `base_value`, `needs_human[]` (`kind`,
   `file`, `line`, `message`), `skipped` (files over a safety limit, not compared), `measured` and `configuration` of the
-  whole project after the change, and `export_macros` (those that the commit in common defines).
+  whole project after the change, and `export_macros` (those that the commit in common or the change defines and the code uses).
 - Each finding: `metric`, `file`, `line`, `unit`, `value`, `threshold`, `severity`, `message`, `hint`.
 
 ## 4. Report

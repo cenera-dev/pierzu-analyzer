@@ -38,13 +38,9 @@ pub struct ParseSettings {
 }
 
 impl ParseSettings {
-    /// `ignored_macros` and the export macros that `macros` defines, and that it or one of `also_used_in` uses.
-    pub fn ignored_macros_with_exports_of(
-        &self,
-        macros: &ProjectMacros,
-        also_used_in: &[&ProjectMacros],
-    ) -> IgnoredMacros {
-        let found = macros.export_macros(also_used_in, &self.ignored_macros);
+    /// `ignored_macros` and the export macros that `macros` defines and uses.
+    pub fn ignored_macros_with_exports_of(&self, macros: &ProjectMacros) -> IgnoredMacros {
+        let found = macros.export_macros(&self.ignored_macros);
         self.ignored_macros.with_found(found)
     }
 }

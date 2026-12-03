@@ -79,7 +79,8 @@ The parser cannot read some correct C++ code. It gives `unreadable_code` for cod
 - a macro before a name: `MYLIB_API int run();`, `class MYLIB_API Sink : public Base {};`, when Pierzu does not
   [find the macro](configuration.md#c-export-macros-that-pierzu-finds). Pierzu does not find it when its `#define` is
   outside the project or in a build folder, uses another macro, or when another `#define` of the name has other text.
-  List the macro in [`ignored_macros`](configuration.md#ignore-c-export-macros-ignored_macros).
+  A `#define` in a submodule or in another repository inside your project folder also counts, and with
+  `--changed-since` it counts for both sides. List the macro in [`ignored_macros`](configuration.md#ignore-c-export-macros-ignored_macros).
 - a macro with arguments: `MYLIB_EXPORT(1) int run();`. `ignored_macros` does not change it.
 - a listed macro that is not directly before a name, a keyword, `~` or `[[`: `void close() MYLIB_API { stop(); }`,
   `if MYLIB_API (ready) {}`, `enum { A MYLIB_API, B };`
