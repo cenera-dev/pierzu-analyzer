@@ -94,7 +94,8 @@ impl Project {
         let config = Config::load(folder, &pierzu_metrics::all())?;
         let loaded = pierzu_lang::load_project(folder, &config.ignore, &config.parsing)
             .map_err(|error| error.to_string())?;
-        let coverage = loaded.files.iter().map(Coverage::of).sum();
+        let mut coverage: Coverage = loaded.files.iter().map(Coverage::of).sum();
+        coverage.lines += loaded.unread_lines;
         if Instant::now() >= deadline {
             return Err(over_time_limit());
         }

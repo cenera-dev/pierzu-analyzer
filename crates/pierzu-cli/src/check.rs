@@ -86,8 +86,10 @@ fn check_change(args: &Args, reference: &str) -> Result<Outcome, String> {
 }
 
 /// What the minimums judge. With `--changed-since` the health is that of a plain check of the project as it is, with its
-/// own `pierzu.toml`, and the measured lines are those that the report shows: of the whole project as it is in the
-/// working tree, without the files that the comparison leaves out.
+/// own `pierzu.toml`, and the measured lines are those that the report shows, of the whole project as it is in the
+/// working tree. They count the files that the comparison analyzes, and as not measured the files that cannot be read
+/// or are over a limit now, also when they are over a limit in the base. They leave out other code, files in Git LFS,
+/// and files that are within the limits now but over a limit in the base.
 struct ProjectResult {
     health: Option<u32>,
     measured: Option<Measured>,
