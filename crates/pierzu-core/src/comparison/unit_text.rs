@@ -40,7 +40,7 @@ fn hashes_of<'a>(
         return Vec::new();
     }
     let source = file.parsed().source();
-    let pieces = pieces(file.parsed().tree(), source.len());
+    let pieces = pieces(file.parsed().tree(), source.len(), |_| false);
     units
         .map(|unit| {
             let bytes = bytes(unit);
@@ -66,8 +66,13 @@ fn hashes_of<'a>(
         .collect()
 }
 
-/// The leaves of the tree, and what the parser left out between them, in source order.
-fn pieces(tree: &Tree, length: usize) -> Vec<Range<usize>> {
+/// The leaves of the tree, and what the parser left out between them, in source order; without the leaves that `is_left_out`
+/// accepts.
+pub(super) fn pieces(
+    tree: &Tree,
+    length: usize,
+    is_left_out: impl Fn(Node) -> bool,
+) -> Vec<Range<usize>> {
     let mut pieces = Vec::new();
     let mut end = 0;
     for leaf in leaves(tree.root_node()) {
@@ -76,7 +81,9 @@ fn pieces(tree: &Tree, length: usize) -> Vec<Range<usize>> {
             pieces.push(end..bytes.start);
         }
         if bytes.end > end {
-            pieces.push(bytes.start.max(end)..bytes.end);
+            if !is_left_out(leaf) {
+                pieces.push(bytes.start.max(end)..bytes.end);
+            }
             end = bytes.end;
         }
     }
@@ -104,7 +111,6 @@ fn leaves(root: Node<'_>) -> impl Iterator<Item = Node<'_>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn the_pieces_have_all_of_the_text_also_when_it_cannot_be_read() {
         let mut parser = tree_sitter::Parser::new();
@@ -119,7 +125,7 @@ mod tests {
         ] {
             let tree = parser.parse(source, None).unwrap();
             let mut end = 0;
-            for piece in pieces(&tree, source.len()) {
+            for piece in pieces(&tree, source.len(), |_| false) {
                 assert_eq!(piece.start, end, "{source}");
                 end = piece.end;
             }

@@ -6,6 +6,7 @@ mod clone_groups;
 mod file_pairs;
 mod needs_human;
 mod new_functions;
+mod production_code;
 mod similarity;
 mod unit_pairs;
 mod unit_text;
@@ -15,6 +16,7 @@ pub use became_test_code::{MadeTestCode, became_test_code};
 pub use block_counts::BlockCounts;
 pub use needs_human::{Mark, MarkKind, needs_human};
 pub use new_functions::new_functions;
+pub use production_code::production_code_words;
 pub use similarity::shared_parts;
 pub use weakened_tests::{
     Assertion, FileTests, TestAssertions, WeakenedTest, Weakening, weakened_tests,

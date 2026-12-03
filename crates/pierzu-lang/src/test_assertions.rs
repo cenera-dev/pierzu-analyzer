@@ -1,6 +1,6 @@
 //! Tests that check nothing, as each language finds them.
 
-use pierzu_core::Assertion;
+use pierzu_core::{Assertion, one_line};
 use std::collections::HashSet;
 use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
@@ -152,14 +152,13 @@ pub(crate) fn assertion(
         from = literal.end;
     }
     without_literals.push_str(text(from..bytes.end));
-    let words = without_literals.split_whitespace();
     Assertion {
         line: node.start_position().row + 1,
         literals: literals
             .iter()
             .map(|literal| text(literal.clone()).replace("\r\n", "\n"))
             .collect(),
-        without_literals: words.collect::<Vec<_>>().join(" "),
+        without_literals: one_line(&without_literals),
     }
 }
 

@@ -1,6 +1,6 @@
 //! What each language finds that a change can use to hide problems: see `pierzu_core::needs_human`.
 
-use pierzu_core::{AnalyzedFile, Mark, MarkKind};
+use pierzu_core::{AnalyzedFile, Mark, MarkKind, one_line};
 use pierzu_lang::language_named;
 use rayon::prelude::*;
 
@@ -14,7 +14,7 @@ fn marks_of(file: &AnalyzedFile) -> Vec<Mark> {
         kind,
         file: file.path().clone(),
         line,
-        key: key.split_whitespace().collect::<Vec<_>>().join(" "),
+        key: one_line(key),
     };
     let mut marks: Vec<Mark> = file
         .suppression_comments()

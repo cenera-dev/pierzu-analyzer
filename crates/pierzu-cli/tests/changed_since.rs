@@ -1449,6 +1449,12 @@ fn an_expected_value_changed_with_the_production_code_needs_a_human() {
         3,
         "production code in another file"
     );
+    sandbox.write("src/shop.rs", "// Opens the shop.\npub fn open() {}\n");
+    assert_eq!(
+        needs_human(&sandbox),
+        (0, vec![]),
+        "only a comment of the production code changed"
+    );
     sandbox.write("src/shop.rs", "pub fn open() {}\n");
     let message = expects(42).replace("\"total\"", "\"the total\"");
     sandbox.write("src/cart.rs", &cart(41, &message));

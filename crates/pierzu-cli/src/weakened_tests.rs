@@ -2,7 +2,10 @@
 
 use crate::changed_since::reads_less;
 use pierzu_config::Config;
-use pierzu_core::{AnalyzedFile, FileTests, Metric, RepoPath, WeakenedTest, Weakening};
+use pierzu_core::{
+    AnalyzedFile, FileTests, Metric, RepoPath, WeakenedTest, Weakening, one_line,
+    production_code_words,
+};
 use pierzu_lang::language_named;
 use pierzu_metrics::TestsWithoutAssertions;
 use pierzu_report::NeedsHuman;
@@ -96,17 +99,23 @@ fn written<'a>(
         })
 }
 
-/// Whether the written files change production code, white space aside. Production code that moved to another path
-/// unchanged is no change.
+/// Whether the written files change production code, white space and comments aside. Production code that moved to
+/// another path unchanged is no change.
 fn changes_production_code(
     [before, after]: [&[&AnalyzedFile]; 2],
     [base, change]: [&[AnalyzedFile]; 2],
 ) -> bool {
+    let production_text = |file: &AnalyzedFile| {
+        let language = language_named(file.parsed().language());
+        production_code_words(file, |node| {
+            language.is_some_and(|language| language.is_comment(node))
+        })
+    };
     let mut moved: HashMap<String, isize> = HashMap::new();
     for file in after {
-        let words = production_words(file);
+        let words = production_text(file);
         match AnalyzedFile::position(base, file.path()) {
-            Some(at) if words != production_words(&base[at]) => return true,
+            Some(at) if words != production_text(&base[at]) => return true,
             Some(_) => {}
             None => *moved.entry(words).or_default() += 1,
         }
@@ -115,29 +124,9 @@ fn changes_production_code(
         .iter()
         .filter(|file| AnalyzedFile::position(change, file.path()).is_none());
     for file in gone {
-        *moved.entry(production_words(file)).or_default() -= 1;
+        *moved.entry(production_text(file)).or_default() -= 1;
     }
     moved
         .into_iter()
         .any(|(words, count)| count != 0 && !words.is_empty())
-}
-
-/// The words of the file without its test code, joined by one space.
-fn production_words(file: &AnalyzedFile) -> String {
-    let source = file.parsed().source();
-    let code = file.production_code();
-    let mut from = code.span().start;
-    let mut parts = Vec::new();
-    for hole in code.holes() {
-        parts.push(&source[from..hole.start]);
-        from = hole.end;
-    }
-    parts.push(&source[from..code.span().end]);
-    let words = parts.into_iter().flat_map(str::split_whitespace);
-    words.collect::<Vec<_>>().join(" ")
-}
-
-/// A literal can span lines; the report has one line per change.
-fn one_line(literal: &str) -> String {
-    literal.split_whitespace().collect::<Vec<_>>().join(" ")
 }

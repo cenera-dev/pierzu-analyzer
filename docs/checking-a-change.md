@@ -149,7 +149,8 @@ measured 100% of the code lines
 The exit code is `3`. A reviewer makes sure that the new value is correct.
 
 Pierzu shows a changed value only when your change also changes production code. A change that corrects a test and
-changes no production code is not shown. Pierzu compares each assertion with the assertion at the same position in the
+changes no production code is not shown. A change to comments or white space only is not a change to production code.
+Pierzu compares each assertion with the assertion at the same position in the
 test. It compares the values only when the rest of the two assertions is the same.
 
 You keep the old price and remove the second assertion from the test instead:

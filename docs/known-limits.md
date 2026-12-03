@@ -53,9 +53,6 @@ Earlier builds of Pierzu had a baseline. This build does not read `.pierzu/basel
 - A function that moves into test code and changes in the same change.
 - Code without findings that is no longer analyzed. It hides no finding now.
 
-A change to a comment in production code counts as a change to production code. Then Pierzu shows a changed expected
-value in a test.
-
 Pierzu does not compare files in Git LFS. Their code is not in Git. The report tells how many files it did not compare.
 A file that leaves Git LFS in your change is not compared either. Pierzu does not show its problems. After the merge,
 its problems are in the commit in common, and Pierzu does not show them as new. Pierzu finds a new or renamed file in Git LFS by
