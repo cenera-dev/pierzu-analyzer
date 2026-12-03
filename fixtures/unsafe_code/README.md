@@ -15,6 +15,12 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
 - **Test code** (`#[cfg(test)]`, `#[test]`, `TEST(...) { }`) is excluded: `negative/unsafe_code_test_code_excluded.rs`,
   `negative/unsafe_code_test_macro_excluded.cpp`.
 
+## Rules decided with the user
+
+- A Rust `as` cast is reported only to `u8`, `u16`, `u32`, `i8`, `i16` and `i32`; casts to `u64`, `i64`, `u128`,
+  `i128`, `usize` and `isize` are not (`negative/unsafe_code_cast_wide_integer.rs`, including a narrowing
+  `u128 as u64`).
+
 ## Choices where the counting rules are silent (conservative: fewer findings)
 
 - `unsafe trait` declarations are not reported (the rule lists only blocks, `unsafe fn`, `unsafe impl`).

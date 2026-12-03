@@ -561,10 +561,14 @@ rules.cpp:11: Warning unsafe_code bytes: `reinterpret_cast` / `const_cast` bypas
 |---|---|---|
 | `unsafe { }` block, `unsafe fn`, `unsafe impl` | `reinterpret_cast`, `const_cast`, C-style cast `(T)x`, `asm` | Warning |
 | `transmute`, `transmute_copy` | | Error |
-| `as` cast to an integer type (`u8`, `i32`, `usize`, ...) | `static_cast` to an integer type (`int`, `long`, `size_t`, ...) | Info |
+| `as` cast to `u8`, `u16`, `u32`, `i8`, `i16` or `i32` | `static_cast` to an integer type (`int`, `long`, `size_t`, ...) | Info |
 
-An `as` cast to a pointer or a trait object is not reported. A cast to `void` in C++ is not reported here (see
-`swallowed_errors`).
+Rust: an `as` cast to `u64`, `i64`, `u128`, `i128`, `usize` or `isize` is not reported. Most of these casts make
+the value wider. Some of them can change the value: `u128 as u64`, `u64 as i64`, `f64 as usize`. Check these casts
+yourself. An `as` cast to a pointer or a trait object is not reported.
+
+C++: a `static_cast` to a 64-bit or pointer-sized integer type (`int64_t`, `long long`, `size_t`) is reported. A cast
+to `void` is not reported here (see `swallowed_errors`).
 
 A cast to a floating-point type is not reported: Rust `as f32` and `as f64`, C++ `static_cast` to `float`,
 `double` or `long double`.
