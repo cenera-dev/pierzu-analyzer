@@ -59,7 +59,7 @@ pub fn compare_with(
     let files = [base.files(), change.files()];
     needs_human.extend(weakened(files, &config, is_compared));
     let measured = measured(&change.analyzed.loaded);
-    let report = ComparedReport {
+    let report = render(&ComparedReport {
         needs_human: &needs_human,
         tool_version: env!("CARGO_PKG_VERSION"),
         reference,
@@ -70,8 +70,7 @@ pub fn compare_with(
         measured: &measured,
         configuration: &change.analyzed.configuration,
         export_macros: &change.analyzed.loaded.export_macros,
-    };
-    let report = render(&report)?;
+    })?;
     Ok(Comparison {
         report,
         is_worse: regressions.iter().any(|regression| regression.fails()),
