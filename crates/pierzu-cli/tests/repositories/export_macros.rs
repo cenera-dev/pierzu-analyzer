@@ -105,6 +105,20 @@ fn one_other_definition_anywhere_and_the_macro_is_not_taken() {
 }
 
 #[test]
+fn a_file_over_the_size_limit_does_not_stop_the_search() {
+    let repo = library("over-limit");
+    let line = "int value = 0;
+";
+    repo.write(
+        "src/big.cpp",
+        line.repeat(10 * 1024 * 1024 / line.len() + 1),
+    );
+    let (found, findings) = found_and_findings(&repo, ".");
+    assert_eq!(found, ["MYLIB_API"]);
+    assert_eq!(findings, READ);
+}
+
+#[test]
 fn without_any_found_the_reports_name_none() {
     let repo = TempRepo::new("export-macros-none");
     repo.write("src/a.cpp", "int f() { return 1; }\n");

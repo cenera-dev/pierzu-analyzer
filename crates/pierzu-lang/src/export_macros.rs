@@ -2,7 +2,9 @@
 
 use crate::cpp::{MacroDefinitions, add_definition};
 use crate::discover::is_generated;
-use crate::{IgnoredMacros, Language, PathPatterns, SourceFile, discover_ignoring, read_source};
+use crate::{
+    IgnoredMacros, Language, ParseError, PathPatterns, SourceFile, discover_ignoring, read_source,
+};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -55,6 +57,8 @@ impl ProjectMacros {
                         let reads_uses = is_analyzed && !is_generated(&source);
                         macros.add(MacroDefinitions::of(&source, reads_uses));
                     }
+                    // Like the analysis, which does not read it either.
+                    Err(ParseError::OverLimit { .. }) => {}
                     Err(_) => macros.is_incomplete = true,
                 }
                 macros
