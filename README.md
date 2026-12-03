@@ -108,6 +108,15 @@ PIERZU_FUZZ_SECONDS=3600 cargo test --release -p pierzu-metrics --test fuzz -- -
 Set `PIERZU_FUZZ_SEEDS` to a folder to add its Rust and C++ files to the fixtures. Set `PIERZU_FUZZ_SEED` to start at
 another seed.
 
+Build the release binary. The script writes `pierzu.exe` (`pierzu` on Linux and macOS), its SHA-256 checksum and a copy
+of `CHANGELOG.md` to `dist/<version>/`. It does not tag, push or install:
+
+```sh
+python tools/build_release.py
+```
+
+The script needs Python 3.11 or later. Add `--jobs 2` to use less memory. The script stops if `dist/<version>/` already exists.
+
 ## License
 
 See [LICENSE](LICENSE).
