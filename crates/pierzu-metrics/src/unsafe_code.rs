@@ -1,7 +1,7 @@
 //! Unsafe and type escapes: unsafe code, `transmute`, and casts that bypass the type system or can truncate.
 
 use crate::presence;
-use pierzu_core::{Ctx, Finding, Metric, Scope};
+use pierzu_core::{Ctx, Finding, Metric, Scope, Severity};
 use pierzu_lang::Pattern;
 
 pub struct UnsafeCode;
@@ -32,10 +32,12 @@ impl Metric for UnsafeCode {
             return Vec::new();
         };
         let source = file.parsed().source();
+        let syntax = language.syntax();
         presence::pattern_findings(self, ctx, Pattern::UnsafeCode, |found| {
-            !language
-                .syntax()
-                .removes_const_from_const_overload(found.node, source)
+            if syntax.has_safety_comment(found.node, source) {
+                found.severity = Severity::Info;
+            }
+            !syntax.removes_const_from_const_overload(found.node, source)
         })
     }
 }

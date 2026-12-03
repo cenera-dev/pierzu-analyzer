@@ -20,6 +20,11 @@ Presence rule (value 1 per match). Rust (`.rs`) and C++ (`.cpp`, `.h`).
 - A Rust `as` cast is reported only to `u8`, `u16`, `u32`, `i8`, `i16` and `i32`; casts to `u64`, `i64`, `u128`,
   `i128`, `usize` and `isize` are not (`negative/unsafe_code_cast_wide_integer.rs`, including a narrowing
   `u128 as u64`).
+- A Rust `unsafe` block, `unsafe fn` or `unsafe impl` with a `// SAFETY:` (or `/* SAFETY:`) comment directly above
+  it on its own line, with only attributes or other comments between and no blank line, is Info; for a block also
+  above the `let`, assignment or expression statement whose value it is, or as its first line inside. A doc comment,
+  a comment at the end of a line of code, a blank line, a statement between, or a comment above a statement with
+  blocks deeper inside (match arms, arguments) keeps the Warning (`positive/unsafe_code_safety_comment.rs`).
 
 ## Choices where the counting rules are silent (conservative: fewer findings)
 

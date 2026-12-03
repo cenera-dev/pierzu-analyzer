@@ -575,6 +575,27 @@ to `void` is not reported here (see `swallowed_errors`).
 A cast to a floating-point type is not reported: Rust `as f32` and `as f64`, C++ `static_cast` to `float`,
 `double` or `long double`.
 
+Rust: write a `// SAFETY:` comment that says why the unsafe code is sound. Then Pierzu reports it as `Info`, not as
+`Warning`. This is the convention of the clippy lint `undocumented_unsafe_blocks`.
+
+```rust
+pub fn first_byte(data: &[u8]) -> u8 {
+    // SAFETY: `checked_first_byte` calls this function only with a slice that is not empty.
+    unsafe { *data.as_ptr() }
+}
+```
+
+```text
+src/rules.rs:3: Info unsafe_code rules::first_byte: `unsafe` block
+```
+
+- Put the comment on its own line directly above the `unsafe` block, `unsafe fn` or `unsafe impl`. Only attributes
+  and other comments can be between the comment and the code. A blank line stops the search.
+- For an `unsafe` block, you can also put the comment above the `let`, assignment or statement whose value is the
+  block, or on the first line inside the block. Each block in a `match` arm or in an argument needs its own comment.
+- `/* SAFETY: ... */` also counts. A doc comment (`/// SAFETY:`) and a comment at the end of a line of code do not
+  count.
+
 C++: the non-const overload of a function often calls the const overload and removes `const` from the result.
 Pierzu does not report this `const_cast`:
 

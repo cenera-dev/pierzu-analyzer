@@ -1,4 +1,5 @@
 use super::constant_result;
+use super::safety_comments;
 use crate::walk::{child_of_kind, if_construct_kind};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
@@ -6,6 +7,10 @@ use tree_sitter::Node;
 pub(super) struct RustSyntax;
 
 impl Syntax for RustSyntax {
+    fn has_safety_comment(&self, unsafe_code: Node, source: &str) -> bool {
+        safety_comments::has_safety_comment(unsafe_code, source)
+    }
+
     fn is_opaque(&self, node: Node) -> bool {
         matches!(node.kind(), "function_item" | "macro_invocation")
     }

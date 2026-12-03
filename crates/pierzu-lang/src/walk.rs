@@ -104,6 +104,16 @@ pub(crate) fn eq_ignoring_whitespace(text: &str, expected: &str) -> bool {
         .eq(expected.chars())
 }
 
+/// The 0-based last row holding a character of `node`; a Rust comment's range can end after its newline.
+pub(crate) fn last_row(node: Node) -> usize {
+    let (start, end) = (node.start_position(), node.end_position());
+    if end.column == 0 && end.row > start.row {
+        end.row - 1
+    } else {
+        end.row
+    }
+}
+
 /// Whether only whitespace comes before `node` on its first line.
 pub(crate) fn starts_its_line(node: Node, source: &str) -> bool {
     let before = &source[..node.start_byte()];

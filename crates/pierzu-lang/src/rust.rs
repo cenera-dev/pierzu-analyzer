@@ -1,6 +1,7 @@
 mod assertions;
 mod attributes;
 mod constant_result;
+mod safety_comments;
 mod skipped_tests;
 mod suppressions;
 mod syntax;

@@ -149,6 +149,11 @@ pub trait Syntax: Send + Sync {
         false
     }
 
+    /// Unsafe code that a `SAFETY:` comment explains (Rust). Default: no.
+    fn has_safety_comment(&self, _unsafe_code: Node, _source: &str) -> bool {
+        false
+    }
+
     /// A block of statements: Rust `block`, C++ `compound_statement`. Clone detection compares these fragments.
     fn is_block(&self, node: Node) -> bool;
 }

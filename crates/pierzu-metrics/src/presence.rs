@@ -112,14 +112,14 @@ impl<'a> Certainty<'a> {
     }
 }
 
-/// One finding per match of `pattern` in the code of the unit of `ctx` that `keep` accepts. A match belongs to the
-/// innermost unit around it: matches inside a nested function are that function's, and the file unit has only
-/// what is outside every function and outside test code.
+/// One finding per match of `pattern` in the code of the unit of `ctx` that `review` accepts; `review` can also change the
+/// match's severity. A match belongs to the innermost unit around it: matches inside a nested function are that
+/// function's, and the file unit has only what is outside every function and outside test code.
 pub(crate) fn pattern_findings(
     metric: &impl Metric,
     ctx: &Ctx,
     pattern: Pattern,
-    keep: impl Fn(&PatternMatch) -> bool,
+    review: impl Fn(&mut PatternMatch) -> bool,
 ) -> Vec<Finding> {
     let Some(((file, language), unit)) = file_and_language(ctx).zip(ctx.unit) else {
         return Vec::new();
@@ -128,7 +128,7 @@ pub(crate) fn pattern_findings(
         return Vec::new();
     };
     let mut matches = query.matches(file.parsed(), &file.code_of(unit));
-    matches.retain(|found| keep(found));
+    matches.retain_mut(|found| review(found));
     if matches.is_empty() {
         return Vec::new();
     }
