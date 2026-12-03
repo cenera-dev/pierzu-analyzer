@@ -1,8 +1,9 @@
 //! Reimplemented helpers: a function that a change adds although its base has one that is nearly the same. Functions
-//! are compared by the shingles of five tokens of their bodies, with literals and the names of parameters and locals
-//! replaced as for renamed clones, so the measure is the share of the shingles that both have. Every other name is
-//! compared as written: two functions of the same shape that call other functions, or map the values of other enums,
-//! do other work. Only a comparison with a base reports it.
+//! are compared by the shingles of five tokens of their bodies, with literals, types and the names of parameters,
+//! locals and type parameters replaced as for renamed clones, so the measure is the share of the shingles that both
+//! have: a template and its copy for one named type are alike. Every other name, and a built-in type, is compared as
+//! written: two functions of the same shape that call other functions, or map the values of other enums, do other
+//! work. Only a comparison with a base reports it.
 
 use crate::clones::{self, blanked_in, within};
 use crate::fake_implementations::may_override_unseen;
@@ -773,6 +774,129 @@ unsigned long {name}(Object& object) {{
             &Cpp,
             &[("a.cpp", CPP_TOTAL)],
             &[("a.cpp", CPP_TOTAL), ("b.cpp", &copy)],
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    const RANKING: &str = "pub struct Ranking<T> {
+    items: Vec<T>,
+}
+
+impl<T: PartialOrd + Copy> Ranking<T> {
+    pub fn largest(&self, floor: T) -> T {
+        let mut best: T = floor;
+        for item in &self.items {
+            let value: T = *item;
+            if value > best {
+                best = value;
+            }
+        }
+        let result: T = best;
+        result
+    }
+}
+";
+
+    const CPP_LARGEST: &str = "#include <vector>
+template <typename T>
+T largest(const std::vector<T>& items, T floor) {
+    T best = floor;
+    for (const T& item : items) {
+        T value = item;
+        if (value > best) {
+            best = value;
+        }
+    }
+    T result = best;
+    return result;
+}
+";
+
+    /// Renamed `largest_above`, with one operator changed.
+    fn largest_above(largest: String) -> String {
+        largest
+            .replace("largest", "largest_above")
+            .replace("value > best", "value >= best")
+    }
+
+    /// The `impl` of `RANKING`, with `T` renamed by `rename`.
+    fn ranking_copy(rename: impl Fn(&str) -> String) -> String {
+        let (_, implementation) = RANKING.split_once("impl").unwrap();
+        largest_above(rename(&format!("impl{implementation}")))
+    }
+
+    /// `CPP_LARGEST` without the line of its template, with `T` renamed `type_name`.
+    fn cpp_largest_for(type_name: &str, template: &str) -> String {
+        let copy = CPP_LARGEST
+            .replace("template <typename T>\n", template)
+            .replace("T ", &format!("{type_name} "))
+            .replace("T&", &format!("{type_name}&"))
+            .replace("<T>", &format!("<{type_name}>"));
+        largest_above(copy)
+    }
+
+    fn cpp_reported(copy: &str) -> Vec<String> {
+        messages(
+            &Cpp,
+            &[("a.cpp", CPP_LARGEST)],
+            &[("a.cpp", CPP_LARGEST), ("b.cpp", copy)],
+        )
+    }
+
+    #[test]
+    fn a_copy_that_renames_only_its_type_parameters_is_reported() {
+        let copy = ranking_copy(|text| text.replace('T', "Item"));
+        let found = rust(RANKING, &format!("{RANKING}\n{copy}"));
+        assert_eq!(found.len(), 1, "{found:?}");
+        let found = cpp_reported(&cpp_largest_for("Value", "template <class Value>\n"));
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    #[test]
+    fn a_copy_of_a_generic_helper_for_one_type_is_reported() {
+        let copy = ranking_copy(|text| {
+            text.replace("<T: PartialOrd + Copy>", "")
+                .replace("Ranking<T>", "Scores")
+                .replace('T', "Score")
+        });
+        let change =
+            format!("{RANKING}\npub struct Scores {{\n    items: Vec<Score>,\n}}\n\n{copy}");
+        let found = rust(RANKING, &change);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let found = cpp_reported(&cpp_largest_for("Score", ""));
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    /// The real case: a helper for every pool, and a copy of it for the pool of meshes.
+    const CPP_CREATE_WITH_SLOTS: &str = "template <typename Owner, typename T, typename HandleType, typename... Parts>
+Expected<Owner> create_with_slots(core::AllocatorRef allocator, std::uint32_t capacity, const Parts&... parts) noexcept {
+    Expected<core::ResourcePool<T, HandleType>> slots = core::ResourcePool<T, HandleType>::create(allocator, capacity);
+    if (!slots) {
+        return Unexpected{slots.error()};
+    }
+    return Owner(parts..., std::move(slots).value());
+}
+";
+
+    const CPP_CREATE_MESH_STORE: &str = "Expected<MeshStore> create_mesh_store(Resources& resources, const BuiltinShaders& shaders,
+                                     core::AllocatorRef allocator, std::uint32_t max_meshes) noexcept {
+    Expected<core::ResourcePool<Mesh, MeshHandle>> meshes = core::ResourcePool<Mesh, MeshHandle>::create(allocator, max_meshes);
+    if (!meshes) {
+        return Unexpected{meshes.error()};
+    }
+    return MeshStore(resources, shaders, std::move(meshes).value());
+}
+";
+
+    #[test]
+    fn a_copy_of_a_template_helper_for_one_pool_is_reported() {
+        let found = messages(
+            &Cpp,
+            &[("a.cpp", CPP_CREATE_WITH_SLOTS)],
+            &[
+                ("a.cpp", CPP_CREATE_WITH_SLOTS),
+                ("b.cpp", CPP_CREATE_MESH_STORE),
+            ],
         );
         assert_eq!(found.len(), 1, "{found:?}");
     }

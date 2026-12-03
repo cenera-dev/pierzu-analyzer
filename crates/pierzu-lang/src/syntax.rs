@@ -87,6 +87,20 @@ pub trait Syntax: Send + Sync {
     /// local variable or a structured binding.
     fn declares_local(&self, name: Node, source: &str) -> bool;
 
+    /// The names of the type parameters that `node` itself declares: Rust those of an item with type parameters
+    /// (`fn f<T>`, `impl<T>`, `trait Tr<T>`), not lifetimes or `const` parameters; C++ those of a template
+    /// (`template <typename T, class... P, typename D = int>`), not its values, a parameter that a concept
+    /// constrains (`template <std::integral T>`) or a template template parameter.
+    fn declared_type_parameters<'tree>(&self, node: Node<'tree>) -> Vec<Node<'tree>>;
+
+    /// Whether the leaf `name` names a type, which a copy for another type renames; Rust not the `Key` of
+    /// `Event::Key { code }`, which can be an enum variant.
+    fn is_type_name(&self, name: Node) -> bool;
+
+    /// Whether the leaf `name` can be a type parameter used as a value or a scope (`T(..)`, `T::f`): not the end of a
+    /// path such as the variant `L` of `Either::L`.
+    fn may_use_type_parameter(&self, name: Node) -> bool;
+
     /// Whether `node` calls `function` itself. `own_path` is the function's qualified unit name split at `::`
     /// (`["geo", "Rect", "area"]`). Rust: `f(..)` in a free function, `Self::f(..)` or `self.f(..)` in a method.
     /// C++: `f(..)`, `this->f(..)`, or a call whose written scope ends the function's own (`Rect::f(..)`).

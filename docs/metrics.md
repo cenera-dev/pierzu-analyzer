@@ -476,14 +476,27 @@ measured 100% of the code lines
 The finding points at the name of the new function. The message names the old function and the place where it is
 now. The exit code is `0`: an `Info` does not fail the check.
 
-**How Pierzu compares two functions:** Pierzu replaces the literal values in the bodies, as for `renamed_clones`. It
-replaces only the names of parameters and local variables, and the name of a call of the function itself. It keeps
-all other names as you write them: types, enum values, fields, namespaces and the functions that the bodies call. So
-two functions with the same shape that call different functions, or that map the values of different enums, are less
-similar. Example: a `switch` that maps `VkFormat` values to `ColorFormat` values is not a copy of a `switch` that maps
-`ShaderSet` values to shader pairs. Then Pierzu takes each run of
-5 tokens in a row. The similarity is the number of runs that both bodies
-have, divided by the number of runs that one or both bodies have.
+**How Pierzu compares two functions:** Pierzu replaces the literal values in the bodies, as for `renamed_clones`.
+Pierzu also replaces these names:
+
+- the names of parameters and local variables;
+- the names of types, for example `Mesh` in `ResourcePool<Mesh, MeshHandle>`;
+- the names of type parameters, also where the code uses one as a value or a scope: `T` in `T(value)` and `T::create()`.
+  These are the type parameters of the function and of the class, `impl` or trait that contains it. Example: `T` in
+  `template <typename T>`, `fn f<T>` and `impl<T>`;
+- the name of a call of the function itself.
+
+Pierzu keeps all other names as you write them: enum values, fields, namespaces and the functions that the bodies call.
+Two functions with the same shape that call different functions are less similar. Two functions that map the values of
+different enums are also less similar. Example: a `switch` that maps `VkFormat` values to `ColorFormat` values is not a
+copy of a `switch` that maps `ShaderSet` values to shader pairs. A template helper and a copy of it for one class or
+struct are similar. Example: `create_with_slots<Owner, T, HandleType>` and a copy of it that creates the pool of meshes.
+Pierzu keeps the built-in types as you write them, for example `int` and `u32`. Pierzu also keeps a type that the code
+uses as a value or a scope, for example `Mesh` in `Mesh(id)` and `Mesh::create()`. Pierzu keeps the variant in
+`Event::Key { code }`, because it can be an enum value.
+
+Then Pierzu takes each run of 5 tokens in a row. The similarity is the number of runs that both bodies have, divided by
+the number of runs that one or both bodies have.
 
 Pierzu reports a function when all of these are true:
 

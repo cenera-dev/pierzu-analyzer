@@ -153,6 +153,12 @@ pub(crate) fn collapsed_text(source: &str, node: Node) -> String {
         .join(" ")
 }
 
+/// The path of `kind` that `name` ends, as its `name` field: `Either::L` for `L`.
+pub(crate) fn path_ending_in<'tree>(name: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
+    let path = name.parent().filter(|path| path.kind() == kind)?;
+    (path.child_by_field_name("name") == Some(name)).then_some(path)
+}
+
 pub(crate) fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor)

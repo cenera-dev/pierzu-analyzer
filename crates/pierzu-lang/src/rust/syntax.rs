@@ -1,6 +1,6 @@
 use super::constant_result;
 use super::safety_comments;
-use crate::walk::{child_of_kind, if_construct_kind};
+use crate::walk::{child_of_kind, if_construct_kind, path_ending_in};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
 
@@ -113,6 +113,33 @@ impl Syntax for RustSyntax {
         matches!(name.kind(), "identifier" | "shorthand_field_identifier")
             && is_in_binding_pattern(name)
             && !is_constant()
+    }
+
+    fn declared_type_parameters<'tree>(&self, node: Node<'tree>) -> Vec<Node<'tree>> {
+        let Some(parameters) = node.child_by_field_name("type_parameters") else {
+            return Vec::new();
+        };
+        let mut cursor = parameters.walk();
+        parameters
+            .named_children(&mut cursor)
+            .filter(|parameter| parameter.kind() == "type_parameter")
+            .filter_map(|parameter| parameter.child_by_field_name("name"))
+            .collect()
+    }
+
+    fn is_type_name(&self, name: Node) -> bool {
+        let may_be_variant = || {
+            let in_struct =
+                path_ending_in(name, "scoped_type_identifier").and_then(|path| path.parent());
+            in_struct.is_some_and(|parent| {
+                matches!(parent.kind(), "struct_pattern" | "struct_expression")
+            })
+        };
+        name.kind() == "type_identifier" && !may_be_variant()
+    }
+
+    fn may_use_type_parameter(&self, name: Node) -> bool {
+        name.kind() == "identifier" && path_ending_in(name, "scoped_identifier").is_none()
     }
 
     fn is_recursive_call(

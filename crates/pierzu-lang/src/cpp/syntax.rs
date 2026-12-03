@@ -3,7 +3,10 @@ use super::const_overload::removes_const_from_const_overload;
 use super::constant_result;
 use super::names::{Names, parameter_list};
 use super::units::outermost_template;
-use crate::walk::{descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree};
+use crate::walk::{
+    child_of_kind, descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree,
+    path_ending_in,
+};
 use crate::{
     BooleanOperator, ConstDeclaration, Construct, ConstructKind, Placeholder, Syntax, TokenRole,
 };
@@ -112,6 +115,35 @@ impl Syntax for CppSyntax {
 
     fn declares_local(&self, name: Node, _source: &str) -> bool {
         name.kind() == "identifier" && is_declared_name(name)
+    }
+
+    fn declared_type_parameters<'tree>(&self, node: Node<'tree>) -> Vec<Node<'tree>> {
+        if node.kind() != "template_declaration" {
+            return Vec::new();
+        }
+        let Some(parameters) = node.child_by_field_name("parameters") else {
+            return Vec::new();
+        };
+        let mut cursor = parameters.walk();
+        parameters
+            .named_children(&mut cursor)
+            .filter_map(|parameter| match parameter.kind() {
+                "type_parameter_declaration" | "variadic_type_parameter_declaration" => {
+                    child_of_kind(parameter, "type_identifier")
+                }
+                "optional_type_parameter_declaration" => parameter.child_by_field_name("name"),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn is_type_name(&self, name: Node) -> bool {
+        name.kind() == "type_identifier"
+    }
+
+    fn may_use_type_parameter(&self, name: Node) -> bool {
+        matches!(name.kind(), "identifier" | "namespace_identifier")
+            && path_ending_in(name, "qualified_identifier").is_none()
     }
 
     fn is_recursive_call(
