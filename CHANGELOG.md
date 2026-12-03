@@ -2,7 +2,7 @@
 
 This file lists the changes that you can see when you use Pierzu. The newest version is first.
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-03)
 
 Pierzu 0.2.0 checks a change, not only a whole project. Read [Checking a change](docs/checking-a-change.md) first.
 
