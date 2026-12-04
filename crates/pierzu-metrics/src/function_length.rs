@@ -17,6 +17,10 @@ impl Metric for FunctionLength {
         "function_length"
     }
 
+    fn hint(&self) -> &'static str {
+        "Split the function into smaller functions that do one task each."
+    }
+
     fn version(&self) -> u32 {
         1
     }
@@ -28,7 +32,12 @@ impl Metric for FunctionLength {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
+    }
+
+    fn measures_around_errors(&self) -> bool {
+        true
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {

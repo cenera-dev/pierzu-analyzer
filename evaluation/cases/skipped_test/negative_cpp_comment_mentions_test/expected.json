@@ -1,0 +1,5 @@
+{
+  "check": "skipped_test",
+  "description": "A comment talks about a TEST macro without commenting out a test.",
+  "expected": []
+}

@@ -1,11 +1,16 @@
+use crate::limits::read_start;
+use crate::parse::{decode, read_source_shown_as};
 use crate::paths::{Location, locate};
-use crate::{Language, ParseError, PathPatterns, language_for_path, parse_source, read_source};
+use crate::{
+    Language, Limits, ParseError, ParseSettings, PathPatterns, language_for_path, parse_source_with,
+};
 use ignore::{DirEntry, Walk, WalkBuilder};
 use pierzu_core::{ParsedFile, RepoPath};
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A file Pierzu will analyze, found under the analyzed root.
 #[derive(Debug)]
@@ -20,23 +25,67 @@ pub struct SourceFile {
 
 impl SourceFile {
     /// The file's text, or `None` when it is generated (see [`is_generated`]): generated files are never analyzed.
-    pub fn read(&self) -> Result<Option<String>, ParseError> {
-        let source = read_source(&self.path)?;
-        Ok((!is_generated(&source)).then_some(source))
+    /// A file larger than the limit is not read, only its start, which tells whether it is generated; it is named by its
+    /// `repo_path`.
+    pub fn read(&self, limits: &Limits) -> Result<Option<String>, ParseError> {
+        self.read_text(limits).analyzed()
+    }
+
+    /// [`Self::read`], with the text of a generated file kept.
+    pub(crate) fn read_text(&self, limits: &Limits) -> SourceText {
+        let shown = Path::new(self.repo_path.as_str());
+        let text = read_source_shown_as(&self.path, shown, limits);
+        let is_generated = match &text {
+            Ok(source) => is_generated(source),
+            Err(ParseError::OverLimit { .. }) => self.starts_as_generated(),
+            Err(_) => false,
+        };
+        SourceText { text, is_generated }
+    }
+
+    fn starts_as_generated(&self) -> bool {
+        const START: u64 = 1024 * 1024;
+        read_start(&self.path, START).is_ok_and(|start| is_generated(&decode(start)))
     }
 
     /// `None` when the file is generated.
-    pub fn parse(&self) -> Result<Option<ParsedFile>, ParseError> {
-        let Some(source) = self.read()? else {
+    pub fn parse(&self, settings: &ParseSettings) -> Result<Option<ParsedFile>, ParseError> {
+        let Some(source) = self.read(&settings.limits)? else {
             return Ok(None);
         };
-        let file = parse_source(
+        self.parse_text(source, settings).map(Some)
+    }
+
+    pub(crate) fn parse_text(
+        &self,
+        source: String,
+        settings: &ParseSettings,
+    ) -> Result<ParsedFile, ParseError> {
+        let file = parse_source_with(
             self.language,
             PathBuf::from(self.repo_path.as_str()),
             source,
+            settings,
         )?;
         let name_path = self.language.name_path(&self.path, &self.project_root);
-        Ok(Some(file.with_name_path(name_path)))
+        Ok(file.with_name_path(name_path))
+    }
+}
+
+/// What reading a file gave: its text or why there is none, and whether it is generated.
+#[derive(Debug)]
+pub(crate) struct SourceText {
+    pub(crate) text: Result<String, ParseError>,
+    pub(crate) is_generated: bool,
+}
+
+impl SourceText {
+    /// The text to analyze: none for a generated file.
+    pub(crate) fn analyzed(self) -> Result<Option<String>, ParseError> {
+        match self.is_generated {
+            true => Ok(None),
+            false => self.text.map(Some),
+        }
     }
 }
 
@@ -50,6 +99,8 @@ pub struct Discovery {
     /// The analyzed root's path from the project root, which every `repo_path` starts with; empty when the
     /// root is the project root.
     pub root_in_project: PathBuf,
+    /// How many files and folders the `ignored` patterns skipped (an ignored folder counts once).
+    pub ignored: usize,
 }
 
 /// The analyzed root itself can't be walked, so nothing was found.
@@ -85,7 +136,8 @@ pub fn discover_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Discover
     let location = locate(root).ok_or_else(|| DiscoverError::Unresolvable {
         path: root.to_path_buf(),
     })?;
-    let walk = walker(root, &location, ignored);
+    let skipped = Arc::new(AtomicUsize::new(0));
+    let walk = walker(root, &location, ignored, Arc::clone(&skipped));
     let project_root: Arc<Path> = location.project_root.into();
     let source_file = |entry: DirEntry| -> Option<SourceFile> {
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -120,11 +172,29 @@ pub fn discover_ignoring(root: &Path, ignored: &PathPatterns) -> Result<Discover
         files,
         errors,
         root_in_project: location.from_project_root,
+        ignored: skipped.load(Ordering::Relaxed),
     })
 }
 
-fn walker(root: &Path, location: &Location, ignored: &PathPatterns) -> Walk {
+fn walker(
+    root: &Path,
+    location: &Location,
+    ignored: &PathPatterns,
+    skipped: Arc<AtomicUsize>,
+) -> Walk {
     let is_ignored = ignore_filter(root, &location.from_project_root, ignored);
+    let keeps = move |entry: &DirEntry| {
+        if is_build_output(entry) {
+            return false;
+        }
+        let skips = is_ignored(entry);
+        let is_code = entry.file_type().is_some_and(|kind| kind.is_dir())
+            || language_for_path(entry.path()).is_some();
+        if skips && is_code {
+            skipped.fetch_add(1, Ordering::Relaxed);
+        }
+        !skips
+    };
     // A project outside a repository may sit in any folder (a tarball in a cache that ignores everything), so
     // the folders around it say nothing about its files.
     WalkBuilder::new(root)
@@ -133,7 +203,7 @@ fn walker(root: &Path, location: &Location, ignored: &PathPatterns) -> Walk {
         .ignore(!location.in_repository)
         .git_global(false)
         .git_exclude(false)
-        .filter_entry(move |entry| !is_build_output(entry) && !is_ignored(entry))
+        .filter_entry(keeps)
         .build()
 }
 /// Whether a walked entry below `root` is ignored; `from_project_root` turns its path into the patterns' base.
@@ -178,7 +248,7 @@ fn has_cache_tag(dir: &Path) -> bool {
 
 /// True when the file says it is generated: `@generated` in its first 5 lines (the convention of Cargo,
 /// protobuf, Bazel and most code generators). Generated files are never analyzed.
-fn is_generated(source: &str) -> bool {
+pub(crate) fn is_generated(source: &str) -> bool {
     source
         .lines()
         .take(5)

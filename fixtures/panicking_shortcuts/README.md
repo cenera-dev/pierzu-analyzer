@@ -24,7 +24,7 @@ Rust (`.rs`) and C++ (`.cpp`) fixtures. `positive/` must produce the findings in
 | `build.rs`, `const` / `static` initializers | | `negative/build.rs`, `panicking_shortcuts_negative_const_static_initializers` |
 | C++ `abort` ... `_Exit` (9 names) | `panicking_shortcuts_abort`, `panicking_shortcuts_std_qualified_calls`, `panicking_shortcuts_unqualified_exit_family`, `panicking_shortcuts_abort_in_lambda` | |
 | C++ `throw`, `.value()` | | `panicking_shortcuts_negative_throw_and_value` |
-| Test code excluded | | `panicking_shortcuts_negative_in_test_code.rs`, `panicking_shortcuts_negative_in_test_macros.cpp` |
+| Test code excluded | | `panicking_shortcuts_negative_in_test_code.rs`, `panicking_shortcuts_negative_in_rstest.rs`, `panicking_shortcuts_negative_in_test_macros.cpp`, `panicking_shortcuts_negative_in_sueve_tests.cpp` |
 
 ## Readings of the counting rules and open decisions (conservative where open)
 

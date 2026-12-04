@@ -9,8 +9,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+pierzu-config.workspace = true
 pierzu-core.workspace = true
+pierzu-git.workspace = true
 pierzu-lang.workspace = true
 pierzu-metrics.workspace = true
+pierzu-report.workspace = true
 serde.workspace = true
 serde_json.workspace = true

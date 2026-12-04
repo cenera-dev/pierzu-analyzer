@@ -3,8 +3,7 @@
 use super::attributes::{attribute_of, elements, path_and_arguments, path_text};
 use super::units::is_crate_root;
 use crate::walk::descendants;
-use crate::{LintSuppression, SuppressionKind};
-use pierzu_core::ParsedFile;
+use pierzu_core::{LintSuppression, ParsedFile, SuppressionKind};
 use tree_sitter::Node;
 
 /// One suppression per lint listed. An inner attribute at the top of a crate root is crate-wide; otherwise
@@ -57,7 +56,7 @@ fn kind_of(lint: &str) -> SuppressionKind {
 /// The lints that the attribute `name(arguments)` switches off. Only the exact paths `allow` and `expect` count
 /// (`my_tool::allow` is another attribute); in `cfg_attr(condition, attributes..)` every attribute after the
 /// condition is read the same way.
-fn lints_in(name: &str, arguments: Node, source: &str) -> Vec<String> {
+pub(super) fn lints_in(name: &str, arguments: Node, source: &str) -> Vec<String> {
     match name {
         "allow" | "expect" => elements(arguments)
             .iter()

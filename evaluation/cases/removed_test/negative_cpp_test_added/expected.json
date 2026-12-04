@@ -1,0 +1,5 @@
+{
+  "check": "removed_test",
+  "description": "A new test is added; none is removed.",
+  "expected": []
+}

@@ -1,0 +1,5 @@
+{
+  "check": "swallowed_errors",
+  "description": "An Err arm with a comment that tells why the error is ignored.",
+  "expected": []
+}

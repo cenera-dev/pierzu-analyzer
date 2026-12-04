@@ -1,10 +1,11 @@
 //! C++ tests that don't run: disabled Google Tests, `GTEST_SKIP()`, hidden Catch2 tests, `doctest::skip()` and
 //! commented-out test macros.
 
-use super::test_code::{COMMENTED_OUT_MACROS, SECTION_MACROS, block_test_call, google_test_name};
+use super::accepted_forms::has_unread_callee;
+use super::test_code::{COMMENTED_OUT_MACROS, SECTION_MACROS, block_test_call, google_test_names};
 use crate::walk::{descendants, eq_ignoring_whitespace, starts_its_line};
-use crate::{Cpp, Language, Skip, SkippedTest};
-use pierzu_core::ParsedFile;
+use crate::{Cpp, Language};
+use pierzu_core::{ParsedFile, Skip, SkippedTest};
 use tree_sitter::Node;
 
 pub(super) fn skipped_tests(file: &ParsedFile) -> Vec<SkippedTest> {
@@ -13,19 +14,34 @@ pub(super) fn skipped_tests(file: &ParsedFile) -> Vec<SkippedTest> {
     let mut found = Vec::new();
     for node in descendants(file.tree().root_node()) {
         let skip = match node.kind() {
-            "function_definition" => google_test_name(node, source)
-                .filter(|name| text(*name).starts_with("DISABLED_"))
-                .map(|name| SkippedTest::at(node, text(name), Skip::Ignored)),
+            "function_definition" => google_test_names(node, source)
+                .and_then(|[suite, name]| disabled_google_test(node, text(suite), text(name))),
             "compound_statement" => block_test_call(node, source).and_then(|statement| {
                 let name = hidden_test_name(statement, source)?;
                 Some(SkippedTest::at(statement, &name, Skip::Ignored))
             }),
-            "call_expression" => skipping_call(node, source),
+            "call_expression" if !has_unread_callee(node) => skipping_call(node, source),
             _ => commented_out_macro(node, source),
         };
         found.extend(skip);
     }
     found
+}
+
+/// Google Test runs no test whose name or suite name starts with `DISABLED_`. A test of a disabled suite is named in
+/// full, so that enabling only its name keeps its name.
+fn disabled_google_test(node: Node, suite: &str, name: &str) -> Option<SkippedTest> {
+    if suite.starts_with("DISABLED_") {
+        Some(SkippedTest::at(
+            node,
+            &format!("{suite}.{name}"),
+            Skip::Ignored,
+        ))
+    } else if name.starts_with("DISABLED_") {
+        Some(SkippedTest::at(node, name, Skip::Ignored))
+    } else {
+        None
+    }
 }
 
 /// `GTEST_SKIP()`, or `doctest::skip()` that does skip.
@@ -113,7 +129,11 @@ mod tests {
         let source = "TEST(S, /* flaky */ DISABLED_a) {}\nTEST_F(DISABLED_S, b) { GTEST_SKIP() << \"x\"; }\nvoid DISABLED_c() {}\n";
         assert_eq!(
             skipped(source),
-            ["1 DISABLED_a Ignored", "2 GTEST_SKIP() SkippedWhenRun"]
+            [
+                "1 DISABLED_a Ignored",
+                "2 DISABLED_S.b Ignored",
+                "2 GTEST_SKIP() SkippedWhenRun"
+            ]
         );
     }
 

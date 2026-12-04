@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A connection close drops the result of shutdown.",
+  "expected": [
+    {
+      "file": "src/connection.rs",
+      "first_line": 9,
+      "last_line": 9
+    }
+  ]
+}

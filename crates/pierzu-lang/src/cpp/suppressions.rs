@@ -1,8 +1,8 @@
 //! C++ lint suppressions: warning pragmas and clang-tidy `NOLINT` comments.
 
 use crate::walk::{descendants, eq_ignoring_whitespace};
-use crate::{Cpp, Language, LintSuppression, SuppressionKind};
-use pierzu_core::ParsedFile;
+use crate::{Cpp, Language};
+use pierzu_core::{LintSuppression, ParsedFile, SuppressionKind};
 use tree_sitter::Node;
 
 /// `#pragma warning(disable|suppress: ..)`, `#pragma GCC|clang diagnostic ignored ".."`, the same through

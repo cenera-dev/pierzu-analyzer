@@ -1,0 +1,5 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "Small accessors look alike but are too short to be helpers.",
+  "expected": []
+}

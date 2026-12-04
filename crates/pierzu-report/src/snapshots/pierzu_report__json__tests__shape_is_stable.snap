@@ -3,7 +3,7 @@ source: crates/pierzu-report/src/json.rs
 expression: "json(&sample::analysis(&findings, &health)).unwrap()"
 ---
 {
-  "version": 7,
+  "version": 14,
   "tool_version": "0.0.0-test",
   "summary": {
     "files": 4,
@@ -12,7 +12,18 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
     "warnings": 1,
     "info": 0,
     "suppressed": 1,
-    "score": 96
+    "score": 96,
+    "measured": {
+      "lines": 210,
+      "measured_lines": 210,
+      "share": 100.0
+    },
+    "configuration": {
+      "switched_off": [],
+      "allowed_in_some_files": [],
+      "ignored": 0
+    },
+    "export_macros": []
   },
   "findings": [
     {
@@ -25,7 +36,8 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 12 (threshold 10)",
-      "fingerprint": "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca"
+      "fingerprint": "5ca4ba83f66dfadcf3e1c9be10d596342e5433ca",
+      "hint": null
     },
     {
       "metric": "cyclomatic_complexity",
@@ -37,31 +49,39 @@ expression: "json(&sample::analysis(&findings, &health)).unwrap()"
       "threshold": 10.0,
       "severity": "Error",
       "message": "cyclomatic complexity 25 (threshold 10)",
-      "fingerprint": "8115104982da8476411e30d7c0afaa5eb8a85957"
+      "fingerprint": "8115104982da8476411e30d7c0afaa5eb8a85957",
+      "hint": null
     }
   ],
   "files": [
     {
       "file": "src/a.rs",
       "lines_of_code": 120,
+      "code_lines": 120,
+      "measured_lines": 120,
       "score": 97
     },
     {
       "file": "src/b.rs",
       "lines_of_code": 40,
+      "code_lines": 40,
+      "measured_lines": 40,
       "score": 90
     },
     {
       "file": "src/c.rs",
       "lines_of_code": 30,
+      "code_lines": 30,
+      "measured_lines": 30,
       "score": 100
     },
     {
       "file": "tests/t.rs",
       "lines_of_code": 0,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 100
     }
   ],
-  "skipped": [],
-  "ratchet": null
+  "skipped": []
 }

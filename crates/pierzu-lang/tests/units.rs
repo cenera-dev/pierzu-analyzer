@@ -3,7 +3,7 @@
 // Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
 #![cfg(test)]
 
-use pierzu_core::Unit;
+use pierzu_core::{ParsedFile, Unit};
 use pierzu_lang::{Cpp, Language, Rust, parse_source};
 use std::fmt::Write;
 use std::fs;
@@ -103,4 +103,76 @@ fn parsed_files_honour_the_errors_their_language_accepts() {
         .first_unaccepted_error(file.tree().root_node())
         .unwrap();
     assert_eq!(error.start_position().row, 1);
+}
+
+#[test]
+fn cpp_functions_that_return_arrays_by_reference_or_pointer_are_units() {
+    let declared = "struct S { int a; };\nstruct X;\nint x[2];\nint y[2][3];\n";
+    for (source, name, parameters) in [
+        ("int (&f(int a))[2] { return x; }", "f", 1),
+        ("int (*f(int a, int b))[2] { return &x; }", "f", 2),
+        ("int (&f(int a))[2][3] { return y; }", "f", 1),
+        (
+            "int (&&f())[2] { return static_cast<int (&&)[2]>(x); }",
+            "f",
+            0,
+        ),
+        ("const int (&f(int a))[2] { return x; }", "f", 1),
+        ("int (& /*c*/ f(int a))[2] { return x; }", "f", 1),
+        ("int (&f(S b = {}))[2] { return x; }", "f", 1),
+        (
+            "template <class T, int N> T (&f(T (&a)[N]))[N] { return a; }",
+            "f",
+            1,
+        ),
+        (
+            "int (*(&f(int a, int b))[2])(double);\nint (*(&f(int a, int b))[2])(double) { throw 1; }",
+            "f",
+            2,
+        ),
+        ("struct Z { int (&f())[2] { return x; } };", "Z::f", 0),
+        (
+            "struct Z { const int (&f() const)[2] { return x; } };",
+            "Z::f",
+            0,
+        ),
+        (
+            "namespace n { int (&f(int a))[2] { return x; } }",
+            "n::f",
+            1,
+        ),
+    ] {
+        let file = cpp(&format!("{declared}{source}\n"));
+        let [unit] = &Cpp.function_units(&file)[..] else {
+            panic!("not one unit: {source}");
+        };
+        let bytes = &unit.node_bytes;
+        let node = file
+            .tree()
+            .root_node()
+            .descendant_for_byte_range(bytes.start, bytes.end);
+        let found = Cpp.syntax().parameters(node.unwrap(), file.source()).len();
+        assert_eq!((unit.name.as_str(), found), (name, parameters), "{source}");
+    }
+}
+
+#[test]
+fn cpp_arrays_are_not_units() {
+    for source in [
+        "int table[2] = {1, 2};",
+        "int table[2]{};",
+        "int one(int); int (*table[2])(int) = {};",
+        "int (*table[2])(int){};",
+        "int x[2]; int (&reference)[2] = x;",
+        "int x[2]; int (*pointer)[2] = &x;",
+        "struct Z { int table[2]{}; };",
+    ] {
+        assert!(Cpp.function_units(&cpp(source)).is_empty(), "{source}");
+    }
+}
+
+fn cpp(source: &str) -> ParsedFile {
+    let file = parse_source(&Cpp, PathBuf::from("a.cpp"), source.to_string()).unwrap();
+    assert!(!file.has_parse_errors(), "{source}");
+    file
 }

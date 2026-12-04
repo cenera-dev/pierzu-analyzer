@@ -1,16 +1,29 @@
+mod accepted_errors;
+mod accepted_forms;
+mod assertions;
+mod const_overload;
+mod constant_result;
+mod ignored_macro_uses;
+mod lexer;
+mod macro_definitions;
+mod member_declarations;
 mod names;
 mod skipped_tests;
 mod suppressions;
+mod swallowed_lines;
 mod syntax;
 mod test_code;
 mod units;
+mod unreadable_forms;
+
+pub(crate) use macro_definitions::{MacroDefinitions, add_definition};
 
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
-use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
-use pierzu_core::{ParsedFile, Unit, error_nodes};
-use std::ops::Range;
+use crate::{Language, ParseSettings, Pattern, Syntax, TestWithoutAssertion};
+use pierzu_core::{Ctx, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
+use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
@@ -36,6 +49,20 @@ impl Language for Cpp {
 
     fn syntax(&self) -> &'static dyn Syntax {
         &syntax::CppSyntax
+    }
+
+    fn ignored_text(&self, source: &str, settings: &ParseSettings) -> Vec<Range<usize>> {
+        ignored_macro_uses::ignored_macro_uses(source, &settings.ignored_macros)
+    }
+
+    fn unreadable_forms(&self, file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
+        unreadable_forms::unreadable_forms(file)
+    }
+
+    /// `if (a) {..}` is read as a function named `if`.
+    fn is_misread_function(&self, unit: &Unit) -> bool {
+        let name = unit.name.rsplit("::").next();
+        name.is_some_and(|name| matches!(name, "if" | "for" | "while" | "switch" | "catch"))
     }
 
     fn is_comment(&self, node: tree_sitter::Node) -> bool {
@@ -74,47 +101,55 @@ impl Language for Cpp {
         skipped_tests::skipped_tests(file)
     }
 
-    /// The MISSING `;` of a Catch2 / doctest test macro call before its block.
     fn accepted_errors(&self, file: &ParsedFile) -> Vec<usize> {
-        error_nodes(file.tree().root_node())
-            .filter(|node| {
-                node.is_missing()
-                    && node
-                        .parent()
-                        .and_then(|statement| statement.next_named_sibling())
-                        .is_some_and(|block| test_code::is_block_test(block, file.source()))
-            })
-            .map(|node| node.id())
-            .collect()
+        accepted_errors::accepted_errors(file)
+    }
+
+    fn swallowed_lines(&self, file: &ParsedFile) -> Vec<RangeInclusive<usize>> {
+        swallowed_lines::swallowed_lines(file)
     }
 
     fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
         test_code::test_ranges(file)
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::parse_source;
-
-    fn has_errors(source: &str) -> bool {
-        let file = parse_source(&Cpp, "a.cpp".into(), source.to_string()).unwrap();
-        file.has_parse_errors()
+    fn is_test_file(&self, file: &ParsedFile) -> bool {
+        test_code::is_test_file(file.name_path())
     }
 
-    #[test]
-    fn the_catch2_test_form_is_not_a_parse_error() {
-        assert!(!has_errors(
-            "TEST_CASE(\"a\", \"[t]\") { SECTION(\"s\") { REQUIRE(1); } }\n"
-        ));
-        assert!(!has_errors("namespace n { SCENARIO(\"x\") {} }\n"));
+    fn tests(&self, file: &ParsedFile) -> Vec<(usize, String)> {
+        test_code::macro_tests(file)
     }
 
-    #[test]
-    fn other_errors_still_count() {
-        assert!(has_errors("void f() { g(1) }\n"));
-        assert!(has_errors("not_a_test(\"a\") {}\n"));
-        assert!(has_errors("TEST_CASE(\"a\") {}\nint main( {\n"));
+    fn tests_without_assertions(
+        &self,
+        file: &ParsedFile,
+        added_assertions: &[String],
+    ) -> Vec<TestWithoutAssertion> {
+        assertions::tests_without_assertions(file, added_assertions)
+    }
+
+    fn test_assertions(
+        &self,
+        file: &ParsedFile,
+        added_assertions: &[String],
+    ) -> Vec<TestAssertions> {
+        assertions::test_assertions(file, added_assertions)
+    }
+
+    fn declares_plain_member(&self, qualified_name: &str, ctx: &Ctx) -> bool {
+        member_declarations::declares_plain_member(qualified_name, ctx)
+    }
+
+    fn is_bare_call(&self, node: tree_sitter::Node) -> bool {
+        node.kind() == "call_expression"
+    }
+
+    fn has_unread_callee(&self, node: tree_sitter::Node) -> bool {
+        accepted_forms::has_unread_callee(node)
+    }
+
+    fn statements_without_function(&self, file: &ParsedFile) -> Vec<Range<usize>> {
+        test_code::statements_without_function(file)
     }
 }

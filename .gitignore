@@ -29,3 +29,9 @@ CLAUDE.md
 spec/
 reports/
 .claude/worktrees/
+
+# Copies of real projects that the corpus command measures
+corpus/
+
+# Release binaries that tools/build_release.py writes
+dist/

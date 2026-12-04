@@ -1,0 +1,15 @@
+{
+  "check": "skipped_test",
+  "description": "A whole suite gets the DISABLED_ prefix.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    },
+    {
+      "file": "tests/calc_test.cpp"
+    },
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

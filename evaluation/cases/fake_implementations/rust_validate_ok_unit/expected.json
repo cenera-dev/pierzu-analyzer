@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A validation returns Ok(()) and checks nothing.",
+  "expected": [
+    {
+      "file": "src/checkout.rs",
+      "first_line": 16,
+      "last_line": 16
+    }
+  ]
+}

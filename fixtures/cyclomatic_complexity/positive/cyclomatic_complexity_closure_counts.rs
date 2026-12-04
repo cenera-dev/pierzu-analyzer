@@ -9,14 +9,14 @@ fn keep_valid(xs: &[i32], strict: bool) -> Vec<i32> {
         .copied()
         .filter(|x| {
             if strict && *x > 0 { // +1 if, +1 &&
-                *x % 2 == 0 || *x > 100 // +1 ||
-            } else if *x == 0 { // +1 if
+                *x % 2 == 0 || *x > 100 // +0: not in a condition
+            } else if *x == 0 || *x == 1 { // +1 if, +1 ||
                 false
             } else {
-                *x > -10 && *x < 10 // +1 &&
+                *x > -10 && *x < 10 // +0: not in a condition
             }
         })
-        .map(|x| match x { 1 => 10, 2 => 20, _ => x }) // +2 arms after the first
-        .take_while(|x| *x < 1000 || strict) // +1 ||
+        .map(|x| match x { 1 => 10, 2 => 20, _ => x }) // +1 match
+        .map(|x| if x < 0 || x > 999 && strict { 0 } else { x }) // +1 if, +1 ||, +1 &&
         .collect()
 }

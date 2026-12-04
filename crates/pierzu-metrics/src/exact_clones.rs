@@ -1,7 +1,8 @@
-//! Exact clones: blocks with the same tokens, whitespace and comments aside.
+//! Exact clones: blocks with the same tokens, whitespace and comments aside. The bodies of a const and a non-const
+//! overload are not a group: C++ needs both, and the usual fix (one calls the other) needs a cast of its own.
 
 use crate::clones::{self, Comparison, THRESHOLDS};
-use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope};
+use pierzu_core::{Ctx, Finding, Metric, MetricConfig, Scope, Severity};
 use pierzu_lang::Stream;
 
 pub struct ExactClones;
@@ -9,6 +10,7 @@ pub struct ExactClones;
 const EXACT: Comparison = Comparison {
     stream: Stream::Exact,
     what: "exact clone",
+    at_warn: Severity::Warning,
 };
 
 impl Metric for ExactClones {
@@ -16,8 +18,12 @@ impl Metric for ExactClones {
         "exact_clones"
     }
 
+    fn hint(&self) -> &'static str {
+        "Move the shared code into one function and call it from each place."
+    }
+
     fn version(&self) -> u32 {
-        1
+        2
     }
 
     fn scope(&self) -> Scope {
@@ -27,18 +33,21 @@ impl Metric for ExactClones {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        clones::report(self, ctx, EXACT, |_, _| true)
+        clones::report(self, ctx, EXACT, |fragments, members| {
+            !clones::copies_const_overloads(fragments, members)
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{CLONE_BLOCK, rust_findings};
+    use crate::test_support::{CLONE_BLOCK, cpp_findings, rust_findings};
     use std::collections::HashSet;
 
     #[test]
@@ -64,6 +73,77 @@ mod tests {
         );
         let fingerprints: HashSet<&str> = findings.iter().map(Finding::fingerprint).collect();
         assert_eq!(fingerprints.len(), findings.len());
+    }
+
+    const CPP_BODY: &str = "{\n\
+        int total = 0;\n\
+        for (int value : values) {\n\
+            total += value * 2 + 1;\n\
+        }\n\
+        if (total > 100 && total < 1000) {\n\
+            total -= static_cast<int>(values.size());\n\
+        }\n\
+        return total;\n\
+    }\n";
+
+    #[test]
+    fn the_same_function_copied_into_two_files_is_reported() {
+        let copy =
+            format!("#include <vector>\nint weigh(const std::vector<int>& values) {CPP_BODY}");
+        let findings = cpp_findings(ExactClones, &[("a.cpp", &copy), ("b.cpp", &copy)]);
+        assert_eq!(findings.len(), 2);
+    }
+
+    #[test]
+    fn const_overloads_are_not_reported_but_overloads_with_other_parameters_are() {
+        let overloads = |second: &str| {
+            format!(
+                "#include <vector>\nint weigh(const std::vector<int>& values) {CPP_BODY}\n\
+                 int weigh({second}) {CPP_BODY}"
+            )
+        };
+        let const_pair = overloads("std::vector<int>& values");
+        assert!(cpp_findings(ExactClones, &[("a.cpp", &const_pair)]).is_empty());
+        assert!(cpp_findings(crate::RenamedClones, &[("a.cpp", &const_pair)]).is_empty());
+        let other_pair = overloads("const std::vector<int>& values, int unused");
+        assert_eq!(
+            cpp_findings(ExactClones, &[("a.cpp", &other_pair)]).len(),
+            2
+        );
+    }
+
+    #[test]
+    fn the_blocks_inside_const_overloads_are_not_reported_either() {
+        let body = format!("{{\n    if (!values.empty()) {CPP_BODY}    return 0;\n}}\n");
+        let source = format!(
+            "#include <vector>\nint weigh(const std::vector<int>& values) {body}\n\
+             int weigh(std::vector<int>& values) {body}"
+        );
+        assert!(cpp_findings(ExactClones, &[("a.cpp", &source)]).is_empty());
+    }
+
+    #[test]
+    fn a_renamed_copy_of_const_overloads_is_a_renamed_clone() {
+        let renamed = CPP_BODY.replace("total", "sum");
+        let source = format!(
+            "#include <vector>\nint weigh(const std::vector<int>& values) {CPP_BODY}\n\
+             int weigh(std::vector<int>& values) {CPP_BODY}\n\
+             int measure(const std::vector<int>& values) {renamed}"
+        );
+        assert!(cpp_findings(ExactClones, &[("a.cpp", &source)]).is_empty());
+        assert_eq!(
+            cpp_findings(crate::RenamedClones, &[("a.cpp", &source)]).len(),
+            3
+        );
+    }
+
+    #[test]
+    fn overloads_in_two_files_are_reported() {
+        let header = "#include <vector>\n";
+        let first = format!("{header}int weigh(const std::vector<int>& values) {CPP_BODY}");
+        let second = format!("{header}int weigh(std::vector<int>& values) {CPP_BODY}");
+        let findings = cpp_findings(ExactClones, &[("a.cpp", &first), ("b.cpp", &second)]);
+        assert_eq!(findings.len(), 2);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 mod tests {
     // see #[test] below
     // #[test_case(1)]
+    // #[rstest]
     // #[tokio::test(flavor = "multi_thread")]
     /* #[test] */
     /// #[test]

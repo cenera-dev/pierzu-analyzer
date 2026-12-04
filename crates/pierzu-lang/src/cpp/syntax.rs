@@ -1,6 +1,15 @@
+use super::accepted_forms::has_unread_callee;
+use super::const_overload::removes_const_from_const_overload;
+use super::constant_result;
 use super::names::{Names, parameter_list};
-use crate::walk::{has_parent_of_kind, if_construct_kind};
-use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
+use super::units::outermost_template;
+use crate::walk::{
+    child_of_kind, descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree,
+    path_ending_in,
+};
+use crate::{
+    BooleanOperator, ConstDeclaration, Construct, ConstructKind, Placeholder, Syntax, TokenRole,
+};
 use tree_sitter::Node;
 
 pub(super) struct CppSyntax;
@@ -19,8 +28,27 @@ impl Syntax for CppSyntax {
             | "do_statement"
             | "conditional_expression"
             | "catch_clause" => true,
-            "case_statement" => node.child_by_field_name("value").is_some(),
+            "switch_statement" => has_valued_case(node),
             _ => false,
+        }
+    }
+
+    fn is_closure(&self, node: Node) -> bool {
+        node.kind() == "lambda_expression"
+    }
+
+    /// The condition of an `if` or a `while` is the value of its `condition_clause`, which also holds the
+    /// init-statement.
+    fn condition<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
+        match node.kind() {
+            "for_statement" | "do_statement" | "conditional_expression" => {
+                node.child_by_field_name("condition")
+            }
+            "condition_clause" => node
+                .parent()
+                .filter(|branch| matches!(branch.kind(), "if_statement" | "while_statement"))
+                .and_then(|_| node.child_by_field_name("value")),
+            _ => None,
         }
     }
 
@@ -68,6 +96,56 @@ impl Syntax for CppSyntax {
         node.kind() == "goto_statement"
     }
 
+    fn called_name<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
+        let mut callee = node
+            .child_by_field_name("function")
+            .filter(|_| node.kind() == "call_expression")?;
+        loop {
+            callee = match callee.kind() {
+                "identifier" | "field_identifier" => return Some(callee),
+                "qualified_identifier" | "template_function" | "template_method" => {
+                    callee.child_by_field_name("name")?
+                }
+                "field_expression" => callee.child_by_field_name("field")?,
+                "dependent_name" => callee.named_child(0)?,
+                _ => return None,
+            };
+        }
+    }
+
+    fn declares_local(&self, name: Node, _source: &str) -> bool {
+        name.kind() == "identifier" && is_declared_name(name)
+    }
+
+    fn declared_type_parameters<'tree>(&self, node: Node<'tree>) -> Vec<Node<'tree>> {
+        if node.kind() != "template_declaration" {
+            return Vec::new();
+        }
+        let Some(parameters) = node.child_by_field_name("parameters") else {
+            return Vec::new();
+        };
+        let mut cursor = parameters.walk();
+        parameters
+            .named_children(&mut cursor)
+            .filter_map(|parameter| match parameter.kind() {
+                "type_parameter_declaration" | "variadic_type_parameter_declaration" => {
+                    child_of_kind(parameter, "type_identifier")
+                }
+                "optional_type_parameter_declaration" => parameter.child_by_field_name("name"),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn is_type_name(&self, name: Node) -> bool {
+        name.kind() == "type_identifier"
+    }
+
+    fn may_use_type_parameter(&self, name: Node) -> bool {
+        matches!(name.kind(), "identifier" | "namespace_identifier")
+            && path_ending_in(name, "qualified_identifier").is_none()
+    }
+
     fn is_recursive_call(
         &self,
         _function: Node,
@@ -77,7 +155,7 @@ impl Syntax for CppSyntax {
     ) -> bool {
         let Some((called, written_scope)) = node
             .child_by_field_name("function")
-            .filter(|_| node.kind() == "call_expression")
+            .filter(|_| node.kind() == "call_expression" && !has_unread_callee(node))
             .and_then(call_target)
         else {
             return false;
@@ -149,9 +227,108 @@ impl Syntax for CppSyntax {
         parameters
     }
 
+    fn name_of_parameter_to_read<'source>(
+        &self,
+        parameter: Node,
+        source: &'source str,
+    ) -> Option<&'source str> {
+        constant_result::name_of_parameter_to_read(parameter, source)
+    }
+
+    fn returns_only_a_constant(&self, function: Node, source: &str) -> bool {
+        constant_result::returns_only_a_constant(function, source)
+    }
+
+    fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool {
+        constant_result::may_return_a_constant_on_purpose(function, source)
+    }
+
+    fn implements_an_interface(&self, function: Node, source: &str) -> bool {
+        constant_result::implements_an_interface(function, source)
+    }
+
+    fn is_defined_with_its_scope(&self, function: Node, source: &str) -> bool {
+        constant_result::is_defined_with_its_scope(function, source)
+    }
+
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "compound_statement"
     }
+
+    fn removes_const_from_const_overload(&self, cast: Node, source: &str) -> bool {
+        removes_const_from_const_overload(cast, source)
+    }
+
+    fn const_declaration(&self, function: Node, source: &str) -> Option<ConstDeclaration> {
+        let body = function.child_by_field_name("body")?;
+        let mut declaration = ConstDeclaration {
+            written: String::new(),
+            without_const: String::new(),
+        };
+        let tokens = descendants(outermost_template(function))
+            .take_while(|node| node.start_byte() < body.start_byte())
+            .filter(|node| node.child_count() == 0 && node.kind() != "comment");
+        for token in tokens {
+            let text = &source[token.byte_range()];
+            push_token(&mut declaration.written, text);
+            if token.kind() != "const" {
+                push_token(&mut declaration.without_const, text);
+            }
+        }
+        Some(declaration)
+    }
+}
+
+/// The name in the declarator of a parameter, a variable or a structured binding: not an array size, an initial value,
+/// a field or a function that a block declares.
+fn is_declared_name(name: Node) -> bool {
+    let mut child = name;
+    while let Some(parent) = child.parent() {
+        let is_declarator = || {
+            let mut cursor = parent.walk();
+            let mut declarators = parent.children_by_field_name("declarator", &mut cursor);
+            declarators.any(|declarator| declarator == child)
+        };
+        match parent.kind() {
+            "parameter_declaration"
+            | "optional_parameter_declaration"
+            | "declaration"
+            | "for_range_loop" => return is_declarator(),
+            "reference_declarator"
+            | "parenthesized_declarator"
+            | "structured_binding_declarator" => {}
+            "function_declarator" if child.kind() == "parenthesized_declarator" => {}
+            "pointer_declarator" | "array_declarator" | "init_declarator" if is_declarator() => {}
+            _ => return false,
+        }
+        child = parent;
+    }
+    false
+}
+
+/// A `case` with a value belongs to the nearest `switch` around it, wherever it sits in that switch's body.
+fn has_valued_case(switch: Node) -> bool {
+    let Some(body) = switch.child_by_field_name("body") else {
+        return false;
+    };
+    let mut cursor = body.walk();
+    let mut more = cursor.goto_first_child();
+    while more {
+        let node = cursor.node();
+        if node.kind() == "case_statement" && node.child_by_field_name("value").is_some() {
+            return true;
+        }
+        let enters = node.kind() != "switch_statement" && cursor.goto_first_child();
+        more = enters || next_outside_subtree(&mut cursor, body);
+    }
+    false
+}
+
+fn push_token(text: &mut String, token: &str) {
+    if !text.is_empty() {
+        text.push(' ');
+    }
+    text.push_str(token);
 }
 
 /// `(void)`: one unnamed parameter of type `void`.

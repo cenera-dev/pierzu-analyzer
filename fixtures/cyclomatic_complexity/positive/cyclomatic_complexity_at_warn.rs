@@ -14,15 +14,16 @@ fn classify(n: i32, flag: bool) -> &'static str {
         // plain else: +0
         for i in 0..n {
             // +1 for
-            while i > 5 {
-                // +1 while
+            while i > 5 && flag {
+                // +1 while, +1 &&
                 break;
             }
         }
         match n {
-            10 => "ten",    // first arm: +0
-            11 => "eleven", // +1 arm
-            _ => "big",     // +1 arm
+            // +1 match (once, whatever the number of arms)
+            10 => "ten",
+            11 => "eleven",
+            _ => "big",
         }
     }
 }

@@ -1,33 +1,40 @@
-use crate::walk::{child_of_kind, if_construct_kind};
+use super::constant_result;
+use super::safety_comments;
+use crate::walk::{child_of_kind, if_construct_kind, path_ending_in};
 use crate::{BooleanOperator, Construct, ConstructKind, Placeholder, Syntax, TokenRole};
 use tree_sitter::Node;
 
 pub(super) struct RustSyntax;
 
 impl Syntax for RustSyntax {
+    fn has_safety_comment(&self, unsafe_code: Node, source: &str) -> bool {
+        safety_comments::has_safety_comment(unsafe_code, source)
+    }
+
     fn is_opaque(&self, node: Node) -> bool {
         matches!(node.kind(), "function_item" | "macro_invocation")
     }
 
     fn is_conditional(&self, node: Node) -> bool {
-        matches!(
-            node.kind(),
-            "if_expression" | "while_expression" | "for_expression"
-        )
+        match node.kind() {
+            "if_expression" | "while_expression" | "for_expression" => true,
+            "match_expression" => node.child_by_field_name("body").is_some_and(has_two_arms),
+            "match_pattern" => node.child_by_field_name("condition").is_some(),
+            "let_declaration" => node.child_by_field_name("alternative").is_some(),
+            _ => false,
+        }
     }
 
-    fn extra_branches(&self, node: Node) -> usize {
+    fn is_closure(&self, node: Node) -> bool {
+        node.kind() == "closure_expression"
+    }
+
+    fn condition<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
         match node.kind() {
-            "match_block" => {
-                let mut cursor = node.walk();
-                node.named_children(&mut cursor)
-                    .filter(|child| child.kind() == "match_arm")
-                    .count()
-                    .saturating_sub(1)
+            "if_expression" | "while_expression" | "match_pattern" => {
+                node.child_by_field_name("condition")
             }
-            "match_pattern" => usize::from(node.child_by_field_name("condition").is_some()),
-            "let_declaration" => usize::from(node.child_by_field_name("alternative").is_some()),
-            _ => 0,
+            _ => None,
         }
     }
 
@@ -85,6 +92,56 @@ impl Syntax for RustSyntax {
             && child_of_kind(node, "label").is_some()
     }
 
+    fn called_name<'tree>(&self, node: Node<'tree>) -> Option<Node<'tree>> {
+        let callee = node
+            .child_by_field_name("function")
+            .filter(|_| node.kind() == "call_expression")?;
+        let callee = without_generic_arguments(callee);
+        match callee.kind() {
+            "identifier" => Some(callee),
+            "scoped_identifier" => callee.child_by_field_name("name"),
+            "field_expression" => callee.child_by_field_name("field"),
+            _ => None,
+        }
+    }
+
+    fn declares_local(&self, name: Node, source: &str) -> bool {
+        let is_constant = || {
+            let text = source.get(name.byte_range()).unwrap_or_default();
+            text.starts_with(|c: char| c.is_uppercase())
+        };
+        matches!(name.kind(), "identifier" | "shorthand_field_identifier")
+            && is_in_binding_pattern(name)
+            && !is_constant()
+    }
+
+    fn declared_type_parameters<'tree>(&self, node: Node<'tree>) -> Vec<Node<'tree>> {
+        let Some(parameters) = node.child_by_field_name("type_parameters") else {
+            return Vec::new();
+        };
+        let mut cursor = parameters.walk();
+        parameters
+            .named_children(&mut cursor)
+            .filter(|parameter| parameter.kind() == "type_parameter")
+            .filter_map(|parameter| parameter.child_by_field_name("name"))
+            .collect()
+    }
+
+    fn is_type_name(&self, name: Node) -> bool {
+        let may_be_variant = || {
+            let in_struct =
+                path_ending_in(name, "scoped_type_identifier").and_then(|path| path.parent());
+            in_struct.is_some_and(|parent| {
+                matches!(parent.kind(), "struct_pattern" | "struct_expression")
+            })
+        };
+        name.kind() == "type_identifier" && !may_be_variant()
+    }
+
+    fn may_use_type_parameter(&self, name: Node) -> bool {
+        name.kind() == "identifier" && path_ending_in(name, "scoped_identifier").is_none()
+    }
+
     fn is_recursive_call(
         &self,
         function: Node,
@@ -129,9 +186,67 @@ impl Syntax for RustSyntax {
             .collect()
     }
 
+    fn name_of_parameter_to_read<'source>(
+        &self,
+        parameter: Node,
+        source: &'source str,
+    ) -> Option<&'source str> {
+        constant_result::name_of_parameter_to_read(parameter, source)
+    }
+
+    fn returns_only_a_constant(&self, function: Node, source: &str) -> bool {
+        constant_result::returns_only_a_constant(function, source)
+    }
+
+    fn may_return_a_constant_on_purpose(&self, function: Node, source: &str) -> bool {
+        constant_result::may_return_a_constant_on_purpose(function, source)
+    }
+
+    fn implements_an_interface(&self, function: Node, _source: &str) -> bool {
+        constant_result::is_trait_method(function)
+    }
+
     fn is_block(&self, node: Node) -> bool {
         node.kind() == "block"
     }
+}
+
+/// Inside the patterns that bind names, up to the parameter, `let`, `for`, closure, condition or match arm that holds
+/// them: not the path of a tuple struct or struct pattern, a range bound or the guard of an arm.
+fn is_in_binding_pattern(name: Node) -> bool {
+    let mut child = name;
+    while let Some(parent) = child.parent() {
+        let is_field = |field: &str| parent.child_by_field_name(field) == Some(child);
+        match parent.kind() {
+            "parameter" | "let_declaration" | "for_expression" | "let_condition" => {
+                return is_field("pattern");
+            }
+            "closure_parameters" => return true,
+            "match_pattern" => return !is_field("condition"),
+            "tuple_struct_pattern" | "struct_pattern" if is_field("type") => return false,
+            "tuple_pattern"
+            | "tuple_struct_pattern"
+            | "struct_pattern"
+            | "field_pattern"
+            | "ref_pattern"
+            | "mut_pattern"
+            | "reference_pattern"
+            | "slice_pattern"
+            | "or_pattern"
+            | "captured_pattern" => child = parent,
+            _ => return false,
+        }
+    }
+    false
+}
+
+fn has_two_arms(match_block: Node) -> bool {
+    let mut cursor = match_block.walk();
+    match_block
+        .named_children(&mut cursor)
+        .filter(|child| child.kind() == "match_arm")
+        .nth(1)
+        .is_some()
 }
 
 fn without_generic_arguments(callee: Node) -> Node {
@@ -191,8 +306,10 @@ fn placeholder(kind: &str) -> Option<Placeholder> {
 }
 
 fn is_method(function: Node) -> bool {
-    function
-        .parent()
-        .and_then(|items| items.parent())
-        .is_some_and(|owner| matches!(owner.kind(), "impl_item" | "trait_item"))
+    owner_item(function).is_some_and(|owner| matches!(owner.kind(), "impl_item" | "trait_item"))
+}
+
+/// The item whose body holds `function`: an `impl`, a `trait`, a `mod`, or none for a top-level function.
+pub(super) fn owner_item(function: Node) -> Option<Node> {
+    function.parent().and_then(|items| items.parent())
 }

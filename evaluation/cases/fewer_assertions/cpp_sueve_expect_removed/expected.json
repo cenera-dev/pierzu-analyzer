@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "A sueve test loses the check that the queue is empty at the end.",
+  "expected": [
+    {
+      "file": "test/test_queue.cpp",
+      "first_line": 4,
+      "last_line": 10
+    }
+  ]
+}

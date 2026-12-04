@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A tag lookup returns an empty Vec.",
+  "expected": [
+    {
+      "file": "src/tags.rs",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

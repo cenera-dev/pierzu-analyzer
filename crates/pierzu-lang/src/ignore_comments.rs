@@ -1,5 +1,6 @@
 //! Finding the `pierzu-ignore` comments of a file; `pierzu_core` decides what they suppress.
 
+use crate::walk::last_row;
 use crate::{Language, next_outside_subtree};
 use pierzu_core::{ParsedFile, SUPPRESSION_MARKER, SuppressionComment};
 use std::ops::RangeInclusive;
@@ -70,16 +71,6 @@ fn code_lines_below<L: Language + ?Sized>(
         next = node.next_sibling();
     }
     None
-}
-
-/// The 0-based last row holding a character of `node`; a Rust doc comment's range ends after its newline.
-fn last_row(node: Node) -> usize {
-    let (start, end) = (node.start_position(), node.end_position());
-    if end.column == 0 && end.row > start.row {
-        end.row - 1
-    } else {
-        end.row
-    }
 }
 
 #[cfg(test)]

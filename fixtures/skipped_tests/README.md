@@ -23,7 +23,12 @@ Presence rule, PerFile, **runs on test code only**. Rust (`.rs`) and C++ (`.cpp`
 - `#[ignore]` on a function without a test attribute is not a skipped test.
 - The comment regex is applied literally: `// #[tokio::test(flavor = "multi_thread")]`, `/// #[test]` and
   `/* #[test] */` do not match (`negative/skipped_tests_comment_lookalikes.rs`).
-- Only the **test name** (second argument) is checked for `DISABLED_`; a `DISABLED_` suite name is not covered.
+- A test name (second argument) or a suite name (first argument) that starts with `DISABLED_` is a skipped test, as
+  Google Test runs neither (`positive/tests/skipped_tests_disabled_suite.cpp`); a test with both is one finding.
+- sueve's `SUEVE_TEST` and `SUEVE_TEST_F` are read as Google Test macros (`positive/tests/skipped_tests_disabled_sueve_test.cpp`),
+  and rstest's `#[rstest]` as a test attribute (`positive/skipped_tests_ignored_rstest.rs`). A commented-out
+  `// SUEVE_TEST(` or `// #[rstest]` is not a skipped test (`negative/tests/skipped_tests_comment_lookalikes.cpp`,
+  `negative/skipped_tests_comment_lookalikes.rs`), and `SUEVE_SKIP()` is not a skip as `GTEST_SKIP()` is.
 
 ## Catch2 `[.]` / `[!hide]` tags and `doctest::skip()`
 

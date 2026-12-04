@@ -1,9 +1,11 @@
 # Reading the report
 
-This page explains the output of `pierzu check`. Pierzu writes the report in one of two formats:
+This page explains the output of `pierzu check`. Pierzu writes the report in one of three formats:
 
 - text (the default), for people,
-- JSON (`--format json`), for scripts, CI and agents.
+- JSON (`--format json`), for scripts, CI and agents,
+- SARIF 2.1.0 (`--format sarif`), for GitHub code scanning. See
+  [Continuous integration](continuous-integration.md#show-the-findings-in-github-code-scanning).
 
 Pierzu writes the report on standard output. It writes warnings and errors on standard error.
 
@@ -26,6 +28,7 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
+measured 100% of the code lines
 health 89/100
 ```
 
@@ -88,32 +91,50 @@ When `// pierzu-ignore` comments suppress findings, Pierzu adds a line:
 
 See [Suppressing findings](suppressing-findings.md).
 
-### 4. Project health
+### 4. Measured code and project health
 
 ```text
+measured 100% of the code lines
 health 89/100
 ```
 
-### 5. Ratchet
-
-When there is a baseline, the report ends with the ratchet result:
+The first line tells how much of the code Pierzu measured. Pierzu counts the code lines of the analyzed files, test
+code too. A line is not measured when the parser cannot read it, and a function is not measured when it has such a
+line. A file that Pierzu cannot read or parse counts as not measured. Example for a C++ header with an unknown export
+macro:
 
 ```text
-ratchet (experimental): 1 new, 1 worse, 0 improved, 0 fixed
-  new: src/orders.rs:40 panicking_shortcuts orders::last_item: 1
-  worse: src/orders.rs:7 cyclomatic_complexity orders::shipping_cost: 11 -> 12
-ratchet failed
+measured 14.2% of the code lines (6 of 7 not read)
 ```
 
-[Baseline and ratchet](baseline-and-ratchet.md) explains each word.
+Pierzu rounds the share down. It shows `100%` only when it measured every line. To fail a check below a share, use
+[`--min-coverage`](continuous-integration.md#fail-the-job-when-pierzu-cannot-read-the-code).
+
+When Pierzu finds C++ export macros, a line names them:
+
+```text
+export macros found: MYLIB_API
+```
+
+Pierzu reads these macros as blank space. See [Configuration](configuration.md#c-export-macros-that-pierzu-finds).
+
+When `pierzu.toml` changes the result, another line tells how:
+
+```text
+set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
+```
+
+It lists the metrics that are off, the metrics that `allow_in` leaves out in some files, and the number of files and
+folders that `ignore` leaves out. An ignored folder counts once. Files that are not Rust or C++ do not count. See
+[Configuration](configuration.md).
 
 ## Severities
 
-| Severity | Meaning | Cost in the health score | Can fail the ratchet |
-|---|---|---|---|
-| `Error` | A serious problem. Fix it first. | 10 | Yes |
-| `Warning` | A problem that makes the code harder to change. | 3 | Yes |
-| `Info` | A hint. It can be correct code. | 0 | No |
+| Severity | Meaning | Cost in the health score |
+|---|---|---|
+| `Error` | A serious problem. Fix it first. | 10 |
+| `Warning` | A problem that makes the code harder to change. | 3 |
+| `Info` | A hint. It can be correct code. | 0 |
 
 A value metric gives a `Warning` when the value is equal to or more than the `warn` threshold. It gives an `Error`
 when the value is equal to or more than the `error` threshold. For example, cyclomatic complexity 10 with the
@@ -123,7 +144,7 @@ default `warn = 10` is a `Warning`.
 
 | Name | Severity | Meaning |
 |---|---|---|
-| `unreadable_code` | Info | The parser cannot read some of the code in the file. Pierzu does not measure the units that contain it. |
+| `unreadable_code` | Info | The parser cannot read some of the code in the file. Pierzu does not measure all the code around it. |
 | `suppression_problem` | Warning or Info | A `// pierzu-ignore` comment has a problem. See [Suppressing findings](suppressing-findings.md). |
 
 Example of `unreadable_code` for a C++ file with a missing `)`:
@@ -135,11 +156,18 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); units containing it were not measured
+broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
 ```
 
-A parse error also stops the metrics that run on the whole file (for example `lint_suppressions`) for that
-file. Fix the code, then run the check again.
+[Metrics](metrics.md#unreadable_code) tells what Pierzu does not measure. Fix the code, then run the check again.
+
+Example for a correct C++ file with a space after `#define ENABLED`:
+
+```text
+hidden.cpp:1: Info unreadable_code hidden.cpp: the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
+```
+
+Delete the space, then run the check again.
 
 ## JSON report
 
@@ -151,8 +179,8 @@ pierzu check . --format json
 
 ```json
 {
-  "version": 7,
-  "tool_version": "0.1.0",
+  "version": 14,
+  "tool_version": "0.2.0",
   "summary": {
     "files": 3,
     "findings": 7,
@@ -160,12 +188,23 @@ pierzu check . --format json
     "warnings": 7,
     "info": 0,
     "suppressed": 0,
-    "score": 89
+    "score": 89,
+    "measured": {
+      "lines": 67,
+      "measured_lines": 67,
+      "share": 100.0
+    },
+    "configuration": {
+      "switched_off": [],
+      "allowed_in_some_files": [],
+      "ignored": 0
+    },
+    "export_macros": []
   },
   "findings": [
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "src/orders.rs",
       "line": 7,
       "unit": "orders::shipping_cost",
@@ -173,7 +212,8 @@ pierzu check . --format json
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 11 (threshold 10)",
-      "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e"
+      "fingerprint": "a895666a8d1eba4477c66598bf970c3de5053e8e",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "panicking_shortcuts",
@@ -185,28 +225,34 @@ pierzu check . --format json
       "threshold": null,
       "severity": "Warning",
       "message": "`.unwrap()` panics on `None` / `Err`",
-      "fingerprint": "50543e9aef8804453ba513d75192ff4be8d2debe"
+      "fingerprint": "50543e9aef8804453ba513d75192ff4be8d2debe",
+      "hint": "Return the error or handle it. Do not stop the program."
     }
   ],
   "files": [
     {
       "file": "src/lib.rs",
       "lines_of_code": 2,
+      "code_lines": 2,
+      "measured_lines": 2,
       "score": 100
     },
     {
       "file": "src/orders.rs",
       "lines_of_code": 35,
+      "code_lines": 35,
+      "measured_lines": 35,
       "score": 88
     },
     {
       "file": "src/prices.rs",
       "lines_of_code": 30,
+      "code_lines": 30,
+      "measured_lines": 30,
       "score": 91
     }
   ],
-  "skipped": [],
-  "ratchet": null
+  "skipped": []
 }
 ```
 
@@ -216,13 +262,12 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version of the JSON report. It is `7` now. It changes when the shape or the metric names change. |
+| `version` | number | The version of the JSON report. It is `14` now. It changes when the shape or the metric names change. |
 | `tool_version` | string | The Pierzu version. |
 | `summary` | object | The totals. See below. |
 | `findings` | array | One object for each finding, sorted as in the text report. |
 | `files` | array | Every analyzed file (also files with health 100). |
-| `skipped` | array of strings | Files or folders that Pierzu could not read. When it is not empty, the result is not complete. |
-| `ratchet` | object or `null` | The ratchet result. `null` when there is no baseline. |
+| `skipped` | array of strings | Files or folders that Pierzu could not read, and files over a [safety limit](known-limits.md#safety-limits). When it is not empty, the result is not complete. |
 
 ### `summary`
 
@@ -233,6 +278,13 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `errors`, `warnings`, `info` | The number of findings for each severity. |
 | `suppressed` | The number of findings that `// pierzu-ignore` comments suppressed. |
 | `score` | The project health, 1 to 100. |
+| `measured.lines` | The code lines of the analyzed files, test code included, and of the files that Pierzu could not read or parse or that are over a safety limit. |
+| `measured.measured_lines` | The code lines that Pierzu measured. |
+| `measured.share` | `measured_lines` as a percent of `lines`, rounded down to one decimal. |
+| `configuration.switched_off` | The metrics that `pierzu.toml` switches off. |
+| `configuration.allowed_in_some_files` | The metrics that `allow_in` leaves out in some files. |
+| `configuration.ignored` | The number of Rust and C++ files and of folders that `ignore` leaves out. |
+| `export_macros` | The C++ export macros that Pierzu found and read as blank space, in name order. It does not contain the names in `ignored_macros`. It is `[]` when there are none. |
 
 ### `findings[]`
 
@@ -247,7 +299,8 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `threshold` | The threshold that the value reached, or `null` for a rule without thresholds. |
 | `severity` | `"Info"`, `"Warning"` or `"Error"`. |
 | `message` | The same message as in the text report. |
-| `fingerprint` | A stable ID of the finding. It does not include the line number, so it stays the same when you add lines above. The baseline uses it. |
+| `fingerprint` | An ID of the finding. It does not include the line number, so it stays the same when you add lines above. It changes when you rename the function or move it to a different file, and for clones when the line endings change. |
+| `hint` | One way to fix the finding, for a person or an agent, or `null` when there is none. With `--changed-since`, the text report shows it too, on an indented line under the finding. |
 
 ### `files[]`
 
@@ -255,50 +308,34 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 |---|---|
 | `file` | The path relative to the repository root. |
 | `lines_of_code` | The lines of production code: lines with code, without blank lines, comments and test code. |
+| `code_lines` | The lines with code, test code included. |
+| `measured_lines` | The code lines that Pierzu measured. |
 | `score` | The health of the file, 1 to 100. |
 
-### `ratchet`
+## The JSON report of a change
 
-Example from a branch that adds one `.unwrap()`:
-
-```json
-  "ratchet": {
-    "passed": false,
-    "new": [
-      {
-        "fingerprint": "93720ea9cbe7d9dc60fadd772055a9aa4acca758",
-        "metric": "panicking_shortcuts",
-        "file": "src/orders.rs",
-        "line": 40,
-        "unit": "orders::last_item",
-        "value": 1.0,
-        "baseline_value": null,
-        "fails": true
-      }
-    ],
-    "worse": [],
-    "improved": [],
-    "fixed": [],
-    "version_changes": []
-  }
-```
+With `--changed-since`, the JSON report has other fields. [Checking a change](checking-a-change.md#the-json-report) shows
+an example. `summary` and `files` are not in it. `measured`, `configuration` and `export_macros` are at the top level, with the
+same fields as in `summary`, for the whole project after the change. Pierzu finds `export_macros` with the `#define` lines of the commit in common and of the change.
 
 | Field | Meaning |
 |---|---|
-| `passed` | `false` when the ratchet failed. Then the exit code is `1`. |
-| `new` | Findings that are not in the baseline. |
-| `worse` | Findings with a higher value than in the baseline. |
-| `improved` | Findings with a lower value than in the baseline. They never fail. |
-| `fixed` | Baseline entries without a finding now. They never fail. These have no `line` and no `baseline_value`. |
-| `version_changes` | Metrics whose version is not the same as in the baseline. Their findings never fail. |
+| `comparison.reference` | The reference that you gave, for example `main`. |
+| `comparison.base` | The full id of the commit in common. |
+| `comparison.new` | The number of findings that the change adds. |
+| `comparison.worse` | The number of findings that the change makes worse. |
+| `comparison.failing` | The number of those findings that give exit code `1`: severity `Warning` or `Error`, and more `unreadable_code` outside test files. |
+| `comparison.information` | The number of the other findings, with severity `Info`. They do not fail. |
+| `comparison.files_in_git_lfs` | The number of files in Git LFS that Pierzu did not compare. It is `0` when there are none. |
+| `skipped` | The files over a [safety limit](known-limits.md#safety-limits) that Pierzu did not compare, one message each, for example `"src/tables.cpp: larger than 10 MB, not compared"`. It is empty when there are none. |
+| `findings[].status` | `"new"` or `"worse"`. |
+| `findings[].base_value` | The value before the change, or `null` for a new finding or when there is no single value. |
+| `needs_human[].kind` | What the change does, for example `pierzu_ignore`. [Checking a change](checking-a-change.md#changes-that-a-person-must-look-at) lists the kinds. |
+| `needs_human[].file` | The path relative to the repository root. |
+| `needs_human[].line` | The line, starting at 1. It is `0` for the whole file. |
+| `needs_human[].message` | The same message as in the text report. |
 
-Each item in `new`, `worse` and `improved` has:
-
-| Field | Meaning |
-|---|---|
-| `fingerprint`, `metric`, `file`, `line`, `unit`, `value` | As in `findings[]`. |
-| `baseline_value` | The value in the baseline, or `null` for a new finding. |
-| `fails` | `true` when this item makes the ratchet fail. |
+The other fields of `findings[]` are the same as in the full report.
 
 ## Use the JSON report in a script
 

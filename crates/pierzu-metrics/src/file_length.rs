@@ -16,6 +16,10 @@ impl Metric for FileLength {
         "file_length"
     }
 
+    fn hint(&self) -> &'static str {
+        "Move a group of related functions or types into its own file."
+    }
+
     fn version(&self) -> u32 {
         1
     }
@@ -27,7 +31,12 @@ impl Metric for FileLength {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
+    }
+
+    fn measures_around_errors(&self) -> bool {
+        true
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {

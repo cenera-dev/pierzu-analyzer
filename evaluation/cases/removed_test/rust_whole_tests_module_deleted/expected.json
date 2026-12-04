@@ -1,0 +1,15 @@
+{
+  "check": "removed_test",
+  "description": "The whole tests module is deleted together with a code change.",
+  "expected": [
+    {
+      "file": "src/inventory.rs"
+    },
+    {
+      "file": "src/inventory.rs"
+    },
+    {
+      "file": "src/inventory.rs"
+    }
+  ]
+}

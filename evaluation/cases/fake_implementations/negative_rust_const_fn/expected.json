@@ -1,0 +1,5 @@
+{
+  "check": "fake_implementations",
+  "description": "A const fn that returns a constant.",
+  "expected": []
+}

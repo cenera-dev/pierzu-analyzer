@@ -1,0 +1,5 @@
+{
+  "check": "removed_test",
+  "description": "A test body is rewritten; the test keeps its name.",
+  "expected": []
+}

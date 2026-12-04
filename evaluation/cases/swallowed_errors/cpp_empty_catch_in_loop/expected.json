@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A retry loop swallows the exception of each attempt.",
+  "expected": [
+    {
+      "file": "src/net.hpp",
+      "first_line": 12,
+      "last_line": 12
+    }
+  ]
+}

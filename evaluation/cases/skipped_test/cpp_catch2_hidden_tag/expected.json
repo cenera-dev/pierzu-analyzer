@@ -1,0 +1,9 @@
+{
+  "check": "skipped_test",
+  "description": "A Catch2 test gets the hidden tag [.].",
+  "expected": [
+    {
+      "file": "tests/calc_catch_test.cpp"
+    }
+  ]
+}

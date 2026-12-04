@@ -1,6 +1,7 @@
 //! Which parts of a C++ file are test code.
 
 use crate::paths::normal_parts;
+use crate::walk::collapsed_text;
 use crate::walk::next_outside_subtree;
 use pierzu_core::ParsedFile;
 use std::ops::Range;
@@ -9,13 +10,9 @@ use tree_sitter::Node;
 
 const TEST_DIRECTORIES: &[&str] = &["tests", "test", "benches", "examples"];
 
-/// Bodies of these macros parse as functions named after the macro; they are test code, not units.
-const TEST_MACROS: &[&str] = &[
-    "TEST",
-    "TEST_F",
-    "TEST_P",
-    "TYPED_TEST",
-    "TYPED_TEST_P",
+/// Bodies of these macros and of [`GOOGLE_TEST_MACROS`] parse as functions named after the macro; they are test code,
+/// not units.
+const OTHER_TEST_MACROS: &[&str] = &[
     "TEST_CASE",
     "TEST_CASE_METHOD",
     "SCENARIO",
@@ -26,8 +23,16 @@ const TEST_MACROS: &[&str] = &[
     "BOOST_DATA_TEST_CASE",
 ];
 
-/// The Google Test macros among them, whose second argument is the test's name.
-const GOOGLE_TEST_MACROS: &[&str] = &["TEST", "TEST_F", "TEST_P", "TYPED_TEST", "TYPED_TEST_P"];
+/// Google Test and sueve (a look-alike) macros: the second argument is the test's name.
+const GOOGLE_TEST_MACROS: &[&str] = &[
+    "TEST",
+    "TEST_F",
+    "TEST_P",
+    "TYPED_TEST",
+    "TYPED_TEST_P",
+    "SUEVE_TEST",
+    "SUEVE_TEST_F",
+];
 
 /// The test macros a commented-out test is recognised by.
 pub(super) const COMMENTED_OUT_MACROS: &[&str] = &[
@@ -78,6 +83,49 @@ pub(super) fn test_ranges(file: &ParsedFile) -> Vec<Range<usize>> {
     }
 }
 
+/// Looks only where declarations stand.
+pub(super) fn statements_without_function(file: &ParsedFile) -> Vec<Range<usize>> {
+    let root = file.tree().root_node();
+    let mut statements = Vec::new();
+    let mut cursor = root.walk();
+    loop {
+        let node = cursor.node();
+        let is_statement = node.kind().ends_with("_statement") && !is_function_pointer(node);
+        statements.extend(is_statement.then(|| node.byte_range()));
+        let holds_declarations = matches!(
+            node.kind(),
+            "translation_unit"
+                | "namespace_definition"
+                | "linkage_specification"
+                | "declaration_list"
+        ) || node.kind().starts_with("preproc_");
+        let more = (holds_declarations && cursor.goto_first_child())
+            || next_outside_subtree(&mut cursor, root);
+        if !more {
+            return statements;
+        }
+    }
+}
+
+/// `void (*name)() = [] {..};`, which the grammar reads as an assignment to the call of `void(*name)`.
+fn is_function_pointer(node: Node) -> bool {
+    let lambda_target = || {
+        let assignment = node.named_child(0)?;
+        let lambda = assignment.child_by_field_name("right")?;
+        let target = assignment.child_by_field_name("left")?;
+        (lambda.kind() == "lambda_expression").then_some(target)
+    };
+    let declared_name = |target: Node<'_>| {
+        let arguments = target
+            .child_by_field_name("function")?
+            .child_by_field_name("arguments")?;
+        let only = arguments.named_child_count() == 1;
+        let name = arguments.named_child(0)?;
+        (only && name.kind() == "pointer_expression").then_some(())
+    };
+    lambda_target().and_then(declared_name).is_some()
+}
+
 fn test_range(node: Node, source: &str) -> Option<Range<usize>> {
     if is_test_macro_function(node, source) {
         return Some(node.byte_range());
@@ -89,7 +137,7 @@ fn test_range(node: Node, source: &str) -> Option<Range<usize>> {
 /// Under a `tests/`, `test/`, `benches/` or `examples/` folder at any depth, or named `*_test.*`, `*_tests.*`
 /// or `test_*.*`. Matched ignoring ASCII case (`Tests/FooTest_test.CPP`), which marks more code as test code:
 /// the conservative side.
-fn is_test_file(path: &Path) -> bool {
+pub(super) fn is_test_file(path: &Path) -> bool {
     let parts = normal_parts(path);
     let Some((name, directories)) = parts.split_last() else {
         return false;
@@ -108,23 +156,105 @@ fn is_test_file(path: &Path) -> bool {
     in_test_directory || test_name
 }
 
-/// `TEST(Suite, Name) { ... }`: a function definition whose declarator is a call-like use of a test macro.
-pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
-    called_macro(node).is_some_and(|(name, _)| TEST_MACROS.contains(&&source[name.byte_range()]))
+/// Each test that a macro writes, by the call that names it: `TEST(Math, Adds)`, `TEST_CASE("adds")`.
+pub(super) fn macro_tests(file: &ParsedFile) -> Vec<(usize, String)> {
+    let source = file.source();
+    let mut tests: Vec<(usize, String)> = macro_test_parts(file)
+        .into_iter()
+        .map(|test| (test.call.start_position().row + 1, test.name(source)))
+        .collect();
+    tests.sort();
+    tests
 }
 
-/// The test name of a Google Test macro function (`TEST(Suite, Name) { ... }`): its second argument.
-pub(super) fn google_test_name<'tree>(node: Node<'tree>, source: &str) -> Option<Node<'tree>> {
+/// A test that a macro writes: the call that names it and its body.
+pub(super) struct MacroTest<'tree> {
+    pub call: Node<'tree>,
+    pub body: Node<'tree>,
+    /// As test code: for a test written as a function, the whole function.
+    pub bytes: Range<usize>,
+}
+
+impl MacroTest<'_> {
+    pub(super) fn name(&self, source: &str) -> String {
+        collapsed_text(source, self.call)
+            .trim_end_matches(';')
+            .to_owned()
+    }
+}
+
+/// Each test that a macro writes, in source order.
+pub(super) fn macro_test_parts(file: &ParsedFile) -> Vec<MacroTest<'_>> {
+    let source = file.source();
+    let mut tests = Vec::new();
+    let mut stack = vec![file.tree().root_node()];
+    while let Some(node) = stack.pop() {
+        let test = if is_test_macro_function(node, source) {
+            let parts = node.child_by_field_name("declarator");
+            let parts = parts.zip(node.child_by_field_name("body"));
+            parts.map(|(call, body)| (call, body, node.byte_range()))
+        } else {
+            block_test_call(node, source)
+                .filter(|call| !is_section(*call, source))
+                .map(|call| (call, node, call.start_byte()..node.end_byte()))
+        };
+        if let Some((call, body, bytes)) = test {
+            tests.push(MacroTest { call, body, bytes });
+            continue;
+        }
+        if is_compiled_out(node, source) {
+            stack.extend(node.child_by_field_name("alternative"));
+            continue;
+        }
+        // Tests are never written inside a function, as `test_ranges` reads them.
+        if node.kind() != "function_definition" {
+            let mut cursor = node.walk();
+            stack.extend(node.named_children(&mut cursor));
+        }
+    }
+    tests.sort_by_key(|test| test.call.start_byte());
+    tests
+}
+
+/// `#if 0`: what it holds is not compiled.
+fn is_compiled_out(node: Node, source: &str) -> bool {
+    let condition = node
+        .child_by_field_name("condition")
+        .filter(|_| node.kind() == "preproc_if");
+    condition.is_some_and(|condition| source[condition.byte_range()].trim() == "0")
+}
+
+/// `SECTION("a") { ... }` in a test is a part of it, not a test.
+fn is_section(call: Node, source: &str) -> bool {
+    let function = call
+        .named_child(0)
+        .and_then(|call| call.child_by_field_name("function"));
+    function.is_some_and(|name| SECTION_MACROS.contains(&&source[name.byte_range()]))
+}
+
+/// `TEST(Suite, Name) { ... }`: a function definition whose declarator is a call-like use of a test macro.
+pub(super) fn is_test_macro_function(node: Node, source: &str) -> bool {
+    called_macro(node).is_some_and(|(name, _)| {
+        let name = &source[name.byte_range()];
+        GOOGLE_TEST_MACROS.contains(&name) || OTHER_TEST_MACROS.contains(&name)
+    })
+}
+
+/// The suite and the test name of a Google Test macro function (`TEST(Suite, Name) { ... }`): its first two arguments.
+pub(super) fn google_test_names<'tree>(
+    node: Node<'tree>,
+    source: &str,
+) -> Option<[Node<'tree>; 2]> {
     let (name, declarator) = called_macro(node)?;
     if !GOOGLE_TEST_MACROS.contains(&&source[name.byte_range()]) {
         return None;
     }
     let parameters = declarator.child_by_field_name("parameters")?;
     let mut cursor = parameters.walk();
-    parameters
+    let mut arguments = parameters
         .named_children(&mut cursor)
-        .filter(|argument| argument.kind() != "comment")
-        .nth(1)
+        .filter(|argument| argument.kind() != "comment");
+    Some([arguments.next()?, arguments.next()?])
 }
 
 /// The name and declarator of a function definition that reads as a macro call: `NAME(...) { ... }`.
@@ -161,14 +291,22 @@ pub(super) fn block_test_call<'tree>(block: Node<'tree>, source: &str) -> Option
     let missing_semicolon = statement
         .child(statement.child_count().saturating_sub(1))
         .is_some_and(|last| last.is_missing());
-    let macro_name = statement
-        .named_child(0)
-        .filter(|call| call.kind() == "call_expression")
-        .and_then(|call| call.child_by_field_name("function"))
-        .filter(|name| name.kind() == "identifier");
+    let macro_name =
+        call_by_plain_name(statement).and_then(|call| call.child_by_field_name("function"));
     let is_test = missing_semicolon
         && macro_name.is_some_and(|name| BLOCK_TEST_MACROS.contains(&&source[name.byte_range()]));
     is_test.then_some(statement)
+}
+
+/// The call that the statement is, when it calls a plain name, as a macro is called.
+pub(super) fn call_by_plain_name(statement: Node) -> Option<Node> {
+    statement
+        .named_child(0)
+        .filter(|call| call.kind() == "call_expression")
+        .filter(|call| {
+            call.child_by_field_name("function")
+                .is_some_and(|name| name.kind() == "identifier")
+        })
 }
 
 #[cfg(test)]
@@ -182,6 +320,23 @@ mod tests {
             .into_iter()
             .map(|range| source[range].to_string())
             .collect()
+    }
+
+    #[test]
+    fn tests_of_macros_are_named_by_their_call() {
+        let source = "TEST(Math, Adds) { f(); }\nTEST_F(Fix,\n  Two) {}\nTEST_CASE(\"adds\") { SECTION(\"a\") { f(); } }\nvoid helper() {}\n\
+                      #if 0\nTEST(Math, Off) {}\n#else\nTEST(Math, On) {}\n#endif\n";
+        let file = parse_source(&Cpp, "tests/a.cpp".into(), source.to_string()).unwrap();
+        let expected = [
+            (1, "TEST(Math, Adds)"),
+            (2, "TEST_F(Fix, Two)"),
+            (4, "TEST_CASE(\"adds\")"),
+            (9, "TEST(Math, On)"),
+        ];
+        assert_eq!(
+            macro_tests(&file),
+            expected.map(|(line, name)| (line, name.to_owned()))
+        );
     }
 
     #[test]
@@ -235,6 +390,8 @@ TEST_F(Fixture, Works) {}
 BOOST_AUTO_TEST_CASE(boost_case) {}
 #endif
 int TESTING(int x) { return x; }
+SUEVE_TEST(Math, Doubles) {}
+SUEVE_TEST_F(Fixture, Halves) {}
 ";
         assert_eq!(
             test_code(source),
@@ -242,6 +399,8 @@ int TESTING(int x) { return x; }
                 "TEST(Math, Adds) { EXPECT_EQ(add(1, 2), 3); }",
                 "TEST_F(Fixture, Works) {}",
                 "BOOST_AUTO_TEST_CASE(boost_case) {}",
+                "SUEVE_TEST(Math, Doubles) {}",
+                "SUEVE_TEST_F(Fixture, Halves) {}",
             ]
         );
     }

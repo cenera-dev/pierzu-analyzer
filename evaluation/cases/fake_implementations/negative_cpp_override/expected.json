@@ -1,0 +1,5 @@
+{
+  "check": "fake_implementations",
+  "description": "An override of a virtual method returns a constant.",
+  "expected": []
+}

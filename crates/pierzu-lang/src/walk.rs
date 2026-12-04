@@ -76,6 +76,14 @@ fn push_children<'tree>(stack: &mut Vec<Step<'tree>>, node: Node<'tree>) {
 
 /// Every node below `root`, named or not, in source order; iterative like [`walk_scopes`].
 pub(crate) fn descendants<'tree>(root: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+    descendants_outside(root, |_| false)
+}
+
+/// The same, without what is inside the nodes that `closed` accepts (a nested function, say); those nodes are visited.
+pub(crate) fn descendants_outside<'tree>(
+    root: Node<'tree>,
+    closed: impl Fn(Node) -> bool,
+) -> impl Iterator<Item = Node<'tree>> {
     let mut cursor = root.walk();
     let mut more = cursor.goto_first_child();
     std::iter::from_fn(move || {
@@ -83,7 +91,8 @@ pub(crate) fn descendants<'tree>(root: Node<'tree>) -> impl Iterator<Item = Node
             return None;
         }
         let node = cursor.node();
-        more = cursor.goto_first_child() || next_outside_subtree(&mut cursor, root);
+        more =
+            (!closed(node) && cursor.goto_first_child()) || next_outside_subtree(&mut cursor, root);
         Some(node)
     })
 }
@@ -93,6 +102,16 @@ pub(crate) fn eq_ignoring_whitespace(text: &str, expected: &str) -> bool {
     text.chars()
         .filter(|c| !c.is_whitespace())
         .eq(expected.chars())
+}
+
+/// The 0-based last row holding a character of `node`; a Rust comment's range can end after its newline.
+pub(crate) fn last_row(node: Node) -> usize {
+    let (start, end) = (node.start_position(), node.end_position());
+    if end.column == 0 && end.row > start.row {
+        end.row - 1
+    } else {
+        end.row
+    }
 }
 
 /// Whether only whitespace comes before `node` on its first line.
@@ -134,10 +153,37 @@ pub(crate) fn collapsed_text(source: &str, node: Node) -> String {
         .join(" ")
 }
 
+/// The path of `kind` that `name` ends, as its `name` field: `Either::L` for `L`.
+pub(crate) fn path_ending_in<'tree>(name: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
+    let path = name.parent().filter(|path| path.kind() == kind)?;
+    (path.child_by_field_name("name") == Some(name)).then_some(path)
+}
+
 pub(crate) fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor)
         .find(|child| child.kind() == kind)
+}
+
+/// The one named child of `node` that is not a comment; `None` when there are none or several.
+pub(crate) fn only_named_code_child<'tree>(
+    node: Node<'tree>,
+    is_comment: impl Fn(Node) -> bool,
+) -> Option<Node<'tree>> {
+    let mut cursor = node.walk();
+    let mut code = node
+        .named_children(&mut cursor)
+        .filter(|child| !is_comment(*child));
+    match (code.next(), code.next()) {
+        (Some(only), None) => Some(only),
+        _ => None,
+    }
+}
+
+pub(crate) fn has_named_code_child(node: Node, is_comment: impl Fn(Node) -> bool) -> bool {
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
+        .any(|child| !is_comment(child))
 }
 
 pub(crate) fn has_parent_of_kind(node: Node, kind: &str) -> bool {

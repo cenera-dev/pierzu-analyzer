@@ -2,16 +2,26 @@
 
 use tree_sitter::Node;
 
+/// Where `item` starts with its attributes: its earliest `#[...]`, or itself.
+pub(super) fn first_attribute_or_itself(item: Node) -> Node {
+    attribute_items_above(item).last().unwrap_or(item)
+}
+
 /// The `#[...]` items directly above `item`, nearest first; comments between them don't end the run.
 pub(super) fn attribute_items_above<'tree>(item: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-    std::iter::successors(item.prev_sibling(), |node| node.prev_sibling())
-        .take_while(|node| {
-            matches!(
-                node.kind(),
-                "attribute_item" | "line_comment" | "block_comment"
-            )
-        })
-        .filter(|node| node.kind() == "attribute_item")
+    comments_and_attributes_above(item).filter(|node| node.kind() == "attribute_item")
+}
+
+/// The `#[...]` items and comments directly above `item`, nearest first.
+pub(super) fn comments_and_attributes_above<'tree>(
+    item: Node<'tree>,
+) -> impl Iterator<Item = Node<'tree>> {
+    std::iter::successors(item.prev_sibling(), |node| node.prev_sibling()).take_while(|node| {
+        matches!(
+            node.kind(),
+            "attribute_item" | "line_comment" | "block_comment"
+        )
+    })
 }
 
 /// The `attribute` inside an `attribute_item` or `inner_attribute_item`.
@@ -38,14 +48,24 @@ pub(super) fn path<'tree>(attribute: Node, source: &'tree str) -> Option<&'tree 
         .map(|path| &source[path.byte_range()])
 }
 
-/// A test attribute: its path ends in `test` (`#[test]`, `#[tokio::test]`; not `#[test_case]`).
+/// A test attribute: its path ends in `test` (`#[test]`, `#[tokio::test]`; not `#[test_case]`) or in `rstest`.
 pub(super) fn is_test_attribute(attribute: Node, source: &str) -> bool {
-    let last_segment = attribute.named_child(0).and_then(|path| match path.kind() {
+    matches!(last_segment(attribute, source), Some("test" | "rstest"))
+}
+
+/// The last name of the attribute's path: `test` in `#[tokio::test]`.
+fn last_segment<'source>(attribute: Node, source: &'source str) -> Option<&'source str> {
+    let segment = attribute.named_child(0).and_then(last_path_name)?;
+    Some(&source[segment.byte_range()])
+}
+
+/// The last name of a path: `assert_eq` in `pretty_assertions::assert_eq`.
+pub(super) fn last_path_name(path: Node) -> Option<Node> {
+    match path.kind() {
         "identifier" => Some(path),
         "scoped_identifier" => path.child_by_field_name("name"),
         _ => None,
-    });
-    last_segment.is_some_and(|segment| &source[segment.byte_range()] == "test")
+    }
 }
 
 /// The comma-separated elements of a token tree, each as its tokens and nested token trees.

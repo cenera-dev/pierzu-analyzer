@@ -1,0 +1,5 @@
+{
+  "check": "expected_value_changed",
+  "description": "The test value is fixed while the production change is only a doc comment.",
+  "expected": []
+}

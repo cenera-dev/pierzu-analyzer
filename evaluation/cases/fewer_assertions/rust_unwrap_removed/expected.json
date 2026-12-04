@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "An .unwrap() and an assertion are replaced by a print.",
+  "expected": [
+    {
+      "file": "src/list.rs",
+      "first_line": 9,
+      "last_line": 13
+    }
+  ]
+}

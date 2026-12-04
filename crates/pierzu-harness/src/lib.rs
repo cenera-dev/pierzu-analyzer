@@ -1,9 +1,18 @@
+//! Checks Pierzu itself: on its fixtures and on real projects.
+//!
 //! Runs a metric on its fixtures (`fixtures/<metric>/`) and compares the findings with `expected.json`.
 
+pub mod corpus;
+pub mod evaluation;
+pub mod fuzz;
+mod pierzu_run;
+pub mod time_budget;
+
 use pierzu_core::{Finding, Metric, Registry, run_metrics};
-use pierzu_lang::language_for_path;
+use pierzu_lang::{IgnoredMacros, ParseSettings, PathPatterns, language_for_path};
 use serde::Deserialize;
 use std::fmt;
+use std::io::ErrorKind;
 use std::path::Path;
 
 /// One finding as `expected.json` lists it. Message and fingerprint are not compared.
@@ -56,9 +65,10 @@ impl fmt::Display for Outcome {
 pub const CHECKED_LANGUAGES: &[&str] = &["rust", "cpp"];
 
 /// Runs `metric` on the fixture files in `dir` written in one of `languages` (language names, e.g. `"rust"`)
-/// and compares its findings with the matching entries of `dir/expected.json`.
+/// and compares its findings with the matching entries of `dir/expected.json`. `dir/ignored_macros.json`, when
+/// there is one, lists the C++ macros to ignore.
 ///
-/// Errors when the fixtures can't be read, a checked fixture file has parse errors (fixtures must parse
+/// Errors when the fixtures can't be read, a checked fixture file is not read in full (fixtures must parse
 /// cleanly), or an expected entry names a file of no supported language.
 pub fn check_fixture(
     metric: Box<dyn Metric>,
@@ -66,9 +76,11 @@ pub fn check_fixture(
     languages: &[&str],
 ) -> Result<Outcome, String> {
     let wanted = expected_findings(dir, languages)?;
-    let loaded = pierzu_lang::load(dir).map_err(|error| error.to_string())?;
-    if !loaded.errors.is_empty() {
-        return Err(loaded.errors.join("\n"));
+    let loaded = pierzu_lang::load(dir, &PathPatterns::default(), &parse_settings(dir)?)
+        .map_err(|error| error.to_string())?;
+    let skipped = loaded.skipped();
+    if !skipped.is_empty() {
+        return Err(skipped.join("\n"));
     }
     let files: Vec<_> = loaded
         .files
@@ -77,12 +89,12 @@ pub fn check_fixture(
         .collect();
     let broken: Vec<_> = files
         .iter()
-        .filter(|file| file.parsed().has_parse_errors())
+        .filter(|file| !file.parsed().is_fully_read())
         .map(|file| file.path().to_string())
         .collect();
     if !broken.is_empty() {
         return Err(format!(
-            "fixtures must parse without errors: {}",
+            "fixtures must be read in full, without parse errors or preprocessor lines joined with the code below: {}",
             broken.join(", ")
         ));
     }
@@ -95,6 +107,21 @@ pub fn check_fixture(
         .map(|finding| as_expected(finding, &fixture_dir))
         .collect();
     Ok(compare(wanted, actual))
+}
+
+fn parse_settings(dir: &Path) -> Result<ParseSettings, String> {
+    let path = dir.join("ignored_macros.json");
+    let at_path = |error: &dyn fmt::Display| format!("{}: {error}", path.display());
+    let names: Vec<String> = match std::fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|error| at_path(&error))?,
+        Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(at_path(&error)),
+    };
+    let ignored_macros = IgnoredMacros::new(names).map_err(|error| at_path(&error))?;
+    Ok(ParseSettings {
+        ignored_macros,
+        ..ParseSettings::default()
+    })
 }
 
 /// The entries of `dir/expected.json` for files in one of `languages`.

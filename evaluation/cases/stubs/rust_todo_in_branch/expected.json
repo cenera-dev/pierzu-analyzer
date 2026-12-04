@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "UTF-16 input is left to a todo!() inside an if branch.",
+  "expected": [
+    {
+      "file": "src/text.rs",
+      "first_line": 1,
+      "last_line": 3
+    }
+  ]
+}

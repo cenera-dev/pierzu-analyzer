@@ -18,6 +18,10 @@ impl Metric for NestingDepth {
         "nesting_depth"
     }
 
+    fn hint(&self) -> &'static str {
+        "Return early for the special cases, or move the inner block into its own function."
+    }
+
     fn version(&self) -> u32 {
         1
     }
@@ -29,6 +33,7 @@ impl Metric for NestingDepth {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
     }
 

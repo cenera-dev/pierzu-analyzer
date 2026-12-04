@@ -85,12 +85,16 @@ pub struct PatternMatch<'a> {
 /// marks code whose matches are dropped (Rust `const` initializers for panics), one capturing `@include` code
 /// inside such code whose matches are kept again (a closure in a `static`, which runs when the program does):
 /// the innermost of them decides. Captures starting with `_` are free for predicates. Besides tree-sitter's
-/// text predicates, `(#has-descendant? @capture "kind" "regex")` keeps a match only when a node of that kind
-/// somewhere inside the capture has text matching the regex (queries alone match direct children only).
+/// text predicates, `(#has-descendant? @capture "kind" "regex")` keeps a match (or a mark) only when a node of that
+/// kind somewhere inside the capture, nested functions included, has text matching the regex (queries alone match
+/// direct children only).
 #[derive(Debug)]
 pub struct PatternQuery {
     language: &'static dyn Language,
     query: Query,
+    /// The query with only its `@exclude` and `@include` patterns, run on the ancestors of the searched code; `None`
+    /// when nothing can be excluded.
+    marks_query: Option<Query>,
     /// What each query pattern does.
     roles: Vec<Role>,
     captures: Captures,
@@ -106,7 +110,13 @@ struct Captures {
 }
 
 #[derive(Debug)]
-enum Role {
+struct Role {
+    kind: RoleKind,
+    descendant: Option<Descendant>,
+}
+
+#[derive(Debug)]
+enum RoleKind {
     Report(Report),
     Exclude,
     Include,
@@ -116,7 +126,6 @@ enum Role {
 struct Report {
     severity: Severity,
     message: Box<str>,
-    descendant: Option<Descendant>,
 }
 
 /// A `#has-descendant?` condition.
@@ -147,7 +156,8 @@ impl Descendant {
 impl PatternQuery {
     /// Compiles `source` for `language` and checks the conventions above.
     pub fn new(language: &'static dyn Language, source: &str) -> Result<Self, String> {
-        let query = Query::new(&language.grammar(), source).map_err(|error| error.to_string())?;
+        let compile = || Query::new(&language.grammar(), source).map_err(|error| error.to_string());
+        let query = compile()?;
         let capture = |name| query.capture_index_for_name(name);
         let captures = Captures {
             matched: capture("match"),
@@ -156,12 +166,24 @@ impl PatternQuery {
             exclude: capture("exclude"),
             include: capture("include"),
         };
-        let roles = (0..query.pattern_count())
+        let roles: Vec<Role> = (0..query.pattern_count())
             .map(|pattern| role(&query, pattern, &captures))
             .collect::<Result<_, _>>()?;
+        let marks_query = if captures.exclude.is_some() {
+            let mut marks_query = compile()?;
+            for (pattern, role) in roles.iter().enumerate() {
+                if matches!(role.kind, RoleKind::Report(..)) {
+                    marks_query.disable_pattern(pattern);
+                }
+            }
+            Some(marks_query)
+        } else {
+            None
+        };
         Ok(Self {
             language,
             query,
+            marks_query,
             roles,
             captures,
         })
@@ -182,17 +204,13 @@ impl PatternQuery {
         let mut matches = cursor.matches(&self.query, around, source.as_bytes());
         while let Some(found) = matches.next() {
             let captures = found.captures();
-            match &self.roles[found.pattern_index] {
-                Role::Report(report) => {
-                    if report
-                        .descendant
-                        .as_ref()
-                        .is_none_or(|descendant| descendant.holds(captures, source))
-                    {
-                        candidates.push((captures.to_vec(), report));
-                    }
-                }
-                role => marked.extend(self.marks(role, captures)),
+            let role = &self.roles[found.pattern_index];
+            if !role.holds(captures, source) {
+                continue;
+            }
+            match &role.kind {
+                RoleKind::Report(report) => candidates.push((captures.to_vec(), report)),
+                kind => marked.extend(self.marks(kind, captures)),
             }
         }
         let mut found: Vec<PatternMatch> = candidates
@@ -254,15 +272,18 @@ impl PatternQuery {
     /// function), as `(range, excluded)`.
     fn marks_around(&self, node: Node, source: &str) -> Vec<(Range<usize>, bool)> {
         let mut marked = Vec::new();
-        if self.captures.exclude.is_none() {
+        let Some(marks_query) = &self.marks_query else {
             return marked;
-        }
+        };
         let mut cursor = QueryCursor::new();
         cursor.set_max_start_depth(Some(0));
         for ancestor in std::iter::successors(node.parent(), Node::parent) {
-            let mut matches = cursor.matches(&self.query, ancestor, source.as_bytes());
+            let mut matches = cursor.matches(marks_query, ancestor, source.as_bytes());
             while let Some(found) = matches.next() {
-                marked.extend(self.marks(&self.roles[found.pattern_index], found.captures()));
+                let role = &self.roles[found.pattern_index];
+                if role.holds(found.captures(), source) {
+                    marked.extend(self.marks(&role.kind, found.captures()));
+                }
             }
         }
         marked
@@ -271,13 +292,13 @@ impl PatternQuery {
     /// The `(range, excluded)` of the code a match of an `@exclude` / `@include` pattern marks.
     fn marks<'b>(
         &self,
-        role: &Role,
+        kind: &RoleKind,
         captures: &'b [QueryCapture],
     ) -> impl Iterator<Item = (Range<usize>, bool)> + 'b {
-        let (index, excluded) = match role {
-            Role::Exclude => (self.captures.exclude, true),
-            Role::Include => (self.captures.include, false),
-            Role::Report(..) => (None, false),
+        let (index, excluded) = match kind {
+            RoleKind::Exclude => (self.captures.exclude, true),
+            RoleKind::Include => (self.captures.include, false),
+            RoleKind::Report(..) => (None, false),
         };
         captured(captures, index).map(move |node| (node.byte_range(), excluded))
     }
@@ -303,6 +324,14 @@ fn captured<'a, 'tree>(
         .map(|capture| capture.node)
 }
 
+impl Role {
+    fn holds(&self, captures: &[QueryCapture], source: &str) -> bool {
+        self.descendant
+            .as_ref()
+            .is_none_or(|descendant| descendant.holds(captures, source))
+    }
+}
+
 /// What pattern `index` does: report a finding (with the severity and message it sets) or mark code.
 fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String> {
     let problem = |what: &str| Err(format!("query pattern {index}: {what}"));
@@ -324,10 +353,16 @@ fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String
             .and_then(|property| property.value.as_deref())
     };
     if quantifier(captures.exclude) != CaptureQuantifier::Zero {
-        return Ok(Role::Exclude);
+        return Ok(Role {
+            kind: RoleKind::Exclude,
+            descendant,
+        });
     }
     if quantifier(captures.include) != CaptureQuantifier::Zero {
-        return Ok(Role::Include);
+        return Ok(Role {
+            kind: RoleKind::Include,
+            descendant,
+        });
     }
     if quantifier(captures.matched) != CaptureQuantifier::One {
         return problem("must capture exactly one @match (or @exclude / @include)");
@@ -338,11 +373,13 @@ fn role(query: &Query, index: usize, captures: &Captures) -> Result<Role, String
     let Some(message) = property("message") else {
         return problem("needs (#set! message \"...\")");
     };
-    Ok(Role::Report(Report {
-        severity,
-        message: message.into(),
+    Ok(Role {
+        kind: RoleKind::Report(Report {
+            severity,
+            message: message.into(),
+        }),
         descendant,
-    }))
+    })
 }
 
 /// The `#has-descendant?` condition of pattern `index`, the only predicate Pierzu reads (at most one).
@@ -507,6 +544,49 @@ mod tests {
         let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
         let g = code.find("fn g").unwrap()..code.find(" g }").unwrap();
         assert!(query.matches(&file, &g.into()).is_empty());
+    }
+
+    #[test]
+    fn descendant_conditions_choose_the_code_an_exclude_pattern_marks() {
+        let query = r#"
+            ((macro_invocation macro: (identifier) @_m (#eq? @_m "panic")) @match
+              (#set! severity "Warning") (#set! message "panic"))
+            ((function_item) @exclude (#has-descendant? @exclude "identifier" "^quiet$"))
+        "#;
+        let code = "fn a() { quiet; panic!(\"a\"); fn inner() { panic!(\"i\"); } }\nfn b() { panic!(\"b\"); }\n";
+        assert_eq!(keys(&Rust, query, code), ["panic!(\"b\")"]);
+        let query = PatternQuery::new(&Rust, query).unwrap();
+        let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
+        let inner = code.find("fn inner").unwrap()..code.find(" }\nfn b").unwrap();
+        assert!(query.matches(&file, &inner.into()).is_empty());
+        let b = code.find("fn b").unwrap()..code.len();
+        assert_eq!(query.matches(&file, &b.into()).len(), 1);
+        let code = "fn c() { fn inner() { panic!(\"x\"); } }\n";
+        let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
+        let inner = code.find("fn inner").unwrap()..code.find(" }\n").unwrap();
+        assert_eq!(query.matches(&file, &inner.into()).len(), 1);
+    }
+
+    #[test]
+    fn descendant_conditions_choose_the_code_an_include_pattern_keeps() {
+        let query = r#"
+            ((macro_invocation macro: (identifier) @_m (#eq? @_m "panic")) @match
+              (#set! severity "Warning") (#set! message "panic"))
+            (static_item) @exclude
+            ((closure_expression) @include (#has-descendant? @include "identifier" "^run$"))
+        "#;
+        let code =
+            "static A: fn() = || { run; panic!(\"a\") };\nstatic B: fn() = || { panic!(\"b\") };\n";
+        assert_eq!(keys(&Rust, query, code), ["panic!(\"a\")"]);
+        let query = PatternQuery::new(&Rust, query).unwrap();
+        let file = parse_source(&Rust, "a".into(), code.to_owned()).unwrap();
+        let body = |name: &str| {
+            let start = code.find(name).unwrap();
+            let start = start + code[start..].find("{ ").unwrap() + 2;
+            (start..start + code[start..].find(" }").unwrap()).into()
+        };
+        assert_eq!(query.matches(&file, &body("static A")).len(), 1);
+        assert!(query.matches(&file, &body("static B")).is_empty());
     }
 
     #[test]

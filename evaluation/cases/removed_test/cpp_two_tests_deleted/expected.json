@@ -1,0 +1,12 @@
+{
+  "check": "removed_test",
+  "description": "Two tests are deleted in one change.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    },
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

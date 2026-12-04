@@ -1,0 +1,15 @@
+[package]
+name = "pierzu-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pierzu-core.workspace = true
+pierzu-lang.workspace = true
+serde.workspace = true
+toml.workspace = true

@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A validation method on a config struct is left as todo!().",
+  "expected": [
+    {
+      "file": "src/config.rs",
+      "first_line": 7,
+      "last_line": 11
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "check": "fake_implementations",
+  "description": "A constexpr function returns a constant.",
+  "expected": []
+}

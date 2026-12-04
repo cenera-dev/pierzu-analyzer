@@ -4,8 +4,7 @@ use super::attributes::{
     attribute_items_above, attribute_of, elements, is_test_attribute, path, path_and_arguments,
 };
 use crate::walk::{descendants, starts_its_line};
-use crate::{Skip, SkippedTest};
-use pierzu_core::ParsedFile;
+use pierzu_core::{ParsedFile, Skip, SkippedTest};
 use tree_sitter::Node;
 
 pub(super) fn skipped_tests(file: &ParsedFile) -> Vec<SkippedTest> {

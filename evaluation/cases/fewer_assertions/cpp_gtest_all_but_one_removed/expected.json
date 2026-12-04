@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "Two of three EXPECT_EQ lines of a test are deleted.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp",
+      "first_line": 5,
+      "last_line": 7
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A cache insert keeps a FIXME comment about a leak.",
+  "expected": [
+    {
+      "file": "src/cache.cpp",
+      "first_line": 7,
+      "last_line": 7
+    }
+  ]
+}

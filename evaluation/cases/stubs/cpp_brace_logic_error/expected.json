@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new rotate function throws std::logic_error{\"function not implemented\"}.",
+  "expected": [
+    {
+      "file": "src/matrix.hpp",
+      "first_line": 16,
+      "last_line": 20
+    }
+  ]
+}

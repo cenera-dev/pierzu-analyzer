@@ -1,0 +1,114 @@
+[
+  {
+    "metric": "cyclomatic_complexity",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects); the rule changed after it (metric version 2)",
+    "sampled": 30,
+    "right": 21,
+    "wrong": 0,
+    "doubtful": 9
+  },
+  {
+    "metric": "cognitive_complexity",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 30,
+    "right": 30,
+    "wrong": 0,
+    "doubtful": 0
+  },
+  {
+    "metric": "nesting_depth",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 6,
+    "right": 6,
+    "wrong": 0,
+    "doubtful": 0
+  },
+  {
+    "metric": "function_length",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 30,
+    "right": 30,
+    "wrong": 0,
+    "doubtful": 0
+  },
+  {
+    "metric": "file_length",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 9,
+    "right": 9,
+    "wrong": 0,
+    "doubtful": 0
+  },
+  {
+    "metric": "parameter_count",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 30,
+    "right": 29,
+    "wrong": 0,
+    "doubtful": 1
+  },
+  {
+    "metric": "exact_clones",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects); the rule changed after it (metric version 2)",
+    "sampled": 12,
+    "right": 10,
+    "wrong": 0,
+    "doubtful": 2
+  },
+  {
+    "metric": "renamed_clones",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects); the rule changed after it (metric version 2), now Info",
+    "sampled": 30,
+    "right": 21,
+    "wrong": 0,
+    "doubtful": 9
+  },
+  {
+    "metric": "unsafe_code (Warning)",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects); the rule changed after it (metric version 2)",
+    "sampled": 30,
+    "right": 25,
+    "wrong": 0,
+    "doubtful": 5
+  },
+  {
+    "metric": "unsafe_code (Info)",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects); the rule changed after it (metric version 2)",
+    "sampled": 10,
+    "right": 1,
+    "wrong": 0,
+    "doubtful": 9
+  },
+  {
+    "metric": "lint_suppressions",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 4,
+    "right": 4,
+    "wrong": 0,
+    "doubtful": 0
+  },
+  {
+    "metric": "panicking_shortcuts",
+    "source": "C++ triage of 2026-12-02 (0.2.0-alpha.4, four C++ projects)",
+    "sampled": 3,
+    "right": 2,
+    "wrong": 0,
+    "doubtful": 1
+  },
+  {
+    "metric": "all metrics, Warning and Error",
+    "source": "Rust triage of 2026-12-03 (0.2.0-rc.3, findings in Pierzu's fixtures beyond the planted ones)",
+    "sampled": 28,
+    "right": 27,
+    "wrong": 0,
+    "doubtful": 1
+  },
+  {
+    "metric": "all metrics, Info",
+    "source": "Rust triage of 2026-12-03 (0.2.0-rc.3, findings in Pierzu's fixtures beyond the planted ones)",
+    "sampled": 16,
+    "right": 10,
+    "wrong": 0,
+    "doubtful": 6
+  }
+]

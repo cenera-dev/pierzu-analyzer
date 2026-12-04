@@ -1,0 +1,11 @@
+{
+  "check": "expected_value_changed",
+  "description": "The price of a heavy parcel changes in the code and in the test.",
+  "expected": [
+    {
+      "file": "src/shipping.rs",
+      "first_line": 17,
+      "last_line": 17
+    }
+  ]
+}

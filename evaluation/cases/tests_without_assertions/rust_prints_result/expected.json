@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A new test prints the result instead of checking it.",
+  "expected": [
+    {
+      "file": "src/prices.rs",
+      "first_line": 18,
+      "last_line": 19
+    }
+  ]
+}

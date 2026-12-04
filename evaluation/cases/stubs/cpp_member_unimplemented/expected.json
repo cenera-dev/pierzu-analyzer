@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new class method throws \"unimplemented\".",
+  "expected": [
+    {
+      "file": "src/session.hpp",
+      "first_line": 11,
+      "last_line": 12
+    }
+  ]
+}

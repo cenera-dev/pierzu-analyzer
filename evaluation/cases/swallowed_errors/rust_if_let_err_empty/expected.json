@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "if let Err(_) = writer.flush() {} ignores a flush error.",
+  "expected": [
+    {
+      "file": "src/output.rs",
+      "first_line": 5,
+      "last_line": 5
+    }
+  ]
+}

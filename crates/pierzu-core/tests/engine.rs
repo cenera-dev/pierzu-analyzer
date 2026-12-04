@@ -53,6 +53,10 @@ struct Probe {
 }
 
 impl Metric for Probe {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }
@@ -75,6 +79,7 @@ impl Metric for Probe {
                 warn: 3.0,
                 error: 7.0,
             }),
+            ..MetricConfig::default()
         }
     }
 
@@ -137,6 +142,10 @@ struct EveryLine {
 }
 
 impl Metric for EveryLine {
+    fn hint(&self) -> &'static str {
+        ""
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }
@@ -249,8 +258,7 @@ fn units_with_parse_errors_are_skipped_and_reported_once_per_file() {
         [
             "U fine a.rs:1 files=1 warn=3",
             format!(
-                "{PARSE_ERROR} file:a.rs a.rs:3 code the parser cannot read (first at line 3); units containing it \
-                 were not measured"
+                "{PARSE_ERROR} file:a.rs a.rs:3 code the parser cannot read (first at line 3); Pierzu did not measure all the code around it"
             )
             .as_str(),
         ]
@@ -377,6 +385,7 @@ fn a_registered_config_replaces_the_default() {
             warn: 5.0,
             error: 9.0,
         }),
+        ..MetricConfig::default()
     };
     let probe = Probe {
         id: "U",

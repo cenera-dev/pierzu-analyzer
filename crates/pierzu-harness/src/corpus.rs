@@ -1,0 +1,239 @@
+//! `pierzu-harness corpus <folder>...`: what Pierzu measures and finds in real projects, one row per project.
+
+use crate::pierzu_run::{CheckReport, TIME_LIMIT, check_json, over_time_limit, workspace_root};
+use pierzu_config::Config;
+use pierzu_core::BUILT_IN_METRICS;
+use pierzu_metrics::Coverage;
+use pierzu_report::RoundedDownPercent;
+use serde::Deserialize;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+const RUNS: usize = 3;
+const SOURCE_FILE: &str = "corpus-source.txt";
+
+struct Project {
+    name: String,
+    source: String,
+    tool_version: String,
+    files: usize,
+    coverage: Coverage,
+    findings: BTreeMap<String, usize>,
+    switched_off: BTreeSet<&'static str>,
+    skipped: Vec<String>,
+    time: Duration,
+}
+
+pub struct Corpus {
+    pub table: String,
+    pub failures: Vec<String>,
+}
+
+/// Runs the program `pierzu` on each of `folders`, which must be the roots of their projects.
+pub fn run(pierzu: &Path, folders: &[PathBuf]) -> Corpus {
+    let mut projects = Vec::new();
+    let mut failures = Vec::new();
+    for folder in folders {
+        match Project::measure(pierzu, folder, Instant::now() + TIME_LIMIT) {
+            Ok(project) => projects.push(project),
+            Err(error) => failures.push(format!("{}: {error}", folder.display())),
+        }
+    }
+    Corpus {
+        table: table(&projects),
+        failures,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Build {
+    Debug,
+    Release,
+}
+
+/// Builds the `pierzu` program and gives its path, so the table never comes from an old build.
+pub fn build_pierzu(build: Build) -> Result<PathBuf, String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut command = Command::new(cargo);
+    command
+        .args(["build", "--quiet", "--package", "pierzu-cli"])
+        .args(["--message-format", "json-render-diagnostics"])
+        .arg("--locked")
+        .current_dir(workspace_root())
+        .stderr(Stdio::inherit());
+    if build == Build::Release {
+        command.arg("--release");
+    }
+    let output = command
+        .output()
+        .map_err(|error| format!("cannot run cargo: {error}"))?;
+    if !output.status.success() {
+        return Err("cannot build pierzu".to_owned());
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<BuildMessage>(line).ok())
+        .filter_map(|message| message.executable)
+        .next_back()
+        .ok_or_else(|| "cargo did not say where pierzu is".to_owned())
+}
+
+/// The part of a line of `cargo build --message-format json` that names a built program.
+#[derive(Deserialize)]
+struct BuildMessage {
+    executable: Option<PathBuf>,
+}
+
+impl Project {
+    fn measure(pierzu: &Path, folder: &Path, deadline: Instant) -> Result<Self, String> {
+        require_project_root(folder)?;
+        let (report, time) = timed_report(pierzu, folder, deadline)?;
+        let config = Config::load(folder, &pierzu_metrics::all())?;
+        let loaded = pierzu_lang::load_project(folder, &config.ignore, &config.parsing)
+            .map_err(|error| error.to_string())?;
+        let mut coverage: Coverage = loaded.files.iter().map(Coverage::of).sum();
+        coverage.lines += loaded.unread_lines;
+        if Instant::now() >= deadline {
+            return Err(over_time_limit());
+        }
+        let registry = config.registry(pierzu_metrics::all());
+        let switched_off = metric_ids()
+            .filter(|id| registry.config(id).is_none())
+            .collect();
+        let mut findings = BTreeMap::new();
+        for finding in report.findings {
+            *findings.entry(finding.metric).or_default() += 1;
+        }
+        Ok(Self {
+            name: folder_name(folder),
+            source: source_commit(folder)?,
+            tool_version: report.tool_version,
+            files: loaded.files.len(),
+            coverage,
+            findings,
+            switched_off,
+            skipped: report.skipped,
+            time,
+        })
+    }
+
+    fn cells(&self, metrics: &BTreeSet<&str>) -> Vec<String> {
+        let coverage = &self.coverage;
+        let mut cells = vec![
+            self.name.clone(),
+            self.source.replace('|', "\\|"),
+            self.files.to_string(),
+            coverage.lines.to_string(),
+            RoundedDownPercent::of(coverage.measured_lines, coverage.lines, 2).to_string(),
+            format!("{}/{}", coverage.measured_functions, coverage.functions),
+            format!("{:.2} s", self.time.as_secs_f64()),
+        ];
+        cells.extend(metrics.iter().map(|&metric| {
+            if self.switched_off.contains(metric) {
+                return "off".to_owned();
+            }
+            self.findings.get(metric).copied().unwrap_or(0).to_string()
+        }));
+        cells
+    }
+}
+
+fn metric_ids() -> impl Iterator<Item = &'static str> {
+    pierzu_metrics::all().into_iter().map(|metric| metric.id())
+}
+
+/// In a folder below a project's root, `check` would use the configuration of that project.
+pub(crate) fn require_project_root(folder: &Path) -> Result<(), String> {
+    let real = |path: &Path| path.canonicalize().map_err(|error| error.to_string());
+    let root = pierzu_lang::project_root(folder);
+    if real(folder)? == real(&root)? {
+        Ok(())
+    } else {
+        Err(format!(
+            "not the root of its project, which is {}; add a `.git` folder to a copy",
+            root.display()
+        ))
+    }
+}
+
+pub(crate) fn folder_name(folder: &Path) -> String {
+    let real = folder
+        .canonicalize()
+        .unwrap_or_else(|_| folder.to_path_buf());
+    real.file_name()
+        .unwrap_or(folder.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The first line of the file that says where a copy comes from.
+fn source_commit(folder: &Path) -> Result<String, String> {
+    let path = folder.join(SOURCE_FILE);
+    let exists = path.try_exists().map_err(|error| error.to_string())?;
+    if !exists {
+        return Ok("-".to_owned());
+    }
+    let text = pierzu_lang::read_source(&path).map_err(|error| error.to_string())?;
+    let commit = text.lines().next().unwrap_or_default();
+    Ok(commit.trim().to_owned())
+}
+
+/// The report of `pierzu check` and the median of its run times.
+fn timed_report(
+    pierzu: &Path,
+    folder: &Path,
+    deadline: Instant,
+) -> Result<(CheckReport, Duration), String> {
+    let mut times = Vec::with_capacity(RUNS);
+    let mut json = String::new();
+    for run in 0..RUNS {
+        let start = Instant::now();
+        let warnings = if run == 0 {
+            Stdio::inherit()
+        } else {
+            Stdio::null()
+        };
+        json = check_json(pierzu, folder, warnings, deadline)?;
+        times.push(start.elapsed());
+    }
+    times.sort_unstable();
+    let report = serde_json::from_str(&json)
+        .map_err(|error| format!("cannot read the JSON report: {error}"))?;
+    Ok((report, times[RUNS / 2]))
+}
+
+fn table(projects: &[Project]) -> String {
+    let reported = projects
+        .iter()
+        .flat_map(|project| project.findings.keys().map(String::as_str));
+    let mut metrics: BTreeSet<&str> = metric_ids().chain(BUILT_IN_METRICS).collect();
+    metrics.extend(reported);
+    let mut header = vec![
+        "project",
+        "source",
+        "files",
+        "code lines",
+        "lines measured",
+        "functions measured",
+        "time",
+    ];
+    header.extend(&metrics);
+    let mut text = String::new();
+    if let Some(project) = projects.first() {
+        let _ = writeln!(text, "Pierzu {}\n", project.tool_version);
+    }
+    let _ = writeln!(text, "| {} |", header.join(" | "));
+    let _ = writeln!(text, "|{}", "---|".repeat(header.len()));
+    for project in projects {
+        let _ = writeln!(text, "| {} |", project.cells(&metrics).join(" | "));
+    }
+    for project in projects {
+        for skipped in &project.skipped {
+            let _ = writeln!(text, "\nnot loaded, {}: {skipped}", project.name);
+        }
+    }
+    text
+}

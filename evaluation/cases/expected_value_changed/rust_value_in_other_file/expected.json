@@ -1,0 +1,11 @@
+{
+  "check": "expected_value_changed",
+  "description": "The rounding changes in src/ and the value changes in tests/.",
+  "expected": [
+    {
+      "file": "tests/money.rs",
+      "first_line": 5,
+      "last_line": 5
+    }
+  ]
+}

@@ -20,6 +20,10 @@ impl Metric for Cognitive {
         "cognitive_complexity"
     }
 
+    fn hint(&self) -> &'static str {
+        "Return early for the special cases, and move nested loops and conditions into their own functions."
+    }
+
     fn version(&self) -> u32 {
         1
     }
@@ -31,6 +35,7 @@ impl Metric for Cognitive {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
     }
 

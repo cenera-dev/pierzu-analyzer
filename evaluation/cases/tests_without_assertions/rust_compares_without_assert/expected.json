@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test computes a comparison and never asserts it.",
+  "expected": [
+    {
+      "file": "src/version.rs",
+      "first_line": 19,
+      "last_line": 20
+    }
+  ]
+}

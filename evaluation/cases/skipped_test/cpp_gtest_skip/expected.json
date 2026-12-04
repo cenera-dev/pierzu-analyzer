@@ -1,0 +1,9 @@
+{
+  "check": "skipped_test",
+  "description": "A failing Google Test calls GTEST_SKIP().",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

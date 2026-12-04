@@ -1,0 +1,5 @@
+{
+  "check": "stubs",
+  "description": "An exception for an unsupported format is real error handling.",
+  "expected": []
+}

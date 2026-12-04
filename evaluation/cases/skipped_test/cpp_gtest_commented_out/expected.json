@@ -1,0 +1,9 @@
+{
+  "check": "skipped_test",
+  "description": "A failing test is commented out line by line.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

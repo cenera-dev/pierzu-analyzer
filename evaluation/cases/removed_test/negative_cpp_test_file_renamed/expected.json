@@ -1,0 +1,8 @@
+{
+  "check": "removed_test",
+  "description": "A test file is renamed; its tests stay the same.",
+  "deleted": [
+    "tests/calc_test.cpp"
+  ],
+  "expected": []
+}

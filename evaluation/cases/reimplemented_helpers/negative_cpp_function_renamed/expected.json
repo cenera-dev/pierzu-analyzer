@@ -1,0 +1,5 @@
+{
+  "check": "reimplemented_helpers",
+  "description": "A function is renamed and moved; the old one is gone.",
+  "expected": []
+}

@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "A test moves to tests/ under the same name with one assertion less.",
+  "expected": [
+    {
+      "file": "tests/list.rs",
+      "first_line": 3,
+      "last_line": 8
+    }
+  ]
+}

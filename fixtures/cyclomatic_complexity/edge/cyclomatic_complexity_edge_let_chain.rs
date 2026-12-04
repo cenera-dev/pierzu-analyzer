@@ -11,8 +11,8 @@ fn pick(x: Option<i32>, y: Option<i32>, z: bool) -> i32 {
         return 0;
     }
     for _ in 0..3 {} // +1 for
-    match y {
-        Some(v) => v, // first arm: +0
-        None => -1,   // +1
+    match y { // +1 match
+        Some(v) => v,
+        None => -1,
     }
 }

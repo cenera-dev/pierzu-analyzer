@@ -16,6 +16,10 @@ impl Metric for ParameterCount {
         "parameter_count"
     }
 
+    fn hint(&self) -> &'static str {
+        "Put the parameters that go together into one struct."
+    }
+
     fn version(&self) -> u32 {
         1
     }
@@ -27,7 +31,12 @@ impl Metric for ParameterCount {
     fn default_config(&self) -> MetricConfig {
         MetricConfig {
             thresholds: Some(THRESHOLDS),
+            ..MetricConfig::default()
         }
+    }
+
+    fn measures_around_errors(&self) -> bool {
+        true
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {

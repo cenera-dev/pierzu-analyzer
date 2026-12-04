@@ -1,0 +1,5 @@
+{
+  "check": "stubs",
+  "description": "A comment that mentions the todo widget in lower case is not a marker.",
+  "expected": []
+}

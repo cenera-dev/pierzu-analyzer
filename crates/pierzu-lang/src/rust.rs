@@ -1,14 +1,18 @@
+mod assertions;
 mod attributes;
+mod constant_result;
+mod safety_comments;
 mod skipped_tests;
 mod suppressions;
 mod syntax;
 mod test_code;
 mod units;
+mod unreadable_forms;
 
 use crate::ignore_comments::after_double_slash;
 use crate::pattern::pattern_sources;
-use crate::{Language, LintSuppression, Pattern, SkippedTest, Syntax};
-use pierzu_core::{ParsedFile, Unit};
+use crate::{Language, Pattern, Syntax, TestWithoutAssertion};
+use pierzu_core::{LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -48,6 +52,10 @@ impl Language for Rust {
         after_double_slash(node, source)
     }
 
+    fn unreadable_forms(&self, file: &ParsedFile) -> Vec<Vec<Range<usize>>> {
+        unreadable_forms::unreadable_forms(file)
+    }
+
     fn name_path(&self, path: &Path, project_root: &Path) -> PathBuf {
         units::crate_relative_path(path, project_root)
     }
@@ -63,6 +71,30 @@ impl Language for Rust {
 
     fn test_ranges(&self, file: &ParsedFile) -> Vec<Range<usize>> {
         test_code::test_ranges(file)
+    }
+
+    fn is_test_file(&self, file: &ParsedFile) -> bool {
+        test_code::is_test_file(file)
+    }
+
+    fn tests(&self, file: &ParsedFile) -> Vec<(usize, String)> {
+        test_code::tests(file)
+    }
+
+    fn tests_without_assertions(
+        &self,
+        file: &ParsedFile,
+        added_assertions: &[String],
+    ) -> Vec<TestWithoutAssertion> {
+        assertions::tests_without_assertions(file, added_assertions)
+    }
+
+    fn test_assertions(
+        &self,
+        file: &ParsedFile,
+        added_assertions: &[String],
+    ) -> Vec<TestAssertions> {
+        assertions::test_assertions(file, added_assertions)
     }
 
     /// Any file named `build.rs`, wherever it is.

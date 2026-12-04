@@ -1,9 +1,8 @@
 //! Skipped tests: tests marked to be left out, tests that skip themselves, and tests left in comments. Runs on
 //! test code only.
 
-use crate::presence::{LineMatch, file_and_language, file_findings};
-use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, TestCode};
-use pierzu_lang::{Skip, SkippedTest};
+use crate::presence::{LineMatch, file_findings};
+use pierzu_core::{Ctx, Finding, Metric, Scope, Severity, Skip, SkippedTest, TestCode};
 
 pub struct SkippedTests;
 
@@ -12,8 +11,12 @@ impl Metric for SkippedTests {
         "skipped_tests"
     }
 
+    fn hint(&self) -> &'static str {
+        "Fix the test or the code under test, then run the test again. Delete a test that has no use."
+    }
+
     fn version(&self) -> u32 {
-        1
+        2
     }
 
     fn scope(&self) -> Scope {
@@ -24,12 +27,16 @@ impl Metric for SkippedTests {
         TestCode::Only
     }
 
+    fn measures_around_errors(&self) -> bool {
+        true
+    }
+
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {
-        let Some((file, language)) = file_and_language(ctx) else {
+        let Some(file) = ctx.file else {
             return Vec::new();
         };
-        let skipped = language.skipped_tests(file.parsed());
-        let matches = skipped
+        let matches = file
+            .skipped_tests()
             .iter()
             .map(|found| LineMatch {
                 line: found.line,

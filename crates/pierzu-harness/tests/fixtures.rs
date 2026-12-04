@@ -35,6 +35,11 @@ fn function_length() {
 }
 
 #[test]
+fn fake_implementations() {
+    assert_fixtures_pass(pierzu_metrics::FakeImplementations);
+}
+
+#[test]
 fn file_length() {
     assert_fixtures_pass(pierzu_metrics::FileLength);
 }
@@ -82,4 +87,14 @@ fn stubs() {
 #[test]
 fn skipped_tests() {
     assert_fixtures_pass(pierzu_metrics::SkippedTests);
+}
+
+#[test]
+fn tests_without_assertions() {
+    assert_fixtures_pass(pierzu_metrics::TestsWithoutAssertions);
+}
+
+#[test]
+fn reimplemented_helpers() {
+    assert_fixtures_pass(pierzu_metrics::ReimplementedHelpers);
 }

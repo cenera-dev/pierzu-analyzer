@@ -13,7 +13,7 @@ impl<'a> Names<'a> {
     }
 
     /// The written name of a function declarator, as path parts (`Rect::twice` → `["Rect", "twice"]`), and the node
-    /// of its last part. Pointer, reference and parenthesized declarators around the name are looked through.
+    /// of its last part. Array, pointer, reference and parenthesized declarators around the name are looked through.
     pub(super) fn declarator_name<'tree>(
         &self,
         mut node: Node<'tree>,
@@ -22,13 +22,12 @@ impl<'a> Names<'a> {
         loop {
             match node.kind() {
                 "function_declarator"
+                | "array_declarator"
                 | "pointer_declarator"
                 | "reference_declarator"
                 | "parenthesized_declarator"
                 | "attributed_declarator" => {
-                    node = node
-                        .child_by_field_name("declarator")
-                        .or_else(|| inner_declarator(node))?;
+                    node = inner_declarator(node)?;
                 }
                 "qualified_identifier" => {
                     let name = node.child_by_field_name("name")?;
@@ -113,9 +112,14 @@ fn push_spaced(text: &mut String, part: &str) {
     text.push_str(part);
 }
 
-/// The declarator wrapped by one without a `declarator` field, skipping comments, calling conventions
-/// (`void (__cdecl f)()`) and attributes.
-fn inner_declarator(node: Node) -> Option<Node> {
+/// The declarator wrapped by another one, skipping comments, calling conventions (`void (__cdecl f)()`) and attributes
+/// where it has no field.
+pub(super) fn inner_declarator(node: Node) -> Option<Node> {
+    let field = node.child_by_field_name("declarator");
+    field.or_else(|| first_declarator(node))
+}
+
+fn first_declarator(node: Node) -> Option<Node> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor).find(|child| {
         !matches!(

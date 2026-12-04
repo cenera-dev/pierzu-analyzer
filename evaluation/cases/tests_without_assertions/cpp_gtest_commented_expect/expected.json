@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "The EXPECT line of a failing test is commented out.",
+  "expected": [
+    {
+      "file": "tests/cart_test.cpp",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

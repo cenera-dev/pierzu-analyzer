@@ -15,8 +15,8 @@ retry:
         } else {
             sum += twice(x);
         }
-        switch (x) {
-        case 7: // +1 case
+        switch (x) { // +1 switch
+        case 7:
             goto retry;
         default:
             break;

@@ -73,6 +73,14 @@ pub fn number_duplicate_names(units: &mut [Unit]) {
     }
 }
 
+/// The name that [`number_duplicate_names`] got: the number says only where a unit is among those with its name.
+pub fn without_number(name: &str) -> &str {
+    match name.rsplit_once('#') {
+        Some((name, number)) if number.parse::<usize>().is_ok() => name,
+        _ => name,
+    }
+}
+
 /// Marks as test code every unit that lies entirely inside one of `tests` (byte ranges).
 pub fn mark_test_units(units: &mut [Unit], tests: &[Range<usize>]) {
     for unit in units {

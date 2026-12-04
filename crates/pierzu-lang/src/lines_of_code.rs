@@ -2,7 +2,7 @@
 //! comment. Doc comments are comments; a `//` inside a string is code.
 
 use crate::{Language, language_named};
-use pierzu_core::{AnalyzedFile, CodeRegion, ParsedFile};
+use pierzu_core::{AnalyzedFile, BlankedCode, CodeRegion, ParsedFile};
 use std::ops::Range;
 
 /// Counts the lines of code of byte ranges of one file, inside the range it was built for. It finds the comments
@@ -10,6 +10,8 @@ use std::ops::Range;
 #[derive(Debug)]
 pub struct CodeLines<'a> {
     source: &'a str,
+    /// Is code too, although `source` has spaces there.
+    blanked_code: &'a [BlankedCode],
     within: Range<usize>,
     /// Sorted and disjoint: comments don't contain each other in the tree.
     comments: Vec<Range<usize>>,
@@ -25,6 +27,7 @@ impl<'a> CodeLines<'a> {
     pub fn within(language: &dyn Language, file: &'a ParsedFile, bytes: Range<usize>) -> Self {
         Self {
             source: file.source(),
+            blanked_code: file.blanked_code(),
             comments: comments(language, file, &bytes),
             within: bytes,
         }
@@ -63,18 +66,34 @@ impl<'a> CodeLines<'a> {
                 .flatten()
                 .map(|range| range.start);
             let gap_end = next_skip.fold(end, usize::min);
-            let Some(gap) = self.source.get(at..gap_end) else {
-                break;
-            };
-            match gap.find(|c: char| !c.is_whitespace()) {
-                Some(offset) => {
+            match self.next_code(at..gap_end) {
+                Some(code) => {
                     lines += 1;
-                    at = self.next_line_start(at + offset);
+                    at = self.next_line_start(code);
                 }
                 None => at = gap_end,
             }
         }
         lines
+    }
+
+    fn next_code(&self, bytes: Range<usize>) -> Option<usize> {
+        let gap = self.source.get(bytes.clone())?;
+        let written = gap
+            .find(|c: char| !c.is_whitespace())
+            .map(|offset| bytes.start + offset);
+        written
+            .into_iter()
+            .chain(self.first_blanked_code_in(bytes))
+            .min()
+    }
+
+    fn first_blanked_code_in(&self, bytes: Range<usize>) -> Option<usize> {
+        let next = self
+            .blanked_code
+            .partition_point(|code| code.start < bytes.start);
+        let start = self.blanked_code.get(next)?.start;
+        (start < bytes.end).then_some(start)
     }
 
     fn comments_in(&self, bytes: &Range<usize>) -> &[Range<usize>] {

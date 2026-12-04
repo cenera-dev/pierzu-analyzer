@@ -1,7 +1,7 @@
 //! Metrics are named in plain words everywhere: no code made of two capitals, a hyphen and two digits (or of the
 //! prefix of the former built-in findings and capitals) in the repository's files, their paths or what Pierzu prints.
 
-use crate::support::{TempRepo, pierzu, read};
+use crate::support::{TempRepo, pierzu};
 use pierzu_lang::PathPatterns;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -156,26 +156,18 @@ fn pierzu_prints_no_metric_codes() {
     let json = ["check", ".", "--format", "json"];
     run(&["--help"], 0, &["Usage"]);
     run(&["check", "--help"], 0, &["Usage"]);
-    run(&["baseline", "--help"], 0, &["Usage"]);
     run(
         &["check", "."],
         0,
         &[
             "Info unreadable_code",
             "Warning suppression_problem",
-            "Warning renamed_clones",
+            "Info renamed_clones",
         ],
     );
     run(&json, 0, &["\"metric\": \"renamed_clones\""]);
-    run(&["baseline", "."], 0, &["entries in"]);
-    let baseline = read(&repo, ".pierzu/baseline.json");
-    run(&["baseline", ".", "--prune"], 0, &["removed 0 fixed"]);
-    run(&json, 0, &["\"passed\": true"]);
-    repo.write(".pierzu/baseline.json", "{\"version\": 1}");
-    run(&["check", "."], 2, &["version 1 is outdated"]);
     repo.write("pierzu.toml", "[metrics.typo]\n");
     run(&["check", "."], 2, &["unknown metric \"typo\""]);
-    printed.push(baseline);
     let found = metric_codes("output", printed.join("\n").as_bytes());
     assert!(found.is_empty(), "{}", found.join("\n"));
 }

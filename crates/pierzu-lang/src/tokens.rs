@@ -1,8 +1,11 @@
 //! Token streams of code fragments, what clone detection compares: the fragment's tokens in source order without
 //! comments, each with its exact text and its normalized form (names and literals replaced by what they are).
 
+use crate::walk::descendants;
 use crate::{Language, Placeholder, TokenRole};
+use pierzu_core::ParsedFile;
 use std::borrow::Cow;
+use std::collections::HashSet;
 use tree_sitter::Node;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +88,70 @@ pub fn tokens<'a>(language: &dyn Language, fragment: Node<'a>, source: &'a str) 
     tokens
 }
 
+/// The tokens of the whole file, the code that is blank for the parser included, as it is written.
+pub fn file_tokens<'a>(language: &dyn Language, file: &'a ParsedFile) -> Vec<Token<'a>> {
+    let mut tokens = tokens(language, file.tree().root_node(), file.source());
+    let blanked = file.blanked_code();
+    if !blanked.is_empty() {
+        tokens.extend(blanked.iter().map(|code| Token {
+            kind: "blanked",
+            text: Cow::Borrowed(&code.text),
+            start: code.start,
+            placeholder: None,
+        }));
+        tokens.sort_by_key(|token| token.start);
+    }
+    tokens
+}
+
+/// Where the names that a copy of `function` can rename and still do the same work start, the byte offsets of their
+/// tokens: each use of a name that it gives to a parameter or a local, each type name, each use of a type parameter of
+/// it or of the class, `impl` or trait around it, and the calls of `function` itself. `own_path` is its qualified name
+/// split at `::`, `source` the file's text.
+pub fn renamable_name_starts(
+    language: &dyn Language,
+    function: Node,
+    own_path: &[&str],
+    source: &str,
+) -> HashSet<usize> {
+    let syntax = language.syntax();
+    let (mut local_kinds, mut locals) = (HashSet::new(), HashSet::new());
+    let mut called = HashSet::new();
+    let mut own_calls = HashSet::new();
+    let mut leaves = Vec::new();
+    for node in descendants(function) {
+        if syntax.declares_local(node, source) {
+            local_kinds.insert(node.kind());
+            locals.insert(text(node, source));
+        }
+        if let Some(name) = syntax.called_name(node) {
+            match syntax.is_recursive_call(function, own_path, node, source) {
+                true => own_calls.insert(name.start_byte()),
+                false => called.insert(name.start_byte()),
+            };
+        }
+        if node.child_count() == 0 {
+            leaves.push(node);
+        }
+    }
+    let type_parameters: HashSet<&str> = std::iter::successors(Some(function), Node::parent)
+        .flat_map(|node| syntax.declared_type_parameters(node))
+        .map(|name| text(name, source))
+        .collect();
+    let is_local_use = |leaf: &Node| {
+        local_kinds.contains(leaf.kind())
+            && !called.contains(&leaf.start_byte())
+            && locals.contains(text(*leaf, source))
+    };
+    let is_type_parameter_use = |leaf: &Node| {
+        type_parameters.contains(text(*leaf, source)) && syntax.may_use_type_parameter(*leaf)
+    };
+    let uses = leaves.iter().filter(|leaf| {
+        is_local_use(leaf) || syntax.is_type_name(**leaf) || is_type_parameter_use(leaf)
+    });
+    uses.map(Node::start_byte).chain(own_calls).collect()
+}
+
 fn text<'a>(node: Node, source: &'a str) -> &'a str {
     source.get(node.byte_range()).unwrap_or_default()
 }
@@ -111,6 +178,167 @@ fn literal_text<'a>(language: &dyn Language, literal: Node, source: &'a str) -> 
 mod tests {
     use super::*;
     use crate::{Cpp, Rust, parse_source};
+
+    fn sorted_renamable_starts(language: &dyn Language, source: &str) -> Vec<usize> {
+        let file = parse_source(language, "sample".into(), source.to_string()).unwrap();
+        let is_function =
+            |node: &Node| matches!(node.kind(), "function_item" | "function_definition");
+        let function = descendants(file.tree().root_node())
+            .find(is_function)
+            .unwrap();
+        let mut starts: Vec<usize> = renamable_name_starts(language, function, &["f"], source)
+            .into_iter()
+            .collect();
+        starts.sort_unstable();
+        starts
+    }
+
+    fn distinct_renamable_names(language: &dyn Language, source: &str) -> Vec<String> {
+        let word = |start: usize| {
+            source[start..]
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .next()
+                .unwrap()
+                .to_owned()
+        };
+        let mut seen = HashSet::new();
+        let names = sorted_renamable_starts(language, source)
+            .into_iter()
+            .map(word);
+        names.filter(|name| seen.insert(name.clone())).collect()
+    }
+
+    #[test]
+    fn rust_parameters_locals_own_calls_and_types_are_renamable() {
+        let source = "fn f(a: u32, (b, c): (u8, u8), S { x, y: z }: S, mut w: &mut u8) {
+            let mut d = a; let (e, ref g) = h; for i in j {} let k = |l, m: u8| l + m;
+            if let Some(n) = o {} match p { Some(q) => {}, None => {}, Color::Red => {}, r @ 1..=2 if r > s => {} }
+            while let Ok(t) = u {} x.y(); f(z); other(w);
+        }";
+        assert_eq!(
+            distinct_renamable_names(&Rust, source),
+            [
+                "a", "b", "c", "S", "x", "z", "w", "d", "e", "g", "i", "k", "l", "m", "n", "q",
+                "r", "t", "f"
+            ]
+        );
+    }
+
+    #[test]
+    fn fields_and_calls_named_like_a_local_are_not_renamable() {
+        let rust = "fn f(&self, S { pos }: S) -> u32 { let width = self.width(); let len = len(); \
+                    width * len + S { width }.width + pos - 1 }";
+        let at = |source: &str, part: &str| source.find(part).unwrap();
+        let rust_uses = [
+            "S { pos",
+            "pos }",
+            "S) ->",
+            "width = ",
+            "len = ",
+            "width * ",
+            "len + ",
+            "S { width",
+            "width }",
+            "pos - ",
+        ]
+        .map(|part| at(rust, part));
+        assert_eq!(sorted_renamable_starts(&Rust, rust), rust_uses);
+        let cpp = "void f(Point& p, int x) { void helper(int); helper(x); p.x = x; }";
+        let cpp_uses = ["Point", "p, ", "x) {", "x);", "p.x", "x; }"].map(|part| at(cpp, part));
+        assert_eq!(
+            sorted_renamable_starts(&Cpp, cpp),
+            cpp_uses,
+            "not the field `x` nor the declared `helper`"
+        );
+    }
+
+    #[test]
+    fn cpp_parameters_locals_own_calls_and_types_are_renamable() {
+        let source = "int f(int a, const std::vector<int>& b, int* c, int d[N], int (*e)(int)) {
+            int g = 0, *h = nullptr; auto& [i, j] = pair; for (int k : b) {} for (int l = 0; l < M; ++l) {}
+            auto m = [&](int n) { return n; }; try {} catch (const std::exception& o) {} if (int p = 1) {}
+            switch (x) { case Color::Red: return f(a); } Foo q(1), r{W}; s.t = u; return other(g);
+        }";
+        assert_eq!(
+            distinct_renamable_names(&Cpp, source),
+            [
+                "a",
+                "vector",
+                "b",
+                "c",
+                "d",
+                "e",
+                "g",
+                "h",
+                "i",
+                "j",
+                "k",
+                "l",
+                "m",
+                "n",
+                "exception",
+                "o",
+                "p",
+                "f",
+                "Foo",
+                "q",
+                "r"
+            ]
+        );
+    }
+
+    #[test]
+    fn rust_type_parameters_of_the_function_and_its_impl_are_renamable() {
+        let source = "impl<'a, L: Clone, R> Either<L, R> {
+            fn f<V: Default>(self, key: L) -> V where V: Copy {
+                let k: L = key; let all: Vec<V> = Vec::new(); Clone::clone(&k);
+                match self { Either::L(l) => {} _ => {} } V::default()
+            }
+        }";
+        assert_eq!(
+            distinct_renamable_names(&Rust, source),
+            ["V", "Default", "key", "L", "Copy", "k", "all", "Vec", "l"]
+        );
+        let starts = sorted_renamable_starts(&Rust, source);
+        assert!(starts.contains(&source.find("V::default").unwrap()));
+        let variant = source.find("L(l)").unwrap();
+        assert!(
+            !starts.contains(&variant),
+            "the variant `L` is not the type parameter"
+        );
+    }
+
+    #[test]
+    fn rust_variants_of_struct_patterns_and_expressions_are_not_renamable() {
+        let source = "fn f(e: Event) -> Action {
+            match e { Event::Key { code } => Action::Press { code }, Key { x } => Point { x } }
+        }";
+        assert_eq!(
+            distinct_renamable_names(&Rust, source),
+            ["e", "Event", "Action", "code", "Key", "x", "Point"]
+        );
+        let starts = sorted_renamable_starts(&Rust, source);
+        let variants = ["Key {", "Press {"].map(|variant| source.find(variant).unwrap());
+        assert!(variants.iter().all(|variant| !starts.contains(variant)));
+    }
+
+    #[test]
+    fn cpp_template_type_parameters_of_the_function_and_its_class_are_renamable() {
+        let source = "template <typename K>
+        class Store {
+            template <typename V, class... P, typename D = int>
+            V f(K key) { K k = key; std::vector<V> all; std::tuple<P...> rest; V::make(); D d{}; return V(k); }
+        };";
+        assert_eq!(
+            distinct_renamable_names(&Cpp, source),
+            [
+                "V", "K", "key", "k", "vector", "all", "tuple", "P", "rest", "D", "d"
+            ]
+        );
+        let starts = sorted_renamable_starts(&Cpp, source);
+        let value_uses = ["V::make", "V(k)"].map(|part| source.find(part).unwrap());
+        assert!(value_uses.iter().all(|start| starts.contains(start)));
+    }
 
     fn streams(language: &dyn Language, source: &str) -> (Vec<String>, Vec<String>) {
         let file = parse_source(language, "sample".into(), source.to_string()).unwrap();

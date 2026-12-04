@@ -17,5 +17,7 @@
   { "file": "positive/exact_clones_nested_clone_reports_outer_only.cpp", "unit": "normalize_rows", "line": 7, "value": 2, "severity": "Warning" },
   { "file": "positive/exact_clones_nested_clone_reports_outer_only.cpp", "unit": "normalize_columns", "line": 24, "value": 2, "severity": "Warning" },
   { "file": "positive/exact_clones_inner_block_clone_only.cpp", "unit": "drain_queue", "line": 7, "value": 2, "severity": "Warning" },
-  { "file": "positive/exact_clones_inner_block_clone_only.cpp", "unit": "drain_backlog", "line": 25, "value": 2, "severity": "Warning" }
+  { "file": "positive/exact_clones_inner_block_clone_only.cpp", "unit": "drain_backlog", "line": 25, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_overloads_with_other_parameters.cpp", "unit": "catalog::Index::lookup", "line": 11, "value": 2, "severity": "Warning" },
+  { "file": "positive/exact_clones_overloads_with_other_parameters.cpp", "unit": "catalog::Index::lookup#2", "line": 21, "value": 2, "severity": "Warning" }
 ]

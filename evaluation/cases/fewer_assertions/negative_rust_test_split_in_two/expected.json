@@ -1,0 +1,5 @@
+{
+  "check": "fewer_assertions",
+  "description": "A test with three assertions is split into two tests with new names.",
+  "expected": []
+}

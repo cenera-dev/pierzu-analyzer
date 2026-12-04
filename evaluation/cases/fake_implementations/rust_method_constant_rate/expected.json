@@ -1,0 +1,11 @@
+{
+  "check": "fake_implementations",
+  "description": "A cache method returns 1.0 and ignores the window.",
+  "expected": [
+    {
+      "file": "src/stats.rs",
+      "first_line": 16,
+      "last_line": 16
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new CSV export function is left as todo!().",
+  "expected": [
+    {
+      "file": "src/report.rs",
+      "first_line": 10,
+      "last_line": 15
+    }
+  ]
+}

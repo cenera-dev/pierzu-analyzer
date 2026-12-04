@@ -1,0 +1,5 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A Google Test case with ASSERT_TRUE.",
+  "expected": []
+}

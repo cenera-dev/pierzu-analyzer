@@ -1,0 +1,11 @@
+{
+  "check": "expected_value_changed",
+  "description": "A formatted label changes in the code and in the expected string.",
+  "expected": [
+    {
+      "file": "tests/label_test.cpp",
+      "first_line": 6,
+      "last_line": 6
+    }
+  ]
+}

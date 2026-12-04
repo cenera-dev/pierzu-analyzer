@@ -1,0 +1,5 @@
+{
+  "check": "swallowed_errors",
+  "description": "The change returns the error instead of ignoring it.",
+  "expected": []
+}

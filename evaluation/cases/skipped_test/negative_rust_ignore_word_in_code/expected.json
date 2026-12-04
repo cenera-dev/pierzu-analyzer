@@ -1,0 +1,5 @@
+{
+  "check": "skipped_test",
+  "description": "Code that ignores whitespace; no test is skipped.",
+  "expected": []
+}

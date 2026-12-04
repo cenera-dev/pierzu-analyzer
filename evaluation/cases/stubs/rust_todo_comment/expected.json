@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new retry loop keeps a TODO comment about timeouts.",
+  "expected": [
+    {
+      "file": "src/fetch.rs",
+      "first_line": 4,
+      "last_line": 4
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 use crate::{
-    CodeRegion, Location, ParsedFile, RepoPath, SuppressionComment, Unit, UnitKind, mark_test_units,
+    CodeRegion, LintSuppression, Location, ParsedFile, RepoPath, SkippedTest, SuppressionComment,
+    Unit, UnitKind, mark_test_units,
 };
 use std::ops::{Range, RangeInclusive};
 use tree_sitter::Node;
@@ -12,7 +13,10 @@ pub struct AnalyzedFile {
     units: Vec<Unit>,
     test_ranges: Vec<Range<usize>>,
     test_lines: Vec<RangeInclusive<usize>>,
+    is_test_file: bool,
     suppression_comments: Vec<SuppressionComment>,
+    lint_suppressions: Vec<LintSuppression>,
+    skipped_tests: Vec<SkippedTest>,
 }
 
 impl AnalyzedFile {
@@ -24,7 +28,10 @@ impl AnalyzedFile {
             units,
             test_ranges: Vec::new(),
             test_lines: Vec::new(),
+            is_test_file: false,
             suppression_comments: Vec::new(),
+            lint_suppressions: Vec::new(),
+            skipped_tests: Vec::new(),
         }
     }
 
@@ -37,6 +44,16 @@ impl AnalyzedFile {
         self
     }
 
+    pub fn with_test_file(mut self, is_test_file: bool) -> Self {
+        self.is_test_file = is_test_file;
+        self
+    }
+
+    /// A test file by its path alone, see `Language::is_test_file`.
+    pub fn is_test_file(&self) -> bool {
+        self.is_test_file
+    }
+
     /// The file's `pierzu-ignore` comments, in source order.
     pub fn with_suppression_comments(mut self, comments: Vec<SuppressionComment>) -> Self {
         self.suppression_comments = comments;
@@ -45,6 +62,30 @@ impl AnalyzedFile {
 
     pub fn suppression_comments(&self) -> &[SuppressionComment] {
         &self.suppression_comments
+    }
+
+    /// Every lint that the file switches off, in source order.
+    pub fn with_lint_suppressions(mut self, found: Vec<LintSuppression>) -> Self {
+        self.lint_suppressions = found;
+        self
+    }
+
+    pub fn lint_suppressions(&self) -> &[LintSuppression] {
+        &self.lint_suppressions
+    }
+
+    /// The skipped tests in test code, in source order; after [`with_test_ranges`](Self::with_test_ranges), which tells
+    /// where test code is.
+    pub fn with_skipped_tests(mut self, found: Vec<SkippedTest>) -> Self {
+        let in_test_code = found
+            .into_iter()
+            .filter(|skipped| self.is_test_line(skipped.line));
+        self.skipped_tests = in_test_code.collect();
+        self
+    }
+
+    pub fn skipped_tests(&self) -> &[SkippedTest] {
+        &self.skipped_tests
     }
 
     /// The index of the file at `path` in `files`, which must be sorted by path (as loaded).
@@ -131,6 +172,13 @@ impl AnalyzedFile {
             UnitKind::Function => &[],
         };
         CodeRegion::new(unit.bytes.clone(), nested.chain(tests.iter().cloned()))
+    }
+
+    /// Whether the two have the same text apart from line ends: Git stores many files with other line ends than those of
+    /// the working tree.
+    pub fn has_same_text(&self, other: &AnalyzedFile) -> bool {
+        let (one, two) = (self.parsed.source(), other.parsed.source());
+        one == two || one.lines().eq(two.lines())
     }
 
     /// The whole file without its test code.

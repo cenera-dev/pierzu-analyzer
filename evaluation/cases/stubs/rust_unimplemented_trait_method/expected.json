@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new disk store implements the trait with unimplemented!() bodies.",
+  "expected": [
+    {
+      "file": "src/store.rs",
+      "first_line": 30,
+      "last_line": 31
+    }
+  ]
+}

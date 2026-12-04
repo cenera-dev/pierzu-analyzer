@@ -1,0 +1,5 @@
+{
+  "check": "stubs",
+  "description": "unreachable!() after a full validation is not a stub.",
+  "expected": []
+}

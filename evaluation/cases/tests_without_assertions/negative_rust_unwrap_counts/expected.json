@@ -1,0 +1,5 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test that unwraps the result fails on None.",
+  "expected": []
+}

@@ -1,7 +1,12 @@
-use crate::{Language, language_for_path, project_root};
+use crate::blanked_forms::parse_around_unreadable_forms;
+use crate::ignored_text::parse_ignoring;
+use crate::limits::{Deadline, depth, read_within};
+use crate::{
+    IgnoredMacros, Language, Limit, Limits, ProjectMacros, language_for_path, project_root,
+};
 use pierzu_core::ParsedFile;
 use std::path::{Path, PathBuf};
-use tree_sitter::Parser;
+use tree_sitter::{ParseOptions, Parser};
 
 /// Errors carry their cause in the message (`"<path>: cannot read file: <io error>"`), so printing one error is
 /// enough. The cause is not also exposed as `source()`, which would make error-chain printers show it twice.
@@ -21,10 +26,27 @@ pub enum ParseError {
     },
     #[error("{}: the parser returned no tree", path.display())]
     NoTree { path: PathBuf },
+    #[error("{}: {limit}, not analyzed", path.display())]
+    OverLimit { path: PathBuf, limit: Limit },
+}
+
+/// What the project's configuration changes in how its files are read.
+#[derive(Debug, Clone, Default)]
+pub struct ParseSettings {
+    pub ignored_macros: IgnoredMacros,
+    pub limits: Limits,
+}
+
+impl ParseSettings {
+    /// `ignored_macros` and the export macros that `macros` defines and uses.
+    pub fn ignored_macros_with_exports_of(&self, macros: &ProjectMacros) -> IgnoredMacros {
+        let found = macros.export_macros(&self.ignored_macros);
+        self.ignored_macros.with_found(found)
+    }
 }
 
 /// Reads and parses `path` with the language its extension selects; unit names come from the language's
-/// [`Language::name_path`], so they don't depend on how `path` was written.
+/// [`Language::name_path`], so they don't depend on how `path` was written. Uses the default settings.
 pub fn parse_file(path: &Path) -> Result<ParsedFile, ParseError> {
     let language = language_for_path(path).ok_or_else(|| ParseError::Unsupported {
         path: path.to_path_buf(),
@@ -34,23 +56,49 @@ pub fn parse_file(path: &Path) -> Result<ParsedFile, ParseError> {
 }
 
 /// Reads `path` as text whatever its encoding: byte-order marks are honoured and invalid UTF-8 is read as
-/// Latin-1.
+/// Latin-1. A file over the default size limit is not read.
 pub fn read_source(path: &Path) -> Result<String, ParseError> {
-    let bytes = std::fs::read(path).map_err(|cause| ParseError::Read {
+    read_source_shown_as(path, path, &Limits::default())
+}
+
+/// [`read_source`] with `limits`; a file over the size limit is named `shown`.
+pub(crate) fn read_source_shown_as(
+    path: &Path,
+    shown: &Path,
+    limits: &Limits,
+) -> Result<String, ParseError> {
+    let largest = limits.largest_file_bytes;
+    let bytes = read_within(path, largest).map_err(|cause| ParseError::Read {
         path: path.to_path_buf(),
         cause,
     })?;
-    Ok(decode(bytes))
+    let too_large = || ParseError::OverLimit {
+        path: shown.to_path_buf(),
+        limit: Limit::Size(largest),
+    };
+    bytes.map(decode).ok_or_else(too_large)
 }
 
-/// Parses `source` as `language`. Code the parser cannot read still gives a tree: see
-/// [`ParsedFile::has_parse_errors`]. Nothing is read from disk, so unit names are built from the file name only
-/// unless the caller sets [`ParsedFile::with_name_path`].
+/// [`parse_source_with`] the default settings, not the project's.
 pub fn parse_source(
     language: &dyn Language,
     path: PathBuf,
     source: String,
 ) -> Result<ParsedFile, ParseError> {
+    parse_source_with(language, path, source, &ParseSettings::default())
+}
+
+/// Parses `source` as `language`. Code the parser cannot read still gives a tree: see
+/// [`ParsedFile::has_parse_errors`]. Nothing is read from disk, so unit names are built from the file name only
+/// unless the caller sets [`ParsedFile::with_name_path`]. A tree nested deeper than the limit is checked before any walk
+/// of Pierzu reads it.
+pub fn parse_source_with(
+    language: &dyn Language,
+    path: PathBuf,
+    source: String,
+    settings: &ParseSettings,
+) -> Result<ParsedFile, ParseError> {
+    let ignored = language.ignored_text(&source, settings);
     let mut parser = Parser::new();
     parser
         .set_language(&language.grammar())
@@ -58,12 +106,63 @@ pub fn parse_source(
             language: language.name(),
             cause,
         })?;
-    let Some(tree) = parser.parse(&source, None) else {
-        return Err(ParseError::NoTree { path });
+    let limits = settings.limits;
+    let deadline = Deadline::after(limits.longest_parse);
+    let over = |limit| ParseError::OverLimit {
+        path: path.clone(),
+        limit,
     };
-    let file = ParsedFile::new(path, language.name(), source, tree);
-    let accepted = language.accepted_errors(&file);
-    Ok(file.with_accepted_errors(accepted))
+    let mut parse = |source: String| {
+        let mut stop = deadline.stop();
+        let options = ParseOptions::new().progress_callback(&mut stop);
+        let mut text = |at: usize, _| source.as_bytes().get(at..).unwrap_or_default();
+        let Some(tree) = parser.parse_with_options(&mut text, None, Some(options)) else {
+            // A stopped parser would go on with the old text at its next parse.
+            parser.reset();
+            return Err(match deadline.has_passed() {
+                true => over(Limit::ParseTime(limits.longest_parse)),
+                false => ParseError::NoTree { path: path.clone() },
+            });
+        };
+        if depth(tree.root_node()) > limits.deepest_nesting {
+            return Err(over(Limit::Nesting(limits.deepest_nesting)));
+        }
+        let file = ParsedFile::new(path.clone(), language.name(), source, tree);
+        let accepted = language.accepted_errors(&file);
+        Ok(file.with_accepted_errors(accepted))
+    };
+    let file = if ignored.is_empty() {
+        parse(source)?
+    } else {
+        parse_ignoring(language, &source, ignored, &mut parse)?
+    };
+    let file = parse_around_unreadable_forms(language, file, parse)?;
+    let swallowed = language.swallowed_lines(&file);
+    Ok(file.with_swallowed_lines(swallowed))
+}
+
+/// For the tests of walks that must not depend on the nesting limit to keep the stack safe, and of the time that reading
+/// takes, which have budgets of their own.
+#[cfg(test)]
+pub(crate) fn parse_without_limits(
+    language: &dyn Language,
+    path: &str,
+    source: String,
+) -> ParsedFile {
+    let settings = ParseSettings {
+        limits: without_limits(),
+        ..ParseSettings::default()
+    };
+    parse_source_with(language, path.into(), source, &settings).unwrap()
+}
+
+#[cfg(test)]
+pub(crate) fn without_limits() -> Limits {
+    Limits {
+        largest_file_bytes: u64::MAX,
+        deepest_nesting: usize::MAX,
+        longest_parse: std::time::Duration::MAX,
+    }
 }
 
 /// Turns a file's bytes into text, so every file is analyzed instead of skipped:
@@ -71,7 +170,7 @@ pub fn parse_source(
 /// - a UTF-8 byte-order mark is dropped;
 /// - bytes that are not valid UTF-8 (often Latin-1 or Windows-1252 in older C++) are read as Latin-1, one
 ///   character per byte, so every line keeps its characters.
-fn decode(mut bytes: Vec<u8>) -> String {
+pub(crate) fn decode(mut bytes: Vec<u8>) -> String {
     match bytes.as_slice() {
         [0xFF, 0xFE, rest @ ..] => decode_utf16(rest, u16::from_le_bytes),
         [0xFE, 0xFF, rest @ ..] => decode_utf16(rest, u16::from_be_bytes),
@@ -152,6 +251,75 @@ mod tests {
         let message = error.to_string();
         let cause = message.strip_prefix("does-not-exist.rs: cannot read file: ");
         assert!(cause.is_some_and(|cause| !cause.is_empty()), "{message}");
+    }
+
+    fn with_limits(limits: Limits) -> ParseSettings {
+        ParseSettings {
+            limits,
+            ..ParseSettings::default()
+        }
+    }
+
+    fn over_limit(result: Result<ParsedFile, ParseError>) -> String {
+        match result {
+            Err(error @ ParseError::OverLimit { .. }) => error.to_string(),
+            other => panic!("not over a limit: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_file_larger_than_the_limit_is_not_read_and_is_named_as_shown() {
+        let path = std::env::temp_dir().join(format!("pierzu-size-{}.rs", std::process::id()));
+        std::fs::write(&path, "fn main() {}\n").unwrap();
+        let limits = |largest_file_bytes| Limits {
+            largest_file_bytes,
+            ..Limits::default()
+        };
+        let read = |largest| read_source_shown_as(&path, Path::new("src/a.rs"), &limits(largest));
+        assert_eq!(read(13).unwrap(), "fn main() {}\n");
+        let too_large = read(12).unwrap_err().to_string();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(too_large, "src/a.rs: larger than 12 bytes, not analyzed");
+    }
+
+    #[test]
+    fn a_tree_deeper_than_the_limit_is_not_analyzed() {
+        let source = "fn f() { ((1)) }";
+        let levels = depth(parse(&Rust, source).tree().root_node());
+        let at = |deepest_nesting| {
+            let limits = Limits {
+                deepest_nesting,
+                ..Limits::default()
+            };
+            parse_source_with(
+                &Rust,
+                "a.rs".into(),
+                source.to_owned(),
+                &with_limits(limits),
+            )
+        };
+        assert!(at(levels).is_ok());
+        assert_eq!(
+            over_limit(at(levels - 1)),
+            format!(
+                "a.rs: nested more than {} levels deep, not analyzed",
+                levels - 1
+            )
+        );
+    }
+
+    #[test]
+    fn a_parse_that_takes_longer_than_the_limit_is_stopped() {
+        let source = "int f(int a) { return a + 1; }\n".repeat(20_000);
+        let limits = Limits {
+            longest_parse: std::time::Duration::ZERO,
+            ..Limits::default()
+        };
+        let result = parse_source_with(&Cpp, "a.cpp".into(), source, &with_limits(limits));
+        assert_eq!(
+            over_limit(result),
+            "a.cpp: takes more than 0 s to parse, not analyzed"
+        );
     }
 
     #[test]

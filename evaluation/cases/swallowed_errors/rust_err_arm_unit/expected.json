@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A loop ignores a failed send with Err(..) => ().",
+  "expected": [
+    {
+      "file": "src/notify.rs",
+      "first_line": 11,
+      "last_line": 11
+    }
+  ]
+}

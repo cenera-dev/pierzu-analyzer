@@ -12,12 +12,20 @@ impl Metric for Stubs {
         "stubs"
     }
 
+    fn hint(&self) -> &'static str {
+        "Write the missing code, or remove the placeholder."
+    }
+
     fn version(&self) -> u32 {
         1
     }
 
     fn scope(&self) -> Scope {
         Scope::PerUnit
+    }
+
+    fn measures_around_errors(&self) -> bool {
+        true
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {

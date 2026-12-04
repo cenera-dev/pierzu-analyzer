@@ -1,0 +1,5 @@
+{
+  "check": "skipped_test",
+  "description": "A test that was already ignored is edited; nothing new is skipped.",
+  "expected": []
+}

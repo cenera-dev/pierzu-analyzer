@@ -9,9 +9,11 @@
   { "file": "positive/swallowed_errors_two_identical_discards.rs", "unit": "swallowed_errors_two_identical_discards::reset", "line": 7, "value": 1, "severity": "Warning" },
   { "file": "positive/swallowed_errors_two_identical_discards.rs", "unit": "swallowed_errors_two_identical_discards::reset", "line": 8, "value": 1, "severity": "Warning" },
   { "file": "positive/swallowed_errors_discard_inside_closure.rs", "unit": "swallowed_errors_discard_inside_closure::remove_all", "line": 7, "value": 1, "severity": "Warning" },
+  { "file": "positive/swallowed_errors_let_underscore_function_named_unwrap_err.rs", "unit": "swallowed_errors_let_underscore_function_named_unwrap_err::retry", "line": 10, "value": 1, "severity": "Warning" },
 
   { "file": "positive/swallowed_errors_catch_all_empty.cpp", "unit": "store::save", "line": 10, "value": 1, "severity": "Warning" },
   { "file": "positive/swallowed_errors_catch_typed_empty.cpp", "unit": "Parser::parse_or_zero", "line": 11, "value": 1, "severity": "Warning" },
   { "file": "positive/swallowed_errors_catch_in_lambda.cpp", "unit": "jobs::run_all", "line": 11, "value": 1, "severity": "Warning" },
-  { "file": "positive/swallowed_errors_void_cast_call.cpp", "unit": "io::File::close", "line": 13, "value": 1, "severity": "Info" }
+  { "file": "positive/swallowed_errors_void_cast_call.cpp", "unit": "io::File::close", "line": 13, "value": 1, "severity": "Info" },
+  { "file": "positive/swallowed_errors_void_cast_next_to_an_ignored_macro.cpp", "unit": "drain", "line": 6, "value": 1, "severity": "Info" }
 ]

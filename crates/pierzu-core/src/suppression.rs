@@ -1,7 +1,7 @@
 //! Inline suppressions: a `// pierzu-ignore <metric>[,<metric>]: <reason>` comment silences those metrics on the code
 //! right below it.
 
-use crate::engine::{PARSE_ERROR_VERSION, sort_findings};
+use crate::engine::sort_findings;
 use crate::{
     AnalyzedFile, Finding, FindingBasics, Location, Occurrence, PARSE_ERROR, Severity, Unit,
     UnitKind,
@@ -10,14 +10,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
 /// Reported for a `pierzu-ignore` comment that suppresses nothing or names an unknown metric.
-pub const BAD_SUPPRESSION: &str = "suppression_problem";
-pub const BAD_SUPPRESSION_VERSION: u32 = 2;
+const BAD_SUPPRESSION: &str = "suppression_problem";
+const BAD_SUPPRESSION_VERSION: u32 = 2;
+const MISTAKE_HINT: &str = "Correct the `pierzu-ignore` comment: give a metric name and a reason.";
+const UNUSED_HINT: &str = "Remove the comment, or move it to the finding it is for.";
 
-/// The findings Pierzu reports itself rather than through a metric, with their versions.
-pub const BUILT_IN_METRICS: [(&str, u32); 2] = [
-    (PARSE_ERROR, PARSE_ERROR_VERSION),
-    (BAD_SUPPRESSION, BAD_SUPPRESSION_VERSION),
-];
+/// The findings Pierzu reports itself rather than through a metric.
+pub const BUILT_IN_METRICS: [&str; 2] = [PARSE_ERROR, BAD_SUPPRESSION];
 
 /// What a suppression comment starts with.
 pub const SUPPRESSION_MARKER: &str = "pierzu-ignore";
@@ -110,19 +109,14 @@ pub struct MetricIds {
 }
 
 impl MetricIds {
-    pub fn is_enabled(&self, id: &str) -> bool {
-        self.enabled.contains(id)
-    }
-
     /// `known` and `enabled` metric IDs; the built-in findings are both.
     pub fn new(
         known: impl IntoIterator<Item = &'static str>,
         enabled: impl IntoIterator<Item = &'static str>,
     ) -> Self {
-        let built_in = BUILT_IN_METRICS.map(|(id, _)| id);
         Self {
-            known: known.into_iter().chain(built_in).collect(),
-            enabled: enabled.into_iter().chain(built_in).collect(),
+            known: known.into_iter().chain(BUILT_IN_METRICS).collect(),
+            enabled: enabled.into_iter().chain(BUILT_IN_METRICS).collect(),
         }
     }
 
@@ -204,6 +198,7 @@ struct Problem {
     key: String,
     severity: Severity,
     message: String,
+    hint: &'static str,
 }
 
 impl Problem {
@@ -239,6 +234,7 @@ impl Problem {
                 "suppresses nothing: no {} finding on the code below",
                 enabled.join(", ")
             ),
+            hint: UNUSED_HINT,
         })
     }
 
@@ -248,14 +244,27 @@ impl Problem {
             key: comment.text.clone(),
             severity: Severity::Warning,
             message,
+            hint: MISTAKE_HINT,
         }
     }
+}
+
+/// The finding it suppresses may be in the code that was not measured, which can start on the line above.
+fn covers_unreadable_code(file: &AnalyzedFile, comment: &SuppressionComment) -> bool {
+    let end = comment
+        .code_lines
+        .as_ref()
+        .map_or(comment.line, |code| *code.end());
+    let parsed = file.parsed();
+    parsed.has_unreadable_lines(&(comment.line - 1..=end))
+        || parsed.has_swallowed_lines(&(comment.line..=end))
 }
 
 /// A `suppression_problem` for each problem suppression of `file`; `used` says which covered a finding.
 fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool]) -> Vec<Finding> {
     let mut per_unit: BTreeMap<&str, (&Unit, Vec<Problem>)> = BTreeMap::new();
     for (comment, &used) in file.suppression_comments().iter().zip(used) {
+        let used = used || covers_unreadable_code(file, comment);
         let Some(problem) = Problem::of(comment, metrics, used) else {
             continue;
         };
@@ -275,16 +284,19 @@ fn problem_suppressions(file: &AnalyzedFile, metrics: &MetricIds, used: &[bool])
                 line: problem.line,
                 ..file.location(unit)
             };
-            findings.push(Finding::presence(
-                FindingBasics {
-                    metric: BAD_SUPPRESSION,
-                    metric_version: BAD_SUPPRESSION_VERSION,
-                    location,
-                    severity: problem.severity,
-                    message: problem.message,
-                },
-                occurrence,
-            ));
+            findings.push(
+                Finding::presence(
+                    FindingBasics {
+                        metric: BAD_SUPPRESSION,
+                        metric_version: BAD_SUPPRESSION_VERSION,
+                        location,
+                        severity: problem.severity,
+                        message: problem.message,
+                    },
+                    occurrence,
+                )
+                .with_hint(problem.hint),
+            );
         }
     }
     findings

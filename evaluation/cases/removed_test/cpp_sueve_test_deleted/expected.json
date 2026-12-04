@@ -1,0 +1,9 @@
+{
+  "check": "removed_test",
+  "description": "A sueve test is deleted while the queue changes.",
+  "expected": [
+    {
+      "file": "test/test_queue.cpp"
+    }
+  ]
+}

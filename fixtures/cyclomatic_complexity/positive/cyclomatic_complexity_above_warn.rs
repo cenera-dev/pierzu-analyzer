@@ -1,5 +1,5 @@
-// cyclomatic_complexity expected: Parser::next_token = 14 -> Warning (above warn 10, below error 20).
-// Counted: 1 base + 13 (match guards count, as do && / || inside them).
+// cyclomatic_complexity expected: Parser::next_token = 11 -> Warning (above warn 10, below error 20).
+// Counted: 1 base + 10. The match counts once; its guards count, as do && / || inside them.
 struct Parser {
     pos: usize,
     text: Vec<char>,
@@ -12,11 +12,12 @@ impl Parser {
             let c = self.text[self.pos];
             self.pos += 1;
             match c {
-                ' ' | '\t' => continue,                                  // first arm: +0
-                '#' if self.pos == 1 => return None,                     // +1 arm, +1 guard
-                'a'..='z' => return Some(c),                             // +1 arm
-                '0'..='9' if c != '0' || self.pos > 2 => return Some(c), // +1 arm, +1 guard, +1 ||
-                _ => {}                                                  // +1 arm
+                // +1 match
+                ' ' | '\t' => continue,
+                '#' if self.pos == 1 => return None,                     // +1 guard
+                'a'..='z' => return Some(c),
+                '0'..='9' if c != '0' || self.pos > 2 => return Some(c), // +1 guard, +1 ||
+                _ => {}
             }
             if c == '\n' && self.pos > 1 && self.pos < 80 {
                 // +1 if, +2 &&

@@ -1,0 +1,20 @@
+[
+  { "file": "positive/tests_without_assertions_rust_tests.rs", "unit": "tests_without_assertions_rust_tests", "line": 16, "value": 1, "severity": "Info" },
+  { "file": "positive/tests_without_assertions_rust_tests.rs", "unit": "tests_without_assertions_rust_tests", "line": 22, "value": 1, "severity": "Info" },
+  { "file": "positive/tests_without_assertions_rust_tests.rs", "unit": "tests_without_assertions_rust_tests", "line": 27, "value": 1, "severity": "Info" },
+  { "file": "positive/tests_without_assertions_rust_tests.rs", "unit": "tests_without_assertions_rust_tests", "line": 33, "value": 1, "severity": "Info" },
+  { "file": "positive/tests_without_assertions_rust_tests.rs", "unit": "tests_without_assertions_rust_tests", "line": 43, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_integration.rs", "unit": "tests_without_assertions_integration", "line": 7, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_google_test.cpp", "unit": "tests_without_assertions_google_test.cpp", "line": 12, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_google_test.cpp", "unit": "tests_without_assertions_google_test.cpp", "line": 17, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_google_test.cpp", "unit": "tests_without_assertions_google_test.cpp", "line": 21, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_google_test.cpp", "unit": "tests_without_assertions_google_test.cpp", "line": 25, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_catch2_and_boost.cpp", "unit": "tests_without_assertions_catch2_and_boost.cpp", "line": 14, "value": 1, "severity": "Info" },
+  { "file": "positive/tests/tests_without_assertions_catch2_and_boost.cpp", "unit": "tests_without_assertions_catch2_and_boost.cpp", "line": 21, "value": 1, "severity": "Info" },
+  { "file": "edge/tests_without_assertions_edge_rust_cases.rs", "unit": "tests_without_assertions_edge_rust_cases", "line": 27, "value": 1, "severity": "Info" },
+  { "file": "edge/tests_without_assertions_edge_rust_cases.rs", "unit": "tests_without_assertions_edge_rust_cases", "line": 40, "value": 1, "severity": "Info" },
+  { "file": "edge/tests_without_assertions_edge_rust_cases.rs", "unit": "tests_without_assertions_edge_rust_cases", "line": 55, "value": 1, "severity": "Info" },
+  { "file": "edge/tests/tests_without_assertions_edge_cpp_cases.cpp", "unit": "tests_without_assertions_edge_cpp_cases.cpp", "line": 19, "value": 1, "severity": "Info" },
+  { "file": "edge/tests/tests_without_assertions_edge_cpp_cases.cpp", "unit": "tests_without_assertions_edge_cpp_cases.cpp", "line": 30, "value": 1, "severity": "Info" },
+  { "file": "edge/tests/tests_without_assertions_edge_cpp_cases.cpp", "unit": "tests_without_assertions_edge_cpp_cases.cpp", "line": 38, "value": 1, "severity": "Info" }
+]

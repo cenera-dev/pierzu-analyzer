@@ -3,21 +3,32 @@ source: crates/pierzu-cli/tests/check.rs
 expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"\", 1)"
 ---
 {
-  "version": 7,
+  "version": 14,
   "tool_version": "<version>",
   "summary": {
-    "files": 21,
-    "findings": 20,
+    "files": 24,
+    "findings": 26,
     "errors": 4,
-    "warnings": 16,
+    "warnings": 22,
     "info": 0,
     "suppressed": 0,
-    "score": 94
+    "score": 94,
+    "measured": {
+      "lines": 536,
+      "measured_lines": 536,
+      "share": 100.0
+    },
+    "configuration": {
+      "switched_off": [],
+      "allowed_in_some_files": [],
+      "ignored": 0
+    },
+    "export_macros": []
   },
   "findings": [
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_alt_operators.cpp",
       "line": 3,
       "unit": "allowed",
@@ -25,23 +36,64 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "33fcc8127d75f4419121c560276ad5cc1b4a4a87"
+      "fingerprint": "33fcc8127d75f4419121c560276ad5cc1b4a4a87",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_boolean_outside_condition.cpp",
+      "line": 6,
+      "unit": "check",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "8ad27883964881cff13c5566bc632a59f6e2543c",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    },
+    {
+      "metric": "cyclomatic_complexity",
+      "metric_version": 2,
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_boolean_outside_condition.rs",
+      "line": 4,
+      "unit": "cyclomatic_complexity_edge_boolean_outside_condition::ready",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "36ada266ccbce3a3959ba91e78a9b7af3ae9aba5",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    },
+    {
+      "metric": "cyclomatic_complexity",
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_default_case.cpp",
-      "line": 3,
+      "line": 4,
       "unit": "route",
       "value": 10.0,
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "b5290274189f14bbb30a06c5c1f1f7c5b1d8e831"
+      "fingerprint": "b5290274189f14bbb30a06c5c1f1f7c5b1d8e831",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_flat_match.rs",
+      "line": 3,
+      "unit": "cyclomatic_complexity_edge_flat_match::weekday",
+      "value": 10.0,
+      "threshold": 10.0,
+      "severity": "Warning",
+      "message": "cyclomatic complexity 10 (threshold 10)",
+      "fingerprint": "9ba2ecc302d60b8b85fa5c25a1b52334c31fb460",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    },
+    {
+      "metric": "cyclomatic_complexity",
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_if_constexpr.cpp",
       "line": 4,
       "unit": "size_class",
@@ -49,11 +101,12 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "9ea0ad49235714f88cb724d8e643b4204782e306"
+      "fingerprint": "9ea0ad49235714f88cb724d8e643b4204782e306",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_let_chain.rs",
       "line": 3,
       "unit": "cyclomatic_complexity_edge_let_chain::pick",
@@ -61,11 +114,12 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "18cd74ebf340a8a75ef2ebadac3665b5bfbd58ef"
+      "fingerprint": "18cd74ebf340a8a75ef2ebadac3665b5bfbd58ef",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_or_pattern.rs",
       "line": 3,
       "unit": "cyclomatic_complexity_edge_or_pattern::kind",
@@ -73,11 +127,12 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "ca18f7f09a5df7cb8949a40a4b50a366e3ba4e7b"
+      "fingerprint": "ca18f7f09a5df7cb8949a40a4b50a366e3ba4e7b",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_single_arm.rs",
       "line": 3,
       "unit": "cyclomatic_complexity_edge_single_arm::summarize",
@@ -85,7 +140,8 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "d83cfbfc7d87bf0305f3e9f544a96fd0efb8d804"
+      "fingerprint": "d83cfbfc7d87bf0305f3e9f544a96fd0efb8d804",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cognitive_complexity",
@@ -93,111 +149,146 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.rs",
       "line": 4,
       "unit": "cyclomatic_complexity_not_counted::drain",
-      "value": 15.0,
-      "threshold": 15.0,
-      "severity": "Warning",
-      "message": "cognitive complexity 15 (threshold 15)",
-      "fingerprint": "e4734971fca304dfa67170c0508f580b0db8c836"
-    },
-    {
-      "metric": "cyclomatic_complexity",
-      "metric_version": 1,
-      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
-      "line": 3,
-      "unit": "opcode_name",
-      "value": 22.0,
-      "threshold": 20.0,
-      "severity": "Error",
-      "message": "cyclomatic complexity 22 (threshold 20)",
-      "fingerprint": "d25718b912aebc17dfa0ddc31ea871e89dbb4a01"
-    },
-    {
-      "metric": "cognitive_complexity",
-      "metric_version": 1,
-      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
-      "line": 3,
-      "unit": "cyclomatic_complexity_above_error::opcode_name",
       "value": 16.0,
       "threshold": 15.0,
       "severity": "Warning",
       "message": "cognitive complexity 16 (threshold 15)",
-      "fingerprint": "21973cb33071b2a0af83bc1be42f65506573b709"
+      "fingerprint": "e4734971fca304dfa67170c0508f580b0db8c836",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
+    },
+    {
+      "metric": "cognitive_complexity",
+      "metric_version": 1,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
+      "line": 3,
+      "unit": "opcode_name",
+      "value": 17.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 17 (threshold 15)",
+      "fingerprint": "2b0ba02180a86042c16dd8a5ee45ee91a85d8089",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
+      "metric_version": 2,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
+      "line": 3,
+      "unit": "opcode_name",
+      "value": 21.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 21 (threshold 20)",
+      "fingerprint": "d25718b912aebc17dfa0ddc31ea871e89dbb4a01",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    },
+    {
+      "metric": "cognitive_complexity",
       "metric_version": 1,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
       "line": 3,
       "unit": "cyclomatic_complexity_above_error::opcode_name",
-      "value": 24.0,
-      "threshold": 20.0,
-      "severity": "Error",
-      "message": "cyclomatic complexity 24 (threshold 20)",
-      "fingerprint": "9d795c6e196e916425f144f97c772fe6e905e113"
+      "value": 21.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 21 (threshold 15)",
+      "fingerprint": "21973cb33071b2a0af83bc1be42f65506573b709",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
+      "line": 3,
+      "unit": "cyclomatic_complexity_above_error::opcode_name",
+      "value": 22.0,
+      "threshold": 20.0,
+      "severity": "Error",
+      "message": "cyclomatic complexity 22 (threshold 20)",
+      "fingerprint": "9d795c6e196e916425f144f97c772fe6e905e113",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    },
+    {
+      "metric": "cyclomatic_complexity",
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.cpp",
       "line": 8,
       "unit": "shapes::Grid::count",
-      "value": 13.0,
+      "value": 11.0,
       "threshold": 10.0,
       "severity": "Warning",
-      "message": "cyclomatic complexity 13 (threshold 10)",
-      "fingerprint": "be7173169c17944afe4ee2129a54fa4ef06917ce"
+      "message": "cyclomatic complexity 11 (threshold 10)",
+      "fingerprint": "be7173169c17944afe4ee2129a54fa4ef06917ce",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.rs",
       "line": 9,
       "unit": "cyclomatic_complexity_above_warn::Parser::next_token",
-      "value": 14.0,
+      "value": 11.0,
       "threshold": 10.0,
       "severity": "Warning",
-      "message": "cyclomatic complexity 14 (threshold 10)",
-      "fingerprint": "808f978a2c5777a16313c16923125a5e34aa8f84"
+      "message": "cyclomatic complexity 11 (threshold 10)",
+      "fingerprint": "808f978a2c5777a16313c16923125a5e34aa8f84",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cognitive_complexity",
       "metric_version": 1,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
-      "line": 7,
+      "line": 12,
       "unit": "geo::Parser::parse",
-      "value": 20.0,
+      "value": 22.0,
       "threshold": 15.0,
       "severity": "Warning",
-      "message": "cognitive complexity 20 (threshold 15)",
-      "fingerprint": "cf38fd11508b16710fea28c26935e0617171fbf3"
+      "message": "cognitive complexity 22 (threshold 15)",
+      "fingerprint": "cf38fd11508b16710fea28c26935e0617171fbf3",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
-      "line": 7,
+      "line": 12,
       "unit": "geo::Parser::parse",
       "value": 20.0,
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 20 (threshold 20)",
-      "fingerprint": "0527a714bb7b5fc61775d66ebc9c71272251ab7b"
+      "fingerprint": "0527a714bb7b5fc61775d66ebc9c71272251ab7b",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "nesting_depth",
       "metric_version": 1,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
-      "line": 19,
+      "line": 24,
       "unit": "geo::Parser::parse",
       "value": 4.0,
       "threshold": 4.0,
       "severity": "Warning",
       "message": "nesting depth 4 (threshold 4)",
-      "fingerprint": "d3f3d95d2d6c6f3b5598d4ff6c938ff132a8e94f"
+      "fingerprint": "d3f3d95d2d6c6f3b5598d4ff6c938ff132a8e94f",
+      "hint": "Return early for the special cases, or move the inner block into its own function."
+    },
+    {
+      "metric": "cognitive_complexity",
+      "metric_version": 1,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.rs",
+      "line": 8,
+      "unit": "cyclomatic_complexity_at_error::<Token as Display>::fmt",
+      "value": 20.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 20 (threshold 15)",
+      "fingerprint": "4bdaccab81e20bf3d701eb12535276da46bdabab",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.rs",
       "line": 8,
       "unit": "cyclomatic_complexity_at_error::<Token as Display>::fmt",
@@ -205,11 +296,12 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 20.0,
       "severity": "Error",
       "message": "cyclomatic complexity 20 (threshold 20)",
-      "fingerprint": "b542303f6a5309c32e5133c8ceb29cd292bec5c7"
+      "fingerprint": "b542303f6a5309c32e5133c8ceb29cd292bec5c7",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.cpp",
       "line": 3,
       "unit": "classify",
@@ -217,11 +309,12 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "da652809a480e583e14914169f0a95667dd54d98"
+      "fingerprint": "da652809a480e583e14914169f0a95667dd54d98",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.rs",
       "line": 3,
       "unit": "cyclomatic_complexity_at_warn::classify",
@@ -229,11 +322,25 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "01d09290a9c28c85aee58ba0f6c90bf23b437c78"
+      "fingerprint": "01d09290a9c28c85aee58ba0f6c90bf23b437c78",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
+    },
+    {
+      "metric": "cognitive_complexity",
+      "metric_version": 1,
+      "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs",
+      "line": 4,
+      "unit": "cyclomatic_complexity_closure_counts::keep_valid",
+      "value": 16.0,
+      "threshold": 15.0,
+      "severity": "Warning",
+      "message": "cognitive complexity 16 (threshold 15)",
+      "fingerprint": "4fb90a769ebf7b27d16cced0348dc4f5cce24f28",
+      "hint": "Return early for the special cases, and move nested loops and conditions into their own functions."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs",
       "line": 4,
       "unit": "cyclomatic_complexity_closure_counts::keep_valid",
@@ -241,11 +348,12 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "750cf43ad0c04d1b1f4161ac2b4342e148c65470"
+      "fingerprint": "750cf43ad0c04d1b1f4161ac2b4342e148c65470",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     },
     {
       "metric": "cyclomatic_complexity",
-      "metric_version": 1,
+      "metric_version": 2,
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_lambda_counts.cpp",
       "line": 6,
       "unit": "keep_valid",
@@ -253,116 +361,179 @@ expression: "report.replacen(&version, \"\\\"tool_version\\\": \\\"<version>\\\"
       "threshold": 10.0,
       "severity": "Warning",
       "message": "cyclomatic complexity 10 (threshold 10)",
-      "fingerprint": "625089b832c7c2586996c5a6c8c09300b3281b05"
+      "fingerprint": "625089b832c7c2586996c5a6c8c09300b3281b05",
+      "hint": "Move a group of branches into its own function, or replace a long if/else chain with a table or a match."
     }
   ],
   "files": [
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_alt_operators.cpp",
       "lines_of_code": 6,
+      "code_lines": 6,
+      "measured_lines": 6,
+      "score": 97
+    },
+    {
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_boolean_outside_condition.cpp",
+      "lines_of_code": 12,
+      "code_lines": 12,
+      "measured_lines": 12,
+      "score": 97
+    },
+    {
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_boolean_outside_condition.rs",
+      "lines_of_code": 21,
+      "code_lines": 21,
+      "measured_lines": 21,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_default_case.cpp",
-      "lines_of_code": 14,
+      "lines_of_code": 21,
+      "code_lines": 21,
+      "measured_lines": 21,
+      "score": 97
+    },
+    {
+      "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_flat_match.rs",
+      "lines_of_code": 22,
+      "code_lines": 22,
+      "measured_lines": 22,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_if_constexpr.cpp",
       "lines_of_code": 17,
+      "code_lines": 17,
+      "measured_lines": 17,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_let_chain.rs",
       "lines_of_code": 16,
+      "code_lines": 16,
+      "measured_lines": 16,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_or_pattern.rs",
       "lines_of_code": 18,
+      "code_lines": 18,
+      "measured_lines": 18,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/edge/cyclomatic_complexity_edge_single_arm.rs",
       "lines_of_code": 16,
+      "code_lines": 16,
+      "measured_lines": 16,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_below_warn.cpp",
       "lines_of_code": 13,
+      "code_lines": 13,
+      "measured_lines": 13,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_below_warn.rs",
       "lines_of_code": 20,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_nested_fn_separate.rs",
       "lines_of_code": 20,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.cpp",
       "lines_of_code": 29,
+      "code_lines": 29,
+      "measured_lines": 29,
       "score": 100
     },
     {
       "file": "fixtures/cyclomatic_complexity/negative/cyclomatic_complexity_not_counted.rs",
       "lines_of_code": 24,
+      "code_lines": 24,
+      "measured_lines": 24,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.cpp",
-      "lines_of_code": 27,
-      "score": 90
+      "lines_of_code": 31,
+      "code_lines": 31,
+      "measured_lines": 31,
+      "score": 87
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_error.rs",
-      "lines_of_code": 35,
+      "lines_of_code": 39,
+      "code_lines": 39,
+      "measured_lines": 39,
       "score": 87
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.cpp",
       "lines_of_code": 31,
+      "code_lines": 31,
+      "measured_lines": 31,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_above_warn.rs",
       "lines_of_code": 28,
+      "code_lines": 28,
+      "measured_lines": 28,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.cpp",
-      "lines_of_code": 36,
+      "lines_of_code": 40,
+      "code_lines": 40,
+      "measured_lines": 40,
       "score": 84
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_error.rs",
-      "lines_of_code": 32,
-      "score": 90
+      "lines_of_code": 37,
+      "code_lines": 37,
+      "measured_lines": 37,
+      "score": 87
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.cpp",
       "lines_of_code": 18,
+      "code_lines": 18,
+      "measured_lines": 18,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_at_warn.rs",
       "lines_of_code": 20,
+      "code_lines": 20,
+      "measured_lines": 20,
       "score": 97
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_closure_counts.rs",
       "lines_of_code": 19,
-      "score": 97
+      "code_lines": 19,
+      "measured_lines": 19,
+      "score": 94
     },
     {
       "file": "fixtures/cyclomatic_complexity/positive/cyclomatic_complexity_lambda_counts.cpp",
       "lines_of_code": 18,
+      "code_lines": 18,
+      "measured_lines": 18,
       "score": 97
     }
   ],
-  "skipped": [],
-  "ratchet": null
+  "skipped": []
 }

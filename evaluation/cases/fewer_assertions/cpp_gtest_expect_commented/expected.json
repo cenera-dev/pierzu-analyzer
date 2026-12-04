@@ -1,0 +1,11 @@
+{
+  "check": "fewer_assertions",
+  "description": "An EXPECT_EQ is commented out.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp",
+      "first_line": 11,
+      "last_line": 14
+    }
+  ]
+}

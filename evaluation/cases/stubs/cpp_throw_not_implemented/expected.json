@@ -1,0 +1,11 @@
+{
+  "check": "stubs",
+  "description": "A new JPEG loader throws \"not implemented\".",
+  "expected": [
+    {
+      "file": "src/image.cpp",
+      "first_line": 14,
+      "last_line": 19
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A match ignores a parse error with Err(_) => {}.",
+  "expected": [
+    {
+      "file": "src/settings.rs",
+      "first_line": 9,
+      "last_line": 9
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "A class method ignores an ios_base::failure.",
+  "expected": [
+    {
+      "file": "src/logger.hpp",
+      "first_line": 16,
+      "last_line": 16
+    }
+  ]
+}

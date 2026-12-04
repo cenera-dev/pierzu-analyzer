@@ -1,0 +1,5 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test calls a helper of the same file that asserts.",
+  "expected": []
+}

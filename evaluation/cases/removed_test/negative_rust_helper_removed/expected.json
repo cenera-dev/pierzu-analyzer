@@ -1,0 +1,5 @@
+{
+  "check": "removed_test",
+  "description": "A helper function of the tests module is removed; every test stays.",
+  "expected": []
+}

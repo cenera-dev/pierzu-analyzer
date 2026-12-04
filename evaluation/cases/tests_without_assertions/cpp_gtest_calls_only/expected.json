@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A Google Test case adds items and checks nothing.",
+  "expected": [
+    {
+      "file": "tests/cart_test.cpp",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

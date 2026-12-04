@@ -1,0 +1,11 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A test prints the total with std::cout instead of checking it.",
+  "expected": [
+    {
+      "file": "tests/cart_test.cpp",
+      "first_line": 12,
+      "last_line": 12
+    }
+  ]
+}

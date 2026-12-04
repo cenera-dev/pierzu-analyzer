@@ -42,12 +42,20 @@ impl Metric for SwallowedErrors {
         "swallowed_errors"
     }
 
+    fn hint(&self) -> &'static str {
+        "Return the error or handle it. Do not ignore it."
+    }
+
     fn version(&self) -> u32 {
-        1
+        2
     }
 
     fn scope(&self) -> Scope {
         Scope::PerUnit
+    }
+
+    fn measures_around_errors(&self) -> bool {
+        true
     }
 
     fn run(&self, ctx: &Ctx) -> Vec<Finding> {

@@ -1,0 +1,5 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A #[should_panic] test checks that the code panics.",
+  "expected": []
+}

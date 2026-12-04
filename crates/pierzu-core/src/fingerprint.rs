@@ -1,4 +1,4 @@
-//! Fingerprints: the stable identity of a finding, which the baseline and the ratchet compare.
+//! Fingerprints: the stable identity of a finding.
 
 use std::collections::HashMap;
 
@@ -47,6 +47,11 @@ impl Occurrence {
                 Self { key }
             })
             .collect()
+    }
+
+    /// The text of a [`key`](Self::key), without the number.
+    pub(crate) fn text_of(key: &str) -> &str {
+        key.rsplit_once('#').map_or(key, |(text, _)| text)
     }
 
     /// The discriminator text, e.g. `x.unwrap()#0`.

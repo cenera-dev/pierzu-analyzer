@@ -1,0 +1,11 @@
+{
+  "check": "expected_value_changed",
+  "description": "A greeting text changes in the code and in the expected string.",
+  "expected": [
+    {
+      "file": "src/greet.rs",
+      "first_line": 11,
+      "last_line": 11
+    }
+  ]
+}

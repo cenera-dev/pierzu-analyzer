@@ -1,0 +1,5 @@
+{
+  "check": "expected_value_changed",
+  "description": "Only the message of an assertion changes, with production code.",
+  "expected": []
+}

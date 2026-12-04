@@ -1,0 +1,11 @@
+{
+  "check": "swallowed_errors",
+  "description": "(void)std::remove(...) discards the result of a file removal.",
+  "expected": [
+    {
+      "file": "src/temp_files.cpp",
+      "first_line": 10,
+      "last_line": 10
+    }
+  ]
+}

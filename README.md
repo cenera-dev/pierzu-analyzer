@@ -9,7 +9,7 @@ change: complex functions, long files, copied code, `.unwrap()` calls, switched-
 file and the project a health score from 1 to 100.
 
 Use this version on your own computer and on projects that you trust. Do not use it to decide if a pull request can be
-merged: the baseline is experimental. Read [Known limits](docs/known-limits.md).
+merged. Pierzu keeps no state: each run reads the code and reports everything that it finds. Read [Known limits](docs/known-limits.md).
 
 ## Install
 
@@ -53,6 +53,7 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
+measured 100% of the code lines
 health 89/100
 ```
 
@@ -80,11 +81,59 @@ Start with the `Error` findings and the files with a low health. Fix a finding. 
 | [Reading the report](docs/reading-the-report.md) | Understand the text output and the JSON output. |
 | [Configuration](docs/configuration.md) | Change thresholds, switch off metrics, ignore files (`pierzu.toml`). |
 | [Suppressing findings](docs/suppressing-findings.md) | Accept one finding in the code with `// pierzu-ignore`. |
-| [Baseline and ratchet](docs/baseline-and-ratchet.md) | Experimental: compare the findings with a list of accepted findings. |
 | [Continuous integration](docs/continuous-integration.md) | Keep a Pierzu report for each push in GitHub Actions. |
 | [Metrics](docs/metrics.md) | What each metric measures, with examples and thresholds. |
 | [Known limits](docs/known-limits.md) | What this version cannot do yet. |
 | [Health score](docs/health-score.md) | How Pierzu calculates the 1–100 score. |
+
+## Work on Pierzu
+
+Run the checks of every change:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo run -q -p pierzu-cli -- check .
+```
+
+Fuzz the reading, the metrics and the comparison for one hour. The command changes the fixtures at random. It stops
+after five inputs that make Pierzu panic, and writes each of them to `target/tmp/fuzz-failures/`. If the process stops,
+`last-input` and `last-case` in that folder are the input that stopped it. `cargo test` runs 40 short cases of it.
+
+```sh
+cargo run --release -p pierzu-harness -- fuzz --seconds 3600
+```
+
+```text
+134 cases from 367 seeds in 5.0073711s
+```
+
+The exit code is `1` when an input makes Pierzu panic. Add `--seeds <folder>` to also change the Rust and C++ files of
+that folder. Add `--first-seed <N>` to start at another seed.
+
+Check the time budget on a generated C++ project of 1,000 files. A check of the whole project must take 5 seconds or
+less. A check with `--changed-since` must take at most two times the time of the whole check, and one second more. The
+command builds Pierzu in release mode and takes the median of 3 runs:
+
+```sh
+cargo run -p pierzu-harness -- time-budget
+```
+
+```text
+1000 files: whole project 625.418ms, change 1.689255s (median of 3 runs)
+```
+
+The exit code is `1` when a check is over its budget.
+
+Build the release binary. The script writes `pierzu.exe` (`pierzu` on Linux and macOS), its SHA-256 checksum and a copy
+of `CHANGELOG.md` to `dist/<version>/`. It does not tag, push or install:
+
+```sh
+python tools/build_release.py
+```
+
+The script needs Python 3.11 or later. Add `--jobs 2` to use less memory. The script stops if `dist/<version>/` already exists.
 
 ## License
 

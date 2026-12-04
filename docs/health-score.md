@@ -24,9 +24,9 @@ These findings cost nothing:
 - findings on lines of test code,
 - findings that a `// pierzu-ignore` comment suppresses.
 
-Findings in the baseline cost points. The baseline accepts findings for the ratchet. It does not hide them.
-
 ## The score of the project
+
+To fail a check when this score is low, use [`--min-health`](continuous-integration.md#fail-the-job-when-the-health-is-low).
 
 The project score is the average of the file scores, weighted by the lines of production code of each file. A
 large file has more effect than a small file. Test code has no weight, so a test file does not change the score.
@@ -53,6 +53,7 @@ src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of sr
 src/orders.rs: health 88/100
 src/prices.rs: health 91/100
 7 findings (0 errors, 7 warnings, 0 info) in 3 files
+measured 100% of the code lines
 health 89/100
 ```
 
@@ -94,19 +95,42 @@ The JSON report gives the lines of code of each file:
 ## A file with an error
 
 The C++ file `shapes.cpp` from [Getting started](getting-started.md#check-a-c-project) has 1 `Error`, 4 `Warning`
-and 2 `Info` findings:
+and 1 `Info` finding:
 
 ```text
 src/shapes.cpp: health 78/100
-7 findings (1 error, 4 warnings, 2 info) in 1 file
+6 findings (1 error, 4 warnings, 1 info) in 1 file
+measured 100% of the code lines
 health 78/100
 ```
 
 ```text
-100 − 1 × 10 − 4 × 3 − 2 × 0 = 78
+100 − 1 × 10 − 4 × 3 − 1 × 0 = 78
 ```
 
 The project has only this file, so the project score is also 78.
+
+## What the score does not tell you
+
+The score is not normalised by size. Pierzu does not divide the findings by the lines of a file. Each finding costs the
+same points in a file of 2,000 lines and in a file of 50 lines.
+
+Example: `src/parser.rs` has 2,000 lines of code and 3 `Warning` findings. `src/units.rs` has 50 lines of code and 3
+`Warning` findings:
+
+```text
+src/parser.rs: health 91/100
+src/units.rs: health 91/100
+```
+
+Both files have the score 91. But `src/parser.rs` has 1 finding in about 670 lines, and `src/units.rs` has 1 finding in
+about 17 lines. The score does not show this difference.
+
+Thus, use the score as a trend number, not as a quality grade:
+
+- Compare the score of a project with its score of last week. Do not compare the scores of two different projects.
+- Do not read a score of 91 as "91% good". It tells you only how many findings cost points in each file.
+- To stop a change that adds problems, use [`--changed-since`](checking-a-change.md). The score is not the gate.
 
 ## Improve the score
 

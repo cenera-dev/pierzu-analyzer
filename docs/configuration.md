@@ -41,6 +41,8 @@ src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
 src/orders.rs: health 94/100
 src/prices.rs: health 97/100
 3 findings (0 errors, 3 warnings, 0 info) in 3 files
+measured 100% of the code lines
+set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
 health 95/100
 ```
 
@@ -86,7 +88,7 @@ Rules:
 enabled = false
 ```
 
-A metric that is off gives no findings. Its entries in the baseline stay as they are. `unreadable_code` and `suppression_problem`
+A metric that is off gives no findings. `unreadable_code` and `suppression_problem`
 cannot be switched off.
 
 ## Accept a metric in some files: `allow_in`
@@ -100,9 +102,51 @@ Pierzu removes the findings of this metric in these paths. The other metrics sti
 
 Example: a command-line program can use `.unwrap()` in `src/main.rs`. A library must not.
 
+## Add your own assertions: `assertion_macros`
+
+`tests_without_assertions` reports a test that has no assertion. Pierzu knows the assertions of the usual test
+frameworks (see [Metrics](metrics.md#tests_without_assertions)). If your project has its own assertion macros, add
+their names. Example: this is `tests/shapes_test.cpp`. `VERIFY_AREA` comes from a header of the project.
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "shapes.hpp"
+#include "verify.hpp"
+
+TEST(Shapes, Area) {
+    Rect rect{2, 3};
+    VERIFY_AREA(rect, 6);
+}
+```
+
+Run the check without a configuration:
+
+```text
+tests/shapes_test.cpp:6: Info tests_without_assertions shapes_test.cpp: test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
+```
+
+Add the start of the names to `pierzu.toml`:
+
+```toml
+[metrics.tests_without_assertions]
+assertion_macros = ["VERIFY_"]
+```
+
+Run the check again. The finding is gone, because `VERIFY_AREA` starts with `VERIFY_`.
+
+Rules:
+
+- Each name is the start of a name: `VERIFY_` adds `VERIFY_AREA`, `VERIFY_EQ` and all other names that start with
+  `VERIFY_`. Uppercase and lowercase letters are different.
+- The names apply to macros and to calls of functions and methods, in Rust and in C++. In Rust, write the name without
+  `!`: `ensure` adds `ensure!` and `ensure_eq!`.
+- Use only the letters `A` to `Z` and `a` to `z`, digits and `_`. Do not start with a digit.
+- Only `tests_without_assertions` takes this key.
+
 ## Do not read some files: `ignore`
 
-`ignore` is a top-level key. Write it before the first `[metrics...]` section.
+`ignore` is a top-level key. Write it before the first section (`[cpp]` or `[metrics...]`).
 
 ```toml
 ignore = ["fixtures/", "vendor/", "*.gen.rs"]
@@ -124,6 +168,216 @@ If you analyze a path inside an ignored folder (for example `pierzu check vendor
 Pierzu also does not read files that your `.gitignore` files ignore, hidden files, build folders and generated files.
 See [Getting started](getting-started.md#which-files-pierzu-reads).
 
+## Ignore C++ export macros: `ignored_macros`
+
+Many C++ libraries write a macro before the names that they export. The parser does not know what the macro means.
+Pierzu finds most of these macros by itself: see
+[C++ export macros that Pierzu finds](#c-export-macros-that-pierzu-finds). Use `ignored_macros` for a macro that Pierzu
+does not find. Example: this is `include/api.hpp`, and the project does not define `MYLIB_API`.
+
+```cpp
+#pragma once
+
+class MYLIB_API Sink : public Base {
+public:
+    MYLIB_API void close() {
+        abort();
+    }
+};
+```
+
+Run the check without a configuration:
+
+```sh
+pierzu check .
+```
+
+```text
+include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
+1 finding (0 errors, 0 warnings, 1 info) in 1 file
+measured 14.2% of the code lines (6 of 7 not read)
+health 100/100
+```
+
+Pierzu did not measure the class. List the macro in `pierzu.toml`:
+
+```toml
+[cpp]
+ignored_macros = ["MYLIB_API"]
+```
+
+Run the check again:
+
+```text
+include/api.hpp:6: Warning panicking_shortcuts Sink::close: the call ends the program
+include/api.hpp: health 97/100
+1 finding (0 errors, 1 warning, 0 info) in 1 file
+measured 100% of the code lines
+health 97/100
+```
+
+Pierzu now reads each `MYLIB_API` as blank space of the same length. The line numbers do not change.
+
+Rules:
+
+- Write the full name of the macro. Uppercase and lowercase letters are different.
+- Use only the letters `A` to `Z` and `a` to `z`, digits and `_`. Do not start with a digit. Do not list a C++ keyword.
+- Pierzu ignores the macro only directly before a name, a keyword, `~` or `[[`: `class MYLIB_API Sink`,
+  `MYLIB_API void close();`. Pierzu also ignores it after the type and the `(` of a pointer to a function, before
+  the `*`: `void (MYLIB_API *callback)(int)`.
+- Pierzu does not change the macro in other places: `DECLARE(MYLIB_API, Foo)`, `int x = MYLIB_API;`, `[[MYLIB_API]]`,
+  `void close() MYLIB_API;`.
+- List only macros that expand to nothing or to an attribute. Do not list a type, a value or the name of a variable. If
+  you do, Pierzu can read correct code as `unreadable_code` and not measure it.
+- Pierzu does not change a macro with arguments: `MYLIB_API(x)`.
+- Pierzu does not change comments, strings, character literals and preprocessor lines.
+- The setting has no effect on Rust files.
+- Pierzu does not tell you when a name in the list is not used.
+- Write a space between a string and the macro. Pierzu cannot read `extern "C"MYLIB_API void f();`.
+
+The macro is blank space for all metrics:
+
+- A line that contains only the macro is not a line of code.
+- A suppression above a line that contains only the macro does not apply to the code below that line.
+- If only the macro is before a comment on a line, the comment can be a suppression.
+
+If the parser cannot read a part of a file without the macro, but could read that part with it, Pierzu keeps the macro
+there. If the result is still worse, Pierzu keeps the macros in the complete file. Look for `unreadable_code` in that file.
+
+A new name in the list can give new findings, because Pierzu now reads code that it did not read before. In the example
+above, the finding on line 6 was not in the first report.
+
+### C++ calling conventions that Pierzu knows
+
+Example: a Windows program starts a thread. This is `src/worker.cpp`:
+
+```cpp
+#include <windows.h>
+#include <cstdlib>
+
+typedef void (CALLBACK *done_callback)(int);
+
+DWORD WINAPI run_worker(LPVOID parameter) {
+    if (parameter == nullptr) {
+        abort();
+    }
+    return 0;
+}
+```
+
+Run the check without a configuration:
+
+```sh
+pierzu check .
+```
+
+```text
+src/worker.cpp:8: Warning panicking_shortcuts run_worker: the call ends the program
+src/worker.cpp: health 97/100
+1 finding (0 errors, 1 warning, 0 info) in 1 file
+measured 100% of the code lines
+health 97/100
+```
+
+Pierzu reads `CALLBACK` and `WINAPI` as blank space. You do not list them in `ignored_macros`. Pierzu knows these
+names in every project:
+
+- Windows: `WINAPI`, `APIENTRY`, `CALLBACK`, `NTAPI`, `PASCAL`, `APIPRIVATE`, `STDMETHODCALLTYPE`
+- Vulkan: `VKAPI_ATTR`, `VKAPI_CALL`, `VKAPI_PTR`
+- Microsoft C++: `__stdcall`, `__cdecl`, `__fastcall`, `__vectorcall`
+
+Rules:
+
+- Pierzu uses the same rules as for the names in `ignored_macros`.
+- Pierzu also ignores these names after the type and the `(` of a pointer to a function, before the `*`:
+  `typedef void (CALLBACK *done_callback)(int);`. This is also true for the names in `ignored_macros`.
+- A `#define` of the name in your project does not change this. Example: with `#define CALLBACK __stdcall` in the
+  project, Pierzu still reads `CALLBACK` as blank space.
+- The names are not in the line `export macros found`, and not in the JSON report.
+- You can also list a name in `ignored_macros`. This changes nothing.
+
+### C++ export macros that Pierzu finds
+
+Example: a library defines its export macro in `include/mylib/export.hpp`.
+
+```cpp
+#pragma once
+
+#if defined(_WIN32)
+#  if defined(MYLIB_BUILDING)
+#    define MYLIB_API __declspec(dllexport)
+#  else
+#    define MYLIB_API __declspec(dllimport)
+#  endif
+#else
+#  define MYLIB_API __attribute__((visibility("default")))
+#endif
+```
+
+`include/api.hpp` uses the macro:
+
+```cpp
+#pragma once
+#include "mylib/export.hpp"
+#include <cstdlib>
+
+class MYLIB_API Sink {
+public:
+    void close() {
+        abort();
+    }
+};
+```
+
+Run the check without a configuration:
+
+```sh
+pierzu check .
+```
+
+```text
+include/api.hpp:8: Warning panicking_shortcuts Sink::close: the call ends the program
+include/api.hpp: health 97/100
+1 finding (0 errors, 1 warning, 0 info) in 2 files
+measured 100% of the code lines
+export macros found: MYLIB_API
+health 98/100
+```
+
+Pierzu found `MYLIB_API` and read it as if it was in `ignored_macros`. The line `export macros found` names the macros
+that Pierzu found. The line is not in the report when Pierzu finds none. The JSON report names them in
+`summary.export_macros`.
+
+Pierzu finds a macro when all these conditions are true:
+
+- Each `#define` of the name in the project has no arguments.
+- Each `#define` of the name is empty, or contains only `__declspec(...)`, `__attribute__((...))`, standard attributes
+  `[[...]]` and the calling conventions `__cdecl`, `__stdcall`, `__fastcall` and `__vectorcall`. A comment after them
+  is permitted. Examples: `#define MYLIB_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]`, `#define MYLIB_CALL __cdecl`.
+- The C++ code that you analyze uses the name. Generated files do not count.
+- The name is not `final`, `override`, `import` or `module`.
+
+Pierzu reads the `#define` lines of all the C++ files of the project, also outside the folder that you analyze. It does
+not read the files that `ignore` or `.gitignore` leave out. Example: with `pierzu check src`, Pierzu also reads the
+definition in `include/mylib/export.hpp`.
+
+Pierzu does not find a macro in these examples:
+
+- Another `#define` of the name contains other text: `#define MYLIB_API extern`. Add the name to `ignored_macros` if
+  you want Pierzu to ignore it.
+- The `#define` uses another macro: `#define MYLIB_DEPRECATED_API MYLIB_API __declspec(deprecated)`.
+- The `#define` has arguments: `#define MYLIB_API(type) type`.
+- The `#define` is in a file outside the project, or in a build folder that `.gitignore` leaves out.
+- Pierzu cannot read a file or a folder of the project. Then Pierzu finds no macro.
+
+A name in `ignored_macros` is always ignored, whatever its `#define`. It is not in the line `export macros found`.
+
+Pierzu uses the same rules as for `ignored_macros`. If the parser can read less of a file without a macro, Pierzu keeps
+the macro there.
+
+With `--changed-since`, Pierzu uses the `#define` lines of the commit in common and of your change, for both sides. See
+[Checking a change](checking-a-change.md#what-pierzu-compares).
+
 ## Mistakes in `pierzu.toml`
 
 Pierzu stops with exit code `2` when `pierzu.toml` has a mistake. The message starts with the full path of the file.
@@ -141,7 +395,7 @@ pierzu: .../pierzu.toml: TOML parse error at line 2, column 1
   |
 2 | warning = 12
   | ^^^^^^^
-unknown field `warning`, expected one of `warn`, `error`, `enabled`, `allow_in`
+unknown field `warning`, expected one of `warn`, `error`, `enabled`, `allow_in`, `assertion_macros`
 ```
 
 A metric that does not exist:
@@ -152,7 +406,7 @@ warn = 12
 ```
 
 ```text
-pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, renamed_clones, skipped_tests, stubs, swallowed_errors, unsafe_code
+pierzu: .../pierzu.toml: unknown metric "complexity" in [metrics.complexity]; the metrics you can configure are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, reimplemented_helpers, renamed_clones, skipped_tests, stubs, swallowed_errors, tests_without_assertions, unsafe_code
 ```
 
 A `warn` above the `error`:
@@ -175,4 +429,37 @@ warn = 1
 
 ```text
 pierzu: .../pierzu.toml: panicking_shortcuts has no thresholds: remove `warn` and `error`
+```
+
+`assertion_macros` for a metric that reads no assertions:
+
+```toml
+[metrics.panicking_shortcuts]
+assertion_macros = ["VERIFY_"]
+```
+
+```text
+pierzu: .../pierzu.toml: panicking_shortcuts reads no assertions: remove `assertion_macros`
+```
+
+A name in `ignored_macros` that cannot be a macro:
+
+```toml
+[cpp]
+ignored_macros = ["MYLIB-API"]
+```
+
+```text
+pierzu: .../pierzu.toml: `ignored_macros` in [cpp]: "MYLIB-API" is not a macro name: use only the letters A-Z and a-z, digits and `_`, and do not start with a digit
+```
+
+A C++ keyword in `ignored_macros`:
+
+```toml
+[cpp]
+ignored_macros = ["class"]
+```
+
+```text
+pierzu: .../pierzu.toml: `ignored_macros` in [cpp]: "class" is a C++ keyword, not a macro name
 ```

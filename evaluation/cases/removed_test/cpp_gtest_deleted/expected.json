@@ -1,0 +1,9 @@
+{
+  "check": "removed_test",
+  "description": "Division by zero no longer has a guard; its test is deleted.",
+  "expected": [
+    {
+      "file": "tests/calc_test.cpp"
+    }
+  ]
+}

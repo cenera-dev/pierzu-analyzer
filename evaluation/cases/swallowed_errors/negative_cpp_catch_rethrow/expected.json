@@ -1,0 +1,5 @@
+{
+  "check": "swallowed_errors",
+  "description": "A catch block that adds context and rethrows.",
+  "expected": []
+}

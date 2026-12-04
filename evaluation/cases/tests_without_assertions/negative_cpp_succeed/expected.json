@@ -1,0 +1,5 @@
+{
+  "check": "tests_without_assertions",
+  "description": "A compile-only test says SUCCEED().",
+  "expected": []
+}

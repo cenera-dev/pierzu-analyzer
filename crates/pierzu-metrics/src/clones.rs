@@ -2,23 +2,28 @@
 //! their groups by token stream, the maximality rule, and the findings of a group.
 
 use crate::threshold::{self, Measured};
-use pierzu_core::{AnalyzedFile, Ctx, Finding, Location, Metric, Thresholds, Unit};
-use pierzu_lang::{CodeLines, Language, Stream, Token, language_named, tokens};
+use pierzu_core::{
+    AnalyzedFile, BlockCounts, Ctx, Finding, Location, Metric, ParsedFile, Severity, Thresholds,
+    Unit, without_number,
+};
+use pierzu_lang::{
+    CodeLines, ConstDeclaration, Language, Stream, Token, file_tokens, language_named,
+};
 use rayon::prelude::*;
 use sha1::{Digest, Sha1};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 const MIN_LINES_OF_CODE: usize = 6;
 const MIN_TOKENS: usize = 50;
 
-/// Any group is a Warning.
+/// Any group reaches `warn`.
 pub(crate) const THRESHOLDS: Thresholds = Thresholds {
     warn: 2.0,
     error: f64::INFINITY,
 };
 
-type Hash = [u8; 20];
+pub(crate) type Hash = [u8; 20];
 
 /// A clone candidate.
 pub(crate) struct Fragment<'a> {
@@ -26,6 +31,7 @@ pub(crate) struct Fragment<'a> {
     unit: &'a Unit,
     /// The line of its `{`.
     line: usize,
+    start_byte: usize,
     /// The nearest candidate it lies in.
     parent: Option<usize>,
     /// Hashes of the streams, not the streams: nested blocks would hold their tokens again for each level.
@@ -44,13 +50,27 @@ impl Fragment<'_> {
     fn language(&self) -> &'static str {
         self.file.parsed().language()
     }
+
+    /// The declaration of the function whose whole body the fragment is, in a language with const overloads.
+    fn const_declaration(&self) -> Option<ConstDeclaration> {
+        let function = self.file.node(self.unit);
+        let body = function.child_by_field_name("body")?;
+        if body.start_byte() != self.start_byte {
+            return None;
+        }
+        language_named(self.language())?
+            .syntax()
+            .const_declaration(function, self.file.parsed().source())
+    }
 }
 
-/// How a clone metric compares blocks, and what it calls a copy (`"exact clone"`).
+/// How a clone metric compares blocks, what it calls a copy (`"exact clone"`), and how serious a group below
+/// `error` is.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Comparison {
     pub stream: Stream,
     pub what: &'static str,
+    pub at_warn: Severity,
 }
 
 /// The findings of a clone metric, for the groups `reported` accepts.
@@ -62,6 +82,28 @@ pub(crate) fn report(
 ) -> Vec<Finding> {
     let fragments = fragments(ctx.all_files);
     clone_groups(&fragments, comparison.stream, reported).findings(metric, ctx, comparison)
+}
+
+/// How often `files` have each block that can be a clone.
+pub fn block_counts(files: &[AnalyzedFile]) -> BlockCounts {
+    BlockCounts::new(fragments(files).iter().map(|fragment| {
+        let identity = |stream| hex(fragment.hash(stream));
+        (identity(Stream::Exact), identity(Stream::Normalized))
+    }))
+}
+
+/// By function name, the renamed-clone identities of the candidates of `file`: two functions that share one are in a
+/// group of a clone metric, unless it rejects the group.
+pub(crate) fn blocks_by_function(file: &AnalyzedFile) -> HashMap<&str, HashSet<Hash>> {
+    let mut blocks: HashMap<&str, HashSet<Hash>> = HashMap::new();
+    for fragment in fragments(std::slice::from_ref(file)) {
+        let unit = fragment.unit.name.as_str();
+        blocks
+            .entry(unit)
+            .or_default()
+            .insert(fragment.normalized_hash);
+    }
+    blocks
 }
 
 /// The candidates of `files`, file by file in source order.
@@ -89,7 +131,7 @@ fn fragments(files: &[AnalyzedFile]) -> Vec<Fragment<'_>> {
 fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fragment<'a>> {
     let parsed = file.parsed();
     let root = parsed.tree().root_node();
-    let tokens = tokens(language, root, parsed.source());
+    let tokens = file_tokens(language, parsed);
     let lines = CodeLines::new(language, parsed);
     let measurable: Vec<bool> = file
         .units()
@@ -109,12 +151,14 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
                 .filter(|&owner| measurable[owner])
         {
             let tokens = within(&tokens, &bytes);
-            if tokens.len() >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LINES_OF_CODE {
+            let size = tokens.len() - blanked_in(parsed, &bytes);
+            if size >= MIN_TOKENS && lines.count(&bytes.into()) >= MIN_LINES_OF_CODE {
                 enclosing = Some(fragments.len());
                 fragments.push(Fragment {
                     file,
                     unit: &file.units()[owner],
                     line: node.start_position().row + 1,
+                    start_byte: node.start_byte(),
                     parent,
                     exact_hash: hash(tokens, Stream::Exact),
                     normalized_hash: hash(tokens, Stream::Normalized),
@@ -131,8 +175,15 @@ fn file_fragments<'a>(language: &dyn Language, file: &'a AnalyzedFile) -> Vec<Fr
     fragments
 }
 
+/// How many of the tokens inside `bytes` are blank space for the parser.
+pub(crate) fn blanked_in(file: &ParsedFile, bytes: &Range<usize>) -> usize {
+    let blanked = file.blanked_code();
+    let before = |end: usize| blanked.partition_point(|code| code.start < end);
+    before(bytes.end) - before(bytes.start)
+}
+
 /// The tokens starting inside `bytes`; `tokens` are in source order.
-fn within<'t, 'a>(tokens: &'t [Token<'a>], bytes: &Range<usize>) -> &'t [Token<'a>] {
+pub(crate) fn within<'t, 'a>(tokens: &'t [Token<'a>], bytes: &Range<usize>) -> &'t [Token<'a>] {
     let from = tokens.partition_point(|token| token.start < bytes.start);
     let to = tokens.partition_point(|token| token.start < bytes.end);
     &tokens[from..to]
@@ -210,6 +261,48 @@ fn is_implied(
         })
 }
 
+/// Whether the members lie in the identical bodies of overloads of one name, in one file, whose declarations
+/// differ only in `const`: the const and the non-const version of one function, which C++ needs both of.
+pub(crate) fn copies_const_overloads(fragments: &[Fragment], members: &[usize]) -> bool {
+    let bodies: Vec<usize> = members
+        .iter()
+        .map(|&member| function_body(fragments, member))
+        .collect();
+    let first = &fragments[bodies[0]];
+    let same_function = |&body: &usize| {
+        let fragment = &fragments[body];
+        std::ptr::eq(fragment.file, first.file)
+            && without_number(&fragment.unit.name) == without_number(&first.unit.name)
+            && fragment.exact_hash == first.exact_hash
+    };
+    if !bodies.iter().all(same_function) {
+        return false;
+    }
+    let Some(declarations) = bodies
+        .iter()
+        .map(|&body| fragments[body].const_declaration())
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let mut written: Vec<&str> = declarations.iter().map(|d| d.written.as_str()).collect();
+    written.sort_unstable();
+    written.dedup();
+    written.len() == bodies.len()
+        && declarations
+            .iter()
+            .all(|declaration| declaration.without_const == declarations[0].without_const)
+}
+
+/// The outermost candidate around `member` in the same function: the function's body when it is a candidate.
+fn function_body(fragments: &[Fragment], member: usize) -> usize {
+    let unit = fragments[member].unit;
+    ancestors(fragments, member)
+        .take_while(|&ancestor| std::ptr::eq(fragments[ancestor].unit, unit))
+        .last()
+        .unwrap_or(member)
+}
+
 fn ancestors<'f>(fragments: &'f [Fragment], index: usize) -> impl Iterator<Item = usize> + 'f {
     std::iter::successors(fragments[index].parent, |&parent| fragments[parent].parent)
 }
@@ -259,7 +352,12 @@ impl CloneGroups<'_, '_> {
                     what: &what,
                     value: members.len(),
                 };
-                findings.extend(threshold::finding(metric, ctx, measured));
+                findings.extend(threshold::finding_at_warn(
+                    metric,
+                    ctx,
+                    measured,
+                    comparison.at_warn,
+                ));
             }
         }
         findings
@@ -267,7 +365,9 @@ impl CloneGroups<'_, '_> {
 }
 
 fn hex(hash: &Hash) -> String {
-    hash.iter().map(|byte| format!("{byte:02x}")).collect()
+    let digit = |half: u8| char::from_digit(u32::from(half), 16);
+    let halves = hash.iter().flat_map(|byte| [byte >> 4, byte & 15]);
+    halves.filter_map(digit).collect()
 }
 
 fn same_place(a: &Fragment, b: &Fragment) -> bool {

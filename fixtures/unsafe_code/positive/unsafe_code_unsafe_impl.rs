@@ -3,5 +3,5 @@
 // Expected: Warning on line 7, unit unsafe_code_unsafe_impl.
 pub struct Handle(*mut u8);
 
-// SAFETY: the pointer is never shared between threads.
+// The pointer is never shared between threads, but the comment does not start with `SAFETY:`.
 unsafe impl Send for Handle {}

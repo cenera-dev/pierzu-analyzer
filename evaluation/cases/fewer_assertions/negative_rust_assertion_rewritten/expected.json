@@ -1,0 +1,5 @@
+{
+  "check": "fewer_assertions",
+  "description": "An assertion is rewritten in another form; the count stays.",
+  "expected": []
+}
