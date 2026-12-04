@@ -98,7 +98,7 @@ pub fn parse_source_with(
     source: String,
     settings: &ParseSettings,
 ) -> Result<ParsedFile, ParseError> {
-    let ignored = language.ignored_text(&source, settings);
+    let ignored = language.ignored_text(&source, settings.ignored_macros.names());
     let mut parser = Parser::new();
     parser
         .set_language(&language.grammar())

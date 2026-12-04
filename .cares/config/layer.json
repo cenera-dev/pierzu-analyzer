@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "config",
+  "name": "Configuration",
+  "responsibility": "Reads pierzu.toml, checks it against the known metrics, and gives the ignored paths, the parse settings and the registry of enabled metrics with their thresholds.",
+  "files": ["crates/pierzu-config/src/**"],
+  "classes": [
+    {"id": "config/Config", "kind": "struct", "file": "crates/pierzu-config/src/lib.rs", "line": 45, "summary": "The checked configuration of a project"},
+    {"id": "config/ConfigFile", "kind": "struct", "file": "crates/pierzu-config/src/lib.rs", "line": 15, "summary": "pierzu.toml as written"},
+    {"id": "config/CppSection", "kind": "struct", "file": "crates/pierzu-config/src/lib.rs", "line": 26, "summary": "The [cpp] section: ignored macros"},
+    {"id": "config/MetricSection", "kind": "struct", "file": "crates/pierzu-config/src/lib.rs", "line": 33, "summary": "One [metrics.<id>] section as written"},
+    {"id": "config/MetricSettings", "kind": "struct", "file": "crates/pierzu-config/src/lib.rs", "line": 52, "summary": "The checked settings of one metric"}
+  ],
+  "relations": [
+    {"from": "config/Config", "to": "config/ConfigFile", "kind": "uses"},
+    {"from": "config/ConfigFile", "to": "config/CppSection", "kind": "owns"},
+    {"from": "config/ConfigFile", "to": "config/MetricSection", "kind": "owns"},
+    {"from": "config/Config", "to": "config/MetricSettings", "kind": "owns"},
+    {"from": "config/MetricSettings", "to": "core/model/Thresholds", "kind": "owns"},
+    {"from": "config/MetricSettings", "to": "lang/loading/PathPatterns", "kind": "owns"},
+    {"from": "config/Config", "to": "lang/loading/PathPatterns", "kind": "owns"},
+    {"from": "config/Config", "to": "lang/loading/ParseSettings", "kind": "owns"},
+    {"from": "config/Config", "to": "core/model/Metric", "kind": "uses"},
+    {"from": "config/Config", "to": "core/engine/Registry", "kind": "creates"}
+  ]
+}

@@ -1,7 +1,10 @@
 //! What metrics report: findings and their severity.
 
 use crate::fingerprint::{Occurrence, fingerprint};
-use crate::{Metric, PARSE_ERROR, RepoPath};
+use crate::{Metric, RepoPath};
+
+/// Reported for code the parser could not read as it is written.
+pub const PARSE_ERROR: &str = "unreadable_code";
 
 /// How serious a finding is. Ordered: `Info < Warning < Error`, so `severity >= Severity::Warning` works.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

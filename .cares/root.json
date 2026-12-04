@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "project": "pierzu",
+  "name": "Pierzu",
+  "responsibility": "Measures the code health of Rust and C++ projects with tree-sitter and reports findings and a 1-100 health score. It checks a whole project or only what a change makes new or worse.",
+  "source_roots": ["crates/*/src/**", "tools/**"],
+  "ignore": [],
+  "rules": ["Crate dependencies point one way: no cycles between crates", "No unwrap() or expect() in library crates outside tests"],
+  "generated": {"commit": "1bae729", "date": "2026-12-04", "model": "claude-opus-5-5"},
+  "children": [
+    {"id": "cli", "name": "Command line", "summary": "Runs `pierzu check` on a project or a change and prints the report"},
+    {"id": "config", "name": "Configuration", "summary": "Reads pierzu.toml into ignored paths, parse settings and per-metric thresholds"},
+    {"id": "metrics", "name": "Metrics", "summary": "The checks Pierzu runs on each function, file and project"},
+    {"id": "lang", "name": "Languages", "summary": "Finds, reads and parses Rust and C++ files and answers language questions for the metrics"},
+    {"id": "report", "name": "Reports", "summary": "Writes findings, health and comparisons as text, JSON or SARIF"},
+    {"id": "git", "name": "Git access", "summary": "Reads a repository's index and exports an older commit for comparison"},
+    {"id": "core", "name": "Core", "summary": "The shared model of files, units and findings, the engine that runs metrics, and change comparison"},
+    {"id": "harness", "name": "Test harness", "summary": "Checks fixtures, a corpus of real projects, fuzzed input and timing against the built tool"},
+    {"id": "tooling", "name": "Release tooling", "summary": "Builds the release binary into dist/"}
+  ],
+  "relations": [
+    {"from": "cli", "to": "config", "kind": "depends_on"},
+    {"from": "cli", "to": "metrics", "kind": "depends_on"},
+    {"from": "cli", "to": "lang", "kind": "depends_on"},
+    {"from": "cli", "to": "report", "kind": "depends_on"},
+    {"from": "cli", "to": "git", "kind": "depends_on"},
+    {"from": "cli", "to": "core", "kind": "depends_on"},
+    {"from": "config", "to": "lang", "kind": "depends_on"},
+    {"from": "config", "to": "core", "kind": "depends_on"},
+    {"from": "metrics", "to": "lang", "kind": "depends_on"},
+    {"from": "metrics", "to": "core", "kind": "depends_on"},
+    {"from": "lang", "to": "core", "kind": "depends_on"},
+    {"from": "report", "to": "core", "kind": "depends_on"},
+    {"from": "harness", "to": "config", "kind": "depends_on"},
+    {"from": "harness", "to": "metrics", "kind": "depends_on"},
+    {"from": "harness", "to": "lang", "kind": "depends_on"},
+    {"from": "harness", "to": "report", "kind": "depends_on"},
+    {"from": "harness", "to": "git", "kind": "depends_on"},
+    {"from": "harness", "to": "core", "kind": "depends_on"}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "tooling",
+  "name": "Release tooling",
+  "responsibility": "Builds the release binary of Pierzu and puts it in dist/<version>/ with its checksum and the changelog.",
+  "files": ["tools/**"],
+  "classes": [
+    {"id": "tooling/build_release", "kind": "functions", "file": "tools/build_release.py", "line": 1, "summary": "Builds, checksums and copies a release without tagging or installing"}
+  ],
+  "relations": []
+}

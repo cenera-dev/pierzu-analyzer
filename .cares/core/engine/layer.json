@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "core/engine",
+  "name": "Engine",
+  "responsibility": "Runs every registered metric on every file and unit, turns unreadable code into findings, applies pierzu-ignore comments and scores health from 1 to 100.",
+  "files": ["crates/pierzu-core/src/engine.rs", "crates/pierzu-core/src/health_score.rs", "crates/pierzu-core/src/suppression.rs"],
+  "classes": [
+    {"id": "core/engine/Registry", "kind": "struct", "file": "crates/pierzu-core/src/engine.rs", "line": 16, "summary": "The metrics of a run with their configuration; runs them over the files"},
+    {"id": "core/engine/Health", "kind": "struct", "file": "crates/pierzu-core/src/health_score.rs", "line": 20, "summary": "The project score, weighted by lines of code, and the score of each file"},
+    {"id": "core/engine/FileHealth", "kind": "struct", "file": "crates/pierzu-core/src/health_score.rs", "line": 12, "summary": "The 1-100 score of one file"},
+    {"id": "core/engine/MetricIds", "kind": "struct", "file": "crates/pierzu-core/src/suppression.rs", "line": 21, "summary": "Known and enabled metric ids, to check suppression comments"},
+    {"id": "core/engine/Suppressed", "kind": "struct", "file": "crates/pierzu-core/src/suppression.rs", "line": 50, "summary": "Findings left after suppressions, plus problems with the comments"}
+  ],
+  "relations": [
+    {"from": "core/engine/Registry", "to": "core/model/Metric", "kind": "owns", "note": "boxed, in its private Entry list"},
+    {"from": "core/engine/Registry", "to": "core/model/MetricConfig", "kind": "owns", "note": "one per metric, in its private Entry list"},
+    {"from": "core/engine/Registry", "to": "core/model/Ctx", "kind": "creates"},
+    {"from": "core/engine/Registry", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "core/engine/Health", "to": "core/engine/FileHealth", "kind": "owns"},
+    {"from": "core/engine/Health", "to": "core/model/Finding", "kind": "uses"},
+    {"from": "core/engine/FileHealth", "to": "core/model/RepoPath", "kind": "owns"},
+    {"from": "core/engine/Suppressed", "to": "core/model/Finding", "kind": "owns"},
+    {"from": "core/engine/Suppressed", "to": "core/engine/MetricIds", "kind": "uses"}
+  ]
+}

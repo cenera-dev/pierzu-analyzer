@@ -1,5 +1,5 @@
-use crate::export_macros::is_cpp;
 use crate::limits::{count_non_blank_lines, non_blank_lines};
+use crate::project_macro_files::macros_of_file;
 use crate::{
     DiscoverError, IgnoredMacros, Limit, Limits, ParseError, ParseSettings, PathPatterns,
     ProjectMacros, SourceFile, discover_ignoring,
@@ -133,8 +133,8 @@ pub fn read_files(
         .into_par_iter()
         .map(|source| {
             let read = source.read_text(&limits);
-            let macros = match is_cpp(&source) {
-                true => ProjectMacros::of_file(read.text.as_deref(), !read.is_generated),
+            let macros = match source.is_cpp() {
+                true => macros_of_file(read.text.as_deref(), !read.is_generated),
                 false => ProjectMacros::default(),
             };
             let text = read.analyzed();
@@ -154,17 +154,12 @@ pub fn read_files(
 }
 
 impl ReadFiles {
-    /// The other files of the project are found without what `ignored` matches.
-    pub fn macros(&self, ignored: &PathPatterns) -> ProjectMacros {
-        ProjectMacros::of(self, ignored)
-    }
-
     /// The C++ files among them.
     pub(crate) fn cpp_files(&self) -> impl Iterator<Item = &SourceFile> {
         self.files
             .iter()
             .map(|file| &file.source)
-            .filter(|file| is_cpp(file))
+            .filter(|file| file.is_cpp())
     }
 
     /// Parses the files that are not generated (in parallel), with the limits they were read with.

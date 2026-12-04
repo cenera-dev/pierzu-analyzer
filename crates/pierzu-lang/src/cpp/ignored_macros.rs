@@ -1,6 +1,6 @@
 //! Macros Pierzu reads as blank space: the built-in calling conventions and the names the project lists.
 
-use std::collections::BTreeSet;
+use crate::IgnoredNames;
 
 /// Read like listed names in every project, with [`CALLING_CONVENTION_KEYWORDS`]: the calling conventions of the Windows
 /// and Vulkan headers, which the parser cannot read in a member declaration.
@@ -23,7 +23,7 @@ pub(crate) const CALLING_CONVENTION_KEYWORDS: &[&str] =
 
 #[derive(Debug, Clone)]
 pub struct IgnoredMacros {
-    names: BTreeSet<String>,
+    names: IgnoredNames,
     /// Found in the project, not listed.
     found: Vec<String>,
 }
@@ -31,7 +31,7 @@ pub struct IgnoredMacros {
 impl Default for IgnoredMacros {
     fn default() -> Self {
         Self {
-            names: built_in_names().map(String::from).collect(),
+            names: IgnoredNames::of(built_in_names().map(String::from)),
             found: Vec::new(),
         }
     }
@@ -51,18 +51,16 @@ impl IgnoredMacros {
         Ok(macros)
     }
 
-    pub(crate) fn may_occur_in(&self, source: &str) -> bool {
-        self.names.iter().any(|name| source.contains(name.as_str()))
-    }
-
-    pub(crate) fn contains(&self, name: &str) -> bool {
-        self.names.contains(name)
+    pub(crate) fn names(&self) -> &IgnoredNames {
+        &self.names
     }
 
     /// These names and the export macros `found` in the project: see [`crate::ProjectMacros`].
-    pub fn with_found(&self, found: Vec<String>) -> Self {
+    pub(crate) fn with_found(&self, found: Vec<String>) -> Self {
         let mut names = self.names.clone();
-        names.extend(found.iter().cloned());
+        for name in &found {
+            names.insert(name.clone());
+        }
         Self { names, found }
     }
 
@@ -71,33 +69,23 @@ impl IgnoredMacros {
         &self.found
     }
 
-    pub(crate) fn is_macro_name(name: &str) -> bool {
+    fn is_macro_name(name: &str) -> bool {
         is_plain_identifier(name) && !KEYWORDS.contains(&name)
     }
+
+    /// A project that defines a contextual keyword as nothing does it for old compilers, not to mark an export.
+    pub(crate) fn may_be_export_macro(name: &str) -> bool {
+        Self::is_macro_name(name) && !CONTEXTUAL_KEYWORDS.contains(&name)
+    }
 }
+
+const CONTEXTUAL_KEYWORDS: &[&str] = &["final", "import", "module", "override"];
 
 fn built_in_names() -> impl Iterator<Item = &'static str> {
     BUILT_IN_MACROS
         .iter()
         .chain(CALLING_CONVENTION_KEYWORDS)
         .copied()
-}
-
-/// Fails on a name that is not a plain ASCII identifier.
-pub fn check_macro_name(name: &str) -> Result<(), String> {
-    if is_plain_identifier(name) {
-        Ok(())
-    } else {
-        Err(format!(
-            "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
-             and do not start with a digit"
-        ))
-    }
-}
-
-fn is_plain_identifier(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 const KEYWORDS: &[&str] = &[
@@ -196,6 +184,23 @@ const KEYWORDS: &[&str] = &[
     "xor_eq",
 ];
 
+/// Fails on a name that is not a plain ASCII identifier.
+pub fn check_macro_name(name: &str) -> Result<(), String> {
+    if is_plain_identifier(name) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
+             and do not start with a digit"
+        ))
+    }
+}
+
+fn is_plain_identifier(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,11 +247,11 @@ mod tests {
         let listed = IgnoredMacros::new(["WINAPI".to_owned(), "API".to_owned()]).unwrap();
         for macros in [IgnoredMacros::default(), listed.clone()] {
             for name in built_in_names() {
-                assert!(macros.contains(name), "{name}");
+                assert!(macros.names().contains(name), "{name}");
                 assert!(IgnoredMacros::is_macro_name(name), "{name}");
             }
         }
-        assert!(listed.contains("API"));
-        assert!(!IgnoredMacros::default().contains("API"));
+        assert!(listed.names().contains("API"));
+        assert!(!IgnoredMacros::default().names().contains("API"));
     }
 }

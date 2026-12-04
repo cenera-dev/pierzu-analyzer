@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "layers": {
+    "": {
+      "cli": [
+        104.0,
+        -192.0
+      ],
+      "config": [
+        -24.0,
+        152.0
+      ],
+      "core": [
+        640.0,
+        840.0
+      ],
+      "git": [
+        824.0,
+        160.0
+      ],
+      "harness": [
+        424.0,
+        -184.0
+      ],
+      "lang": [
+        -32.0,
+        664.0
+      ],
+      "metrics": [
+        232.0,
+        264.0
+      ],
+      "report": [
+        536.0,
+        256.0
+      ],
+      "tooling": [
+        728.0,
+        -184.0
+      ]
+    },
+    "cli": {
+      "cli/Analyzed": [
+        648.0,
+        456.0
+      ],
+      "cli/Args": [
+        288.0,
+        512.0
+      ],
+      "cli/Command": [
+        144.0,
+        240.0
+      ],
+      "cli/Format": [
+        520.0,
+        776.0
+      ],
+      "cli/LeftOut": [
+        1248.0,
+        184.0
+      ],
+      "cli/Outcome": [
+        264.0,
+        -160.0
+      ],
+      "cli/PathsOnDisk": [
+        1048.0,
+        400.0
+      ],
+      "cli/ProjectResult": [
+        600.0,
+        -152.0
+      ],
+      "cli/Side": [
+        552.0,
+        200.0
+      ],
+      "cli/StoredInGitLfs": [
+        824.0,
+        256.0
+      ],
+      "cli/marks": [
+        1312.0,
+        -96.0
+      ],
+      "cli/no_longer_analyzed": [
+        1024.0,
+        -40.0
+      ],
+      "cli/weakened": [
+        1520.0,
+        32.0
+      ]
+    },
+    "core": {
+      "core/comparison": [
+        120.0,
+        -264.0
+      ],
+      "core/engine": [
+        -448.0,
+        -72.0
+      ],
+      "core/model": [
+        16.0,
+        552.0
+      ]
+    },
+    "core/comparison": {
+      "core/comparison/Assertion": [
+        1992.0,
+        136.0
+      ],
+      "core/comparison/BlockCounts": [
+        -8.0,
+        248.0
+      ],
+      "core/comparison/Status": [
+        256.0,
+        328.0
+      ]
+    },
+    "core/model": {
+      "core/model/AnalyzedFile": [
+        40.0,
+        688.0
+      ],
+      "core/model/CodeRegion": [
+        -232.0,
+        520.0
+      ],
+      "core/model/Ctx": [
+        424.0,
+        624.0
+      ],
+      "core/model/Finding": [
+        600.0,
+        88.0
+      ],
+      "core/model/FindingBasics": [
+        176.0,
+        184.0
+      ],
+      "core/model/LintSuppression": [
+        992.0,
+        1072.0
+      ],
+      "core/model/Location": [
+        960.0,
+        440.0
+      ],
+      "core/model/Metric": [
+        232.0,
+        456.0
+      ],
+      "core/model/MetricConfig": [
+        1224.0,
+        648.0
+      ],
+      "core/model/Occurrence": [
+        1168.0,
+        312.0
+      ],
+      "core/model/ParsedFile": [
+        528.0,
+        1176.0
+      ],
+      "core/model/RepoPath": [
+        192.0,
+        1032.0
+      ],
+      "core/model/RunCache": [
+        1128.0,
+        808.0
+      ],
+      "core/model/Severity": [
+        792.0,
+        1224.0
+      ],
+      "core/model/SuppressionComment": [
+        48.0,
+        8.0
+      ],
+      "core/model/Thresholds": [
+        1472.0,
+        760.0
+      ],
+      "core/model/Unit": [
+        -184.0,
+        1008.0
+      ]
+    },
+    "git": {
+      "git/IndexFile": [
+        592.0,
+        328.0
+      ],
+      "git/NotFiles": [
+        136.0,
+        624.0
+      ],
+      "git/TemporaryFolder": [
+        576.0,
+        656.0
+      ]
+    },
+    "harness": {
+      "harness/CaseOutcome": [
+        520.0,
+        376.0
+      ],
+      "harness/CheckReport": [
+        424.0,
+        696.0
+      ],
+      "harness/CheckScore": [
+        1032.0,
+        400.0
+      ],
+      "harness/Corpus": [
+        360.0,
+        176.0
+      ],
+      "harness/Evaluation": [
+        632.0,
+        160.0
+      ],
+      "harness/Expected": [
+        144.0,
+        576.0
+      ],
+      "harness/Fuzz": [
+        912.0,
+        152.0
+      ],
+      "harness/Fuzzed": [
+        1328.0,
+        336.0
+      ],
+      "harness/RealFinding": [
+        696.0,
+        464.0
+      ],
+      "harness/ReportedFinding": [
+        800.0,
+        712.0
+      ],
+      "harness/Times": [
+        1208.0,
+        152.0
+      ],
+      "harness/main": [
+        624.0,
+        -112.0
+      ]
+    },
+    "lang": {
+      "lang/cpp": [
+        592.0,
+        -80.0
+      ],
+      "lang/language": [
+        152.0,
+        -312.0
+      ],
+      "lang/loading": [
+        152.0,
+        496.0
+      ],
+      "lang/registry": [
+        -112.0,
+        216.0
+      ],
+      "lang/rust": [
+        -248.0,
+        -72.0
+      ]
+    },
+    "lang/cpp": {
+      "lang/cpp/Checks": [
+        1016.0,
+        192.0
+      ],
+      "lang/cpp/ClassFiles": [
+        696.0,
+        192.0
+      ],
+      "lang/cpp/Cpp": [
+        368.0,
+        -32.0
+      ],
+      "lang/cpp/CppSyntax": [
+        -296.0,
+        136.0
+      ],
+      "lang/cpp/Lexer": [
+        504.0,
+        512.0
+      ],
+      "lang/cpp/Names": [
+        -32.0,
+        608.0
+      ],
+      "lang/cpp/Token": [
+        752.0,
+        672.0
+      ],
+      "lang/cpp/units": [
+        -64.0,
+        168.0
+      ],
+      "lang/cpp/unreadable_forms": [
+        384.0,
+        184.0
+      ]
+    },
+    "lang/language": {
+      "lang/language/BooleanOperator": [
+        256.0,
+        624.0
+      ],
+      "lang/language/CodeLines": [
+        216.0,
+        -208.0
+      ],
+      "lang/language/Construct": [
+        -48.0,
+        544.0
+      ],
+      "lang/language/ConstructKind": [
+        -80.0,
+        656.0
+      ],
+      "lang/language/IgnoredMacros": [
+        760.0,
+        416.0
+      ],
+      "lang/language/Language": [
+        248.0,
+        160.0
+      ],
+      "lang/language/Pattern": [
+        448.0,
+        424.0
+      ],
+      "lang/language/PatternMatch": [
+        592.0,
+        160.0
+      ],
+      "lang/language/PatternQuery": [
+        552.0,
+        -160.0
+      ],
+      "lang/language/Placeholder": [
+        -48.0,
+        144.0
+      ],
+      "lang/language/Stream": [
+        -56.0,
+        -208.0
+      ],
+      "lang/language/Syntax": [
+        48.0,
+        368.0
+      ],
+      "lang/language/TestWithoutAssertion": [
+        1128.0,
+        328.0
+      ],
+      "lang/language/Token": [
+        -48.0,
+        -40.0
+      ],
+      "lang/language/TokenRole": [
+        536.0,
+        616.0
+      ],
+      "lang/language/Visit": [
+        912.0,
+        -72.0
+      ]
+    },
+    "lang/loading": {
+      "lang/loading/DiscoverError": [
+        -0.0,
+        -64.0
+      ],
+      "lang/loading/Discovery": [
+        -16.0,
+        200.0
+      ],
+      "lang/loading/Limit": [
+        472.0,
+        488.0
+      ],
+      "lang/loading/Limits": [
+        1248.0,
+        512.0
+      ],
+      "lang/loading/Loaded": [
+        1008.0,
+        360.0
+      ],
+      "lang/loading/OverLimit": [
+        824.0,
+        552.0
+      ],
+      "lang/loading/ParseError": [
+        528.0,
+        -288.0
+      ],
+      "lang/loading/ParseSettings": [
+        1408.0,
+        216.0
+      ],
+      "lang/loading/PathPatterns": [
+        1016.0,
+        -80.0
+      ],
+      "lang/loading/ReadFiles": [
+        296.0,
+        -384.0
+      ],
+      "lang/loading/SourceFile": [
+        144.0,
+        480.0
+      ],
+      "lang/loading/parse": [
+        1312.0,
+        -136.0
+      ],
+      "lang/loading/project_macro_files": [
+        320.0,
+        296.0
+      ]
+    },
+    "lang/rust": {
+      "lang/rust/Checks": [
+        304.0,
+        -104.0
+      ],
+      "lang/rust/Rust": [
+        -104.0,
+        -112.0
+      ],
+      "lang/rust/RustSyntax": [
+        -176.0,
+        200.0
+      ],
+      "lang/rust/units": [
+        120.0,
+        216.0
+      ]
+    },
+    "metrics": {
+      "metrics/catalog": [
+        136.0,
+        -112.0
+      ],
+      "metrics/clones": [
+        112.0,
+        192.0
+      ],
+      "metrics/size": [
+        -112.0,
+        336.0
+      ]
+    },
+    "metrics/clones": {
+      "metrics/clones/Comparison": [
+        344.0,
+        256.0
+      ],
+      "metrics/clones/Fragment": [
+        8.0,
+        208.0
+      ]
+    },
+    "metrics/patterns": {
+      "metrics/patterns/LineMatch": [
+        952.0,
+        400.0
+      ]
+    },
+    "metrics/size": {
+      "metrics/size/FunctionTree": [
+        224.0,
+        368.0
+      ],
+      "metrics/size/Measured": [
+        976.0,
+        176.0
+      ],
+      "metrics/size/Visited": [
+        536.0,
+        376.0
+      ]
+    },
+    "report": {
+      "report/Analysis": [
+        -80.0,
+        152.0
+      ],
+      "report/ConfigurationEffect": [
+        568.0,
+        392.0
+      ],
+      "report/Entry": [
+        824.0,
+        560.0
+      ],
+      "report/FileGroup": [
+        912.0,
+        384.0
+      ],
+      "report/FileMeasured": [
+        56.0,
+        560.0
+      ],
+      "report/Label": [
+        616.0,
+        696.0
+      ],
+      "report/Measured": [
+        176.0,
+        392.0
+      ],
+      "report/NeedsHuman": [
+        -96.0,
+        376.0
+      ],
+      "report/RoundedDownPercent": [
+        360.0,
+        528.0
+      ],
+      "report/json": [
+        264.0,
+        -160.0
+      ],
+      "report/sarif": [
+        648.0,
+        -200.0
+      ],
+      "report/text": [
+        -56.0,
+        -136.0
+      ]
+    }
+  }
+}

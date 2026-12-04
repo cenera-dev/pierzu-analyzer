@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "metrics",
+  "name": "Metrics",
+  "responsibility": "Implements every check Pierzu runs: size and complexity limits, clones, and patterns such as stubs, swallowed errors or tests without assertions.",
+  "rules": ["Metrics are language-neutral: they ask lang for syntax answers and never match Rust or C++ syntax themselves"],
+  "children": [
+    {"id": "metrics/catalog", "name": "Catalog", "summary": "The list of all metrics and the measured-code coverage"},
+    {"id": "metrics/size", "name": "Size and complexity", "summary": "Function and file length, parameters, nesting and complexity against thresholds"},
+    {"id": "metrics/clones", "name": "Clones", "summary": "Exact and renamed clones, and helpers reimplemented by a change"},
+    {"id": "metrics/patterns", "name": "Code patterns", "summary": "Presence checks: stubs, fakes, panics, swallowed errors, unsafe code and test problems"}
+  ],
+  "relations": [
+    {"from": "metrics/catalog", "to": "metrics/size", "kind": "depends_on"},
+    {"from": "metrics/catalog", "to": "metrics/clones", "kind": "depends_on"},
+    {"from": "metrics/catalog", "to": "metrics/patterns", "kind": "depends_on"},
+    {"from": "metrics/clones", "to": "metrics/size", "kind": "depends_on", "note": "clone findings are classified with the shared threshold helpers"},
+    {"from": "metrics/clones", "to": "metrics/patterns", "kind": "depends_on"}
+  ]
+}

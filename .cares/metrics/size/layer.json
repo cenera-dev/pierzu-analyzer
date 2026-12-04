@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "metrics/size",
+  "name": "Size and complexity",
+  "responsibility": "Measures each function or file (length, parameters, nesting, cyclomatic and cognitive complexity) and reports values over the configured thresholds.",
+  "files": ["crates/pierzu-metrics/src/cognitive_complexity.rs", "crates/pierzu-metrics/src/cyclomatic_complexity.rs", "crates/pierzu-metrics/src/nesting_depth.rs", "crates/pierzu-metrics/src/function_length.rs", "crates/pierzu-metrics/src/file_length.rs", "crates/pierzu-metrics/src/parameter_count.rs", "crates/pierzu-metrics/src/construct_walk.rs", "crates/pierzu-metrics/src/threshold.rs"],
+  "classes": [
+    {"id": "metrics/size/Cognitive", "kind": "struct", "file": "crates/pierzu-metrics/src/cognitive_complexity.rs", "line": 11, "summary": "Cognitive complexity of a function"},
+    {"id": "metrics/size/Cyclomatic", "kind": "struct", "file": "crates/pierzu-metrics/src/cyclomatic_complexity.rs", "line": 10, "summary": "Cyclomatic complexity of a function"},
+    {"id": "metrics/size/NestingDepth", "kind": "struct", "file": "crates/pierzu-metrics/src/nesting_depth.rs", "line": 9, "summary": "Deepest nesting of constructs in a function"},
+    {"id": "metrics/size/FunctionLength", "kind": "struct", "file": "crates/pierzu-metrics/src/function_length.rs", "line": 8, "summary": "Code lines of a function"},
+    {"id": "metrics/size/FileLength", "kind": "struct", "file": "crates/pierzu-metrics/src/file_length.rs", "line": 7, "summary": "Production code lines of a file"},
+    {"id": "metrics/size/ParameterCount", "kind": "struct", "file": "crates/pierzu-metrics/src/parameter_count.rs", "line": 7, "summary": "Parameters of a function"},
+    {"id": "metrics/size/FunctionTree", "kind": "struct", "file": "crates/pierzu-metrics/src/construct_walk.rs", "line": 9, "summary": "The syntax tree of a function, walked construct by construct"},
+    {"id": "metrics/size/Visited", "kind": "struct", "file": "crates/pierzu-metrics/src/construct_walk.rs", "line": 27, "summary": "A node of the walk with its nesting level and construct"},
+    {"id": "metrics/size/Measured", "kind": "struct", "file": "crates/pierzu-metrics/src/threshold.rs", "line": 57, "summary": "A measured value and its place, turned into a finding over a threshold"}
+  ],
+  "relations": [
+    {"from": "metrics/size/Cognitive", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/size/Cyclomatic", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/size/NestingDepth", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/size/FunctionLength", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/size/FileLength", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/size/ParameterCount", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/size/Cognitive", "to": "metrics/size/FunctionTree", "kind": "uses"},
+    {"from": "metrics/size/Cyclomatic", "to": "metrics/size/FunctionTree", "kind": "uses"},
+    {"from": "metrics/size/NestingDepth", "to": "metrics/size/FunctionTree", "kind": "uses"},
+    {"from": "metrics/size/Cognitive", "to": "lang/language/Syntax", "kind": "uses"},
+    {"from": "metrics/size/FunctionTree", "to": "metrics/size/Visited", "kind": "creates"},
+    {"from": "metrics/size/FunctionTree", "to": "core/model/CodeRegion", "kind": "owns"},
+    {"from": "metrics/size/Visited", "to": "lang/language/Construct", "kind": "owns"},
+    {"from": "metrics/size/FileLength", "to": "metrics/size/Measured", "kind": "creates"},
+    {"from": "metrics/size/FunctionLength", "to": "lang/language/CodeLines", "kind": "uses"},
+    {"from": "metrics/size/Measured", "to": "core/model/Location", "kind": "owns"}
+  ]
+}

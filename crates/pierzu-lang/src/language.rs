@@ -1,6 +1,6 @@
 use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
-use crate::{Cpp, ParseSettings, Pattern, Rust, Syntax, TestWithoutAssertion};
+use crate::{IgnoredNames, Pattern, Syntax, TestWithoutAssertion};
 use pierzu_core::{
     AnalyzedFile, Ctx, LintSuppression, ParsedFile, RepoPath, SkippedTest, TestAssertions, Unit,
     mark_test_units, number_duplicate_names,
@@ -17,9 +17,9 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     fn grammar(&self) -> tree_sitter::Language;
     fn syntax(&self) -> &'static dyn Syntax;
 
-    /// The parts of `source` that the settings say to read as blank space, in source order and on character
-    /// boundaries. Everything, the parser included, sees spaces there. Default: none.
-    fn ignored_text(&self, _source: &str, _settings: &ParseSettings) -> Vec<Range<usize>> {
+    /// The parts of `source` where this language reads one of `ignored_names` as blank space, in source order and on
+    /// character boundaries. Everything, the parser included, sees spaces there. Default: none.
+    fn ignored_text(&self, _source: &str, _ignored_names: &IgnoredNames) -> Vec<Range<usize>> {
         Vec::new()
     }
 
@@ -102,7 +102,7 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     }
 
     /// The query source (`queries/<language>/<rule>.scm`) describing `pattern` in this language; see
-    /// [`crate::PatternQuery`] for its conventions, [`crate::pattern_query`] for the compiled query. Default: none.
+    /// [`crate::PatternQuery`] for its conventions. Default: none.
     fn pattern_source(&self, _pattern: Pattern) -> Option<&'static str> {
         None
     }
@@ -199,62 +199,10 @@ fn numbered_units<L: Language + ?Sized>(language: &L, file: &ParsedFile) -> Vec<
     units
 }
 
-/// Every supported language. The extension lists must not overlap.
-pub static LANGUAGES: &[&dyn Language] = &[&Rust, &Cpp];
-
-/// The language whose [`Language::name`] is `name` (what `ParsedFile::language` holds).
-/// `None` for a name no language has.
-pub fn language_named(name: &str) -> Option<&'static dyn Language> {
-    LANGUAGES
-        .iter()
-        .copied()
-        .find(|language| language.name() == name)
-}
-
-/// The language that handles `path`, chosen by its extension.
-pub fn language_for_path(path: &Path) -> Option<&'static dyn Language> {
-    let extension = path.extension()?.to_str()?;
-    LANGUAGES.iter().copied().find(|language| {
-        language
-            .extensions()
-            .iter()
-            .any(|known| known.eq_ignore_ascii_case(extension))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn name_for(path: &str) -> Option<&'static str> {
-        language_for_path(Path::new(path)).map(|language| language.name())
-    }
-
-    #[test]
-    fn picks_the_language_by_extension() {
-        assert_eq!(name_for("src/main.rs"), Some("rust"));
-        for path in [
-            "a.cpp", "a.cc", "a.cxx", "a.c++", "a.hpp", "a.h", "a.inl", "a.ixx",
-        ] {
-            assert_eq!(name_for(path), Some("cpp"), "{path}");
-        }
-    }
-
-    #[test]
-    fn languages_are_found_by_their_unique_name() {
-        for language in LANGUAGES {
-            let found = language_named(language.name()).map(|found| found.name());
-            assert_eq!(found, Some(language.name()));
-        }
-        assert!(language_named("cobol").is_none());
-    }
-
-    #[test]
-    fn extensions_match_in_any_case() {
-        assert_eq!(name_for("lib.RS"), Some("rust"));
-        assert_eq!(name_for("A.CPP"), Some("cpp"));
-        assert_eq!(name_for("a.H"), Some("cpp"));
-    }
+    use crate::Rust;
 
     #[test]
     fn analyzed_files_carry_their_test_code_and_marked_units() {
@@ -317,28 +265,5 @@ mod tests {
             file.innermost_function(&(source.len() - 1..source.len())),
             None
         );
-    }
-
-    #[test]
-    fn other_files_have_no_language() {
-        for path in ["README.md", "Makefile", "a.c", ".rs", "a.rs.bak"] {
-            assert_eq!(name_for(path), None, "{path}");
-        }
-    }
-
-    #[test]
-    fn extension_lists_are_lowercase_and_do_not_overlap() {
-        let mut all: Vec<&str> = LANGUAGES
-            .iter()
-            .flat_map(|l| l.extensions())
-            .copied()
-            .collect();
-        for extension in &all {
-            assert_eq!(*extension, extension.to_ascii_lowercase(), "{extension}");
-        }
-        let count = all.len();
-        all.sort_unstable();
-        all.dedup();
-        assert_eq!(all.len(), count);
     }
 }

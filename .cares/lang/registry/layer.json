@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "lang/registry",
+  "name": "Language registry",
+  "responsibility": "Lists the languages Pierzu supports, picks the language of a file by name or extension, and answers per file in that language: its compiled code patterns and its production lines of code.",
+  "files": ["crates/pierzu-lang/src/languages.rs"],
+  "classes": [
+    {"id": "lang/registry/languages", "kind": "functions", "file": "crates/pierzu-lang/src/languages.rs", "line": 1, "summary": "The supported languages, the language of a file, its compiled pattern queries and its production lines of code"}
+  ],
+  "relations": [
+    {"from": "lang/registry/languages", "to": "lang/rust/Rust", "kind": "uses"},
+    {"from": "lang/registry/languages", "to": "lang/cpp/Cpp", "kind": "uses"},
+    {"from": "lang/registry/languages", "to": "lang/language/Language", "kind": "uses"},
+    {"from": "lang/registry/languages", "to": "lang/language/PatternQuery", "kind": "creates"},
+    {"from": "lang/registry/languages", "to": "lang/language/CodeLines", "kind": "creates", "note": "counts a file's production lines in its own language"}
+  ]
+}
