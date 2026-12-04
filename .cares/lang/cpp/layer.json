@@ -11,15 +11,14 @@
     {"id": "lang/cpp/unreadable_forms", "kind": "functions", "file": "crates/pierzu-lang/src/cpp/unreadable_forms.rs", "line": 1, "summary": "Finds macro and preprocessor forms the grammar misreads"},
     {"id": "lang/cpp/Lexer", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/lexer.rs", "line": 21, "summary": "Splits preprocessor lines into tokens"},
     {"id": "lang/cpp/Token", "kind": "enum", "file": "crates/pierzu-lang/src/cpp/lexer.rs", "line": 8, "summary": "A preprocessor token"},
-    {"id": "lang/cpp/MacroDefinitions", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/macro_definitions.rs", "line": 10, "summary": "The macros a file defines"},
     {"id": "lang/cpp/ClassFiles", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/member_declarations.rs", "line": 16, "summary": "Where the members of a class are declared, across headers"},
     {"id": "lang/cpp/Checks", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/assertions.rs", "line": 104, "summary": "Finds the assertions of a C++ test"},
     {"id": "lang/cpp/Names", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/names.rs", "line": 6, "summary": "Qualified names of C++ declarations"},
     {"id": "lang/cpp/IgnoredMacros", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/ignored_macros.rs", "line": 26, "summary": "The macro names the C++ parser reads as blank: the built-in calling conventions, the listed names and the export macros found"},
-    {"id": "lang/cpp/ProjectMacros", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/project_macros.rs", "line": 10, "summary": "What the #define lines of a C++ project say about its export macros"}
+    {"id": "lang/cpp/ProjectMacros", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/project_macros.rs", "line": 11, "summary": "What the #define lines of a C++ project say about its export macros"}
   ],
   "relations": [
-    {"from": "lang/cpp/ProjectMacros", "to": "lang/cpp/MacroDefinitions", "kind": "uses"},
+    {"from": "lang/cpp/ProjectMacros", "to": "lang/cpp/Lexer", "kind": "uses", "note": "reads the #define lines and the names in the code"},
     {"from": "lang/cpp/ProjectMacros", "to": "lang/cpp/IgnoredMacros", "kind": "uses"},
     {"from": "lang/cpp/IgnoredMacros", "to": "lang/language/IgnoredNames", "kind": "owns"},
     {"from": "lang/cpp/Cpp", "to": "lang/language/IgnoredNames", "kind": "uses"},
@@ -33,7 +32,6 @@
     {"from": "lang/cpp/ClassFiles", "to": "lang/language/Visit", "kind": "creates", "note": "walks the classes of each file to index them"},
     {"from": "lang/cpp/unreadable_forms", "to": "lang/cpp/Lexer", "kind": "uses"},
     {"from": "lang/cpp/Lexer", "to": "lang/cpp/Token", "kind": "creates"},
-    {"from": "lang/cpp/MacroDefinitions", "to": "lang/cpp/Lexer", "kind": "uses"},
     {"from": "lang/cpp/ClassFiles", "to": "core/model/AnalyzedFile", "kind": "uses"},
     {"from": "lang/cpp/ClassFiles", "to": "core/model/RunCache", "kind": "uses"},
     {"from": "lang/cpp/Cpp", "to": "lang/cpp/ClassFiles", "kind": "uses", "note": "to know whether a member is declared plain in its class"},
