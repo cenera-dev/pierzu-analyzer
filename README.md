@@ -2,6 +2,10 @@
   <img src="docs/pierzy_logo.png" alt="Pierzu" width="360">
 </p>
 
+<p align="center">
+  <a href="https://github.com/cenera-dev/pierzu-analyzer/actions/workflows/ci.yml"><img src="https://github.com/cenera-dev/pierzu-analyzer/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</p>
+
 # Pierzu
 
 Pierzu is a code-health analyzer for Rust and C++. It reads your source files and finds code that is hard to
