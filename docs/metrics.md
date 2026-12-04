@@ -722,6 +722,47 @@ src/views.cpp
   other comments can be between the comment and the code. A blank line stops the search.
 - A comment above an `if` or a loop does not count for a cast in its condition or its body. A comment above a function
   or a type does not count. A comment at the end of a line of code does not count.
+- A comment above a `for (init; condition; update)` counts for a cast in `init`. It does not count for a cast in the
+  condition or the update. A comment above a `do` does not count for a cast in its `while (...)`. Put that part on
+  its own line, with its own comment directly above it. In a `do`, the comment goes inside the parentheses.
+- A comment above a range-based `for (init; item : range)` or an `if (init; condition)` does not count for a cast in
+  `init`.
+
+  ```cpp
+  int total_of(const Node* first, const Node* end) {
+      int total = 0;
+      // SAFETY: the layouts are held equal above.
+      for (const NodeView* view = reinterpret_cast<const NodeView*>(first);
+           // SAFETY: only compared, never read.
+           view != reinterpret_cast<const NodeView*>(end);
+           ++view) {
+          total += view->value;
+      }
+      return total;
+  }
+
+  int settled_value(const Node* node) {
+      int value = 0;
+      do {
+          value = node->value;
+      } while (
+          // SAFETY: read in place.
+          reinterpret_cast<const NodeView*>(node)->value != value);
+      return value;
+  }
+  ```
+
+  ```text
+  src/views.cpp
+     4  info  unsafe_code  total_of
+        `reinterpret_cast` / `const_cast` bypasses the type system
+     6  info  unsafe_code  total_of
+        `reinterpret_cast` / `const_cast` bypasses the type system
+    19  info  unsafe_code  settled_value
+        `reinterpret_cast` / `const_cast` bypasses the type system
+  ```
+
+  Without the comment on line 5, Pierzu reports the cast on line 6 as `Warning`.
 - `/* SAFETY: ... */` also counts. A Doxygen comment (`/// SAFETY:` or `/** SAFETY: */`) does not count. Write
   `SAFETY:` in capital letters.
 - The comment does not change inline assembly (`asm`). A `static_cast` to an integer type is `Info` with or without the
