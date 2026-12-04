@@ -8,6 +8,7 @@ mod lexer;
 mod macro_definitions;
 mod member_declarations;
 mod names;
+mod safety_comments;
 mod skipped_tests;
 mod suppressions;
 mod swallowed_lines;

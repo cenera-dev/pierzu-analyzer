@@ -103,7 +103,7 @@ fn has_const_qualifier(node: Node, source: &str) -> bool {
         .any(|part| part.kind() == "type_qualifier" && &source[part.byte_range()] == "const")
 }
 
-fn is_template_named(callee: Node, name: &str, source: &str) -> bool {
+pub(super) fn is_template_named(callee: Node, name: &str, source: &str) -> bool {
     callee.kind() == "template_function"
         && callee
             .child_by_field_name("name")

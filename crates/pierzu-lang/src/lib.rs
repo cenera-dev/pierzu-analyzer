@@ -16,6 +16,7 @@ mod path_patterns;
 mod paths;
 mod pattern;
 mod rust;
+mod safety_comments;
 mod syntax;
 mod test_assertions;
 mod tokens;

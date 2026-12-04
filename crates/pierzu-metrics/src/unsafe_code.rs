@@ -34,10 +34,13 @@ impl Metric for UnsafeCode {
         let source = file.parsed().source();
         let syntax = language.syntax();
         presence::pattern_findings(self, ctx, Pattern::UnsafeCode, |found| {
+            if syntax.removes_const_from_const_overload(found.node, source) {
+                return false;
+            }
             if syntax.has_safety_comment(found.node, source) {
                 found.severity = Severity::Info;
             }
-            !syntax.removes_const_from_const_overload(found.node, source)
+            true
         })
     }
 }

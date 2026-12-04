@@ -169,7 +169,7 @@ pub trait Syntax: Send + Sync {
         false
     }
 
-    /// Unsafe code that a `SAFETY:` comment explains (Rust). Default: no.
+    /// Unsafe code, or a C++ cast that bypasses the type system, that a `SAFETY:` comment explains. Default: no.
     fn has_safety_comment(&self, _unsafe_code: Node, _source: &str) -> bool {
         false
     }
