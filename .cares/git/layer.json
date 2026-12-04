@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "git",
+  "name": "Git access",
+  "responsibility": "Runs git as a child process with time and output limits to read the index and export the files of an older commit, including Git LFS pointers, into a private temporary folder.",
+  "files": ["crates/pierzu-git/src/**"],
+  "classes": [
+    {"id": "git/Repository", "kind": "struct", "file": "crates/pierzu-git/src/repository.rs", "line": 14, "summary": "A git repository found from a path"},
+    {"id": "git/Commit", "kind": "struct", "file": "crates/pierzu-git/src/repository.rs", "line": 20, "summary": "A resolved commit id"},
+    {"id": "git/Export", "kind": "struct", "file": "crates/pierzu-git/src/repository.rs", "line": 52, "summary": "The files of a commit written to a temporary folder"},
+    {"id": "git/Index", "kind": "struct", "file": "crates/pierzu-git/src/repository.rs", "line": 72, "summary": "The files git tracks now"},
+    {"id": "git/IndexFile", "kind": "struct", "file": "crates/pierzu-git/src/repository.rs", "line": 80, "summary": "One tracked file of the index"},
+    {"id": "git/NotFiles", "kind": "struct", "file": "crates/pierzu-git/src/repository.rs", "line": 30, "summary": "Submodules and links, which are not compared"},
+    {"id": "git/Git", "kind": "struct", "file": "crates/pierzu-git/src/command.rs", "line": 59, "summary": "One git command run with a time limit"},
+    {"id": "git/GitError", "kind": "enum", "file": "crates/pierzu-git/src/command.rs", "line": 28, "summary": "Why a git command failed"},
+    {"id": "git/Reference", "kind": "struct", "file": "crates/pierzu-git/src/reference.rs", "line": 2, "summary": "A checked reference the user named, such as a branch"},
+    {"id": "git/TemporaryFolder", "kind": "struct", "file": "crates/pierzu-git/src/temporary_folder.rs", "line": 10, "summary": "A private folder removed when dropped"},
+    {"id": "git/base_files", "kind": "functions", "file": "crates/pierzu-git/src/base_files.rs", "line": 1, "summary": "Writes the blobs of a commit into a folder"},
+    {"id": "git/git_lfs", "kind": "functions", "file": "crates/pierzu-git/src/git_lfs.rs", "line": 1, "summary": "Tells Git LFS pointer files from real content"}
+  ],
+  "relations": [
+    {"from": "git/Repository", "to": "git/Git", "kind": "uses"},
+    {"from": "git/Repository", "to": "git/Reference", "kind": "uses"},
+    {"from": "git/Repository", "to": "git/Commit", "kind": "creates"},
+    {"from": "git/Repository", "to": "git/Export", "kind": "creates"},
+    {"from": "git/Repository", "to": "git/Index", "kind": "creates"},
+    {"from": "git/Repository", "to": "git/base_files", "kind": "uses"},
+    {"from": "git/Repository", "to": "git/git_lfs", "kind": "uses"},
+    {"from": "git/Export", "to": "git/TemporaryFolder", "kind": "owns"},
+    {"from": "git/Export", "to": "git/NotFiles", "kind": "owns"},
+    {"from": "git/Index", "to": "git/NotFiles", "kind": "owns"},
+    {"from": "git/Index", "to": "git/IndexFile", "kind": "owns"},
+    {"from": "git/Git", "to": "git/GitError", "kind": "creates"},
+    {"from": "git/base_files", "to": "git/TemporaryFolder", "kind": "uses"}
+  ]
+}

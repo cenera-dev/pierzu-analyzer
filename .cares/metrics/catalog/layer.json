@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "metrics/catalog",
+  "name": "Catalog",
+  "responsibility": "Lists every built-in metric in its fixed order, and measures which share of the code the metrics could read.",
+  "files": ["crates/pierzu-metrics/src/lib.rs", "crates/pierzu-metrics/src/coverage.rs", "crates/pierzu-metrics/src/test_support.rs"],
+  "classes": [
+    {"id": "metrics/catalog/all", "kind": "functions", "file": "crates/pierzu-metrics/src/lib.rs", "line": 48, "summary": "Every built-in metric, in report order"},
+    {"id": "metrics/catalog/Coverage", "kind": "struct", "file": "crates/pierzu-metrics/src/coverage.rs", "line": 9, "summary": "Lines and functions the metrics could measure"}
+  ],
+  "relations": [
+    {"from": "metrics/catalog/all", "to": "metrics/size/Cognitive", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/size/Cyclomatic", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/size/NestingDepth", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/size/FunctionLength", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/size/FileLength", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/size/ParameterCount", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/clones/ExactClones", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/clones/RenamedClones", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/clones/ReimplementedHelpers", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/FakeImplementations", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/Stubs", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/PanickingShortcuts", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/SwallowedErrors", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/LintSuppressions", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/SkippedTests", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/TestsWithoutAssertions", "kind": "creates"},
+    {"from": "metrics/catalog/all", "to": "metrics/patterns/UnsafeCode", "kind": "creates"},
+    {"from": "metrics/catalog/Coverage", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "metrics/catalog/Coverage", "to": "lang/language/CodeLines", "kind": "uses"}
+  ]
+}

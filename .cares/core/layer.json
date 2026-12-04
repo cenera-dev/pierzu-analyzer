@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "core",
+  "name": "Core",
+  "responsibility": "Holds the model every crate shares (files, units, findings, the metric contract), runs metrics over files, and compares the findings of two versions of a project.",
+  "children": [
+    {"id": "core/model", "name": "Model", "summary": "Analyzed and parsed files, units, findings, fingerprints and the metric contract"},
+    {"id": "core/engine", "name": "Engine", "summary": "Runs registered metrics, applies pierzu-ignore suppressions and computes health scores"},
+    {"id": "core/comparison", "name": "Comparison", "summary": "Pairs files and units across two versions and finds new or worse findings"}
+  ],
+  "relations": [
+    {"from": "core/engine", "to": "core/model", "kind": "depends_on"},
+    {"from": "core/comparison", "to": "core/model", "kind": "depends_on"},
+    {"from": "core/comparison", "to": "core/engine", "kind": "depends_on", "note": "untyped: sorts regressions with the engine's finding sort key"}
+  ]
+}

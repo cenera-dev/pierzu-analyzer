@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "metrics/clones",
+  "name": "Clones",
+  "responsibility": "Finds code blocks repeated exactly or with renamed names across the project, and new functions that reimplement an existing helper.",
+  "files": ["crates/pierzu-metrics/src/clones.rs", "crates/pierzu-metrics/src/exact_clones.rs", "crates/pierzu-metrics/src/renamed_clones.rs", "crates/pierzu-metrics/src/reimplemented_helpers.rs"],
+  "classes": [
+    {"id": "metrics/clones/Fragment", "kind": "struct", "file": "crates/pierzu-metrics/src/clones.rs", "line": 29, "summary": "A code block of a function with its exact and normalized hashes"},
+    {"id": "metrics/clones/Comparison", "kind": "struct", "file": "crates/pierzu-metrics/src/clones.rs", "line": 70, "summary": "Which token stream a clone metric compares and how it reports"},
+    {"id": "metrics/clones/CloneGroups", "kind": "struct", "file": "crates/pierzu-metrics/src/clones.rs", "line": 311, "summary": "Fragments grouped by equal hash"},
+    {"id": "metrics/clones/ExactClones", "kind": "struct", "file": "crates/pierzu-metrics/src/exact_clones.rs", "line": 8, "summary": "Blocks repeated token for token"},
+    {"id": "metrics/clones/RenamedClones", "kind": "struct", "file": "crates/pierzu-metrics/src/renamed_clones.rs", "line": 11, "summary": "Blocks repeated with renamed names or literals"},
+    {"id": "metrics/clones/ReimplementedHelpers", "kind": "struct", "file": "crates/pierzu-metrics/src/reimplemented_helpers.rs", "line": 23, "summary": "New functions that copy an existing helper"}
+  ],
+  "relations": [
+    {"from": "metrics/clones/ExactClones", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/clones/RenamedClones", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/clones/ReimplementedHelpers", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/clones/ExactClones", "to": "metrics/clones/Comparison", "kind": "uses"},
+    {"from": "metrics/clones/RenamedClones", "to": "metrics/clones/Comparison", "kind": "uses"},
+    {"from": "metrics/clones/CloneGroups", "to": "metrics/clones/Fragment", "kind": "uses", "note": "borrows the fragments it groups"},
+    {"from": "metrics/clones/Fragment", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "metrics/clones/Fragment", "to": "core/model/Unit", "kind": "uses"},
+    {"from": "metrics/clones/Comparison", "to": "lang/language/Stream", "kind": "owns"},
+    {"from": "metrics/clones/CloneGroups", "to": "metrics/size/Measured", "kind": "creates"},
+    {"from": "metrics/clones/ReimplementedHelpers", "to": "metrics/patterns/LineMatch", "kind": "uses"},
+    {"from": "metrics/clones/ReimplementedHelpers", "to": "metrics/patterns/FakeImplementations", "kind": "uses", "note": "asks whether a function may override code it cannot see"}
+  ]
+}

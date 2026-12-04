@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "lang",
+  "name": "Languages",
+  "responsibility": "Finds the source files of a project, reads and parses them within safety limits, and gives the metrics language-neutral answers about units, constructs, tokens and code patterns.",
+  "rules": ["Only pierzu-lang knows Rust and C++ syntax; everything above the unit layer is language-neutral"],
+  "children": [
+    {"id": "lang/language", "name": "Language model", "summary": "The Language and Syntax traits, tokens, code patterns and tree walking"},
+    {"id": "lang/loading", "name": "Loading", "summary": "File discovery, reading within limits, parsing around unreadable code and ignored macros"},
+    {"id": "lang/rust", "name": "Rust", "summary": "Rust rules: units, tests, assertions, suppressions and syntax roles"},
+    {"id": "lang/cpp", "name": "C++", "summary": "C++ rules: units, tests, assertions, macros and the forms tree-sitter cannot read"}
+  ],
+  "relations": [
+    {"from": "lang/language", "to": "lang/loading", "kind": "depends_on", "note": "language methods take the parse settings"},
+    {"from": "lang/loading", "to": "lang/language", "kind": "depends_on"},
+    {"from": "lang/loading", "to": "lang/cpp", "kind": "depends_on", "note": "collects the macro definitions of a C++ project"},
+    {"from": "lang/rust", "to": "lang/language", "kind": "depends_on"},
+    {"from": "lang/rust", "to": "lang/loading", "kind": "depends_on"},
+    {"from": "lang/cpp", "to": "lang/language", "kind": "depends_on"},
+    {"from": "lang/cpp", "to": "lang/loading", "kind": "depends_on"}
+  ]
+}

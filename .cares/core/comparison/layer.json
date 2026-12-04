@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "core/comparison",
+  "name": "Comparison",
+  "responsibility": "Pairs the files and units of a base and a changed version, and reports findings that are new or worse, weakened tests and changes a human should look at.",
+  "files": ["crates/pierzu-core/src/comparison.rs", "crates/pierzu-core/src/comparison/**"],
+  "classes": [
+    {"id": "core/comparison/ComparedCode", "kind": "struct", "file": "crates/pierzu-core/src/comparison.rs", "line": 34, "summary": "The files, findings and block counts of one side of a comparison"},
+    {"id": "core/comparison/Regression", "kind": "struct", "file": "crates/pierzu-core/src/comparison.rs", "line": 49, "summary": "A finding that is new or worse than in the base"},
+    {"id": "core/comparison/Status", "kind": "enum", "file": "crates/pierzu-core/src/comparison.rs", "line": 42, "summary": "New or worse"},
+    {"id": "core/comparison/BlockCounts", "kind": "struct", "file": "crates/pierzu-core/src/comparison/block_counts.rs", "line": 5, "summary": "How often each code block occurs, to tell moved code from new clones"},
+    {"id": "core/comparison/Pairing", "kind": "struct", "file": "crates/pierzu-core/src/comparison/file_pairs.rs", "line": 29, "summary": "Matches base files to changed files, following renames"},
+    {"id": "core/comparison/UnitPairs", "kind": "struct", "file": "crates/pierzu-core/src/comparison/unit_pairs.rs", "line": 89, "summary": "Matches base functions to changed functions"},
+    {"id": "core/comparison/Group", "kind": "struct", "file": "crates/pierzu-core/src/comparison/clone_groups.rs", "line": 8, "summary": "The findings of one clone group"},
+    {"id": "core/comparison/Mark", "kind": "struct", "file": "crates/pierzu-core/src/comparison/needs_human.rs", "line": 30, "summary": "A change a human should review"},
+    {"id": "core/comparison/MarkKind", "kind": "enum", "file": "crates/pierzu-core/src/comparison/needs_human.rs", "line": 7, "summary": "Why a change needs a human"},
+    {"id": "core/comparison/MadeTestCode", "kind": "struct", "file": "crates/pierzu-core/src/comparison/became_test_code.rs", "line": 11, "summary": "Production code that a change moved into test code"},
+    {"id": "core/comparison/CodeWords", "kind": "struct", "file": "crates/pierzu-core/src/comparison/production_code.rs", "line": 30, "summary": "The words of production code, to see what a test checks"},
+    {"id": "core/comparison/TestAssertions", "kind": "struct", "file": "crates/pierzu-core/src/comparison/weakened_tests.rs", "line": 21, "summary": "The assertions of one test"},
+    {"id": "core/comparison/Assertion", "kind": "struct", "file": "crates/pierzu-core/src/comparison/weakened_tests.rs", "line": 9, "summary": "One assertion and what it checks"},
+    {"id": "core/comparison/WeakenedTest", "kind": "struct", "file": "crates/pierzu-core/src/comparison/weakened_tests.rs", "line": 55, "summary": "A test that checks less after the change"}
+  ],
+  "relations": [
+    {"from": "core/comparison/ComparedCode", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "core/comparison/ComparedCode", "to": "core/model/Finding", "kind": "uses"},
+    {"from": "core/comparison/ComparedCode", "to": "core/comparison/BlockCounts", "kind": "uses"},
+    {"from": "core/comparison/Regression", "to": "core/model/Finding", "kind": "uses"},
+    {"from": "core/comparison/Regression", "to": "core/comparison/Status", "kind": "owns"},
+    {"from": "core/comparison/Pairing", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "core/comparison/UnitPairs", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "core/comparison/UnitPairs", "to": "core/model/Unit", "kind": "uses"},
+    {"from": "core/comparison/Group", "to": "core/model/Finding", "kind": "uses"},
+    {"from": "core/comparison/Mark", "to": "core/comparison/MarkKind", "kind": "owns"},
+    {"from": "core/comparison/Mark", "to": "core/model/RepoPath", "kind": "owns"},
+    {"from": "core/comparison/MadeTestCode", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "core/comparison/TestAssertions", "to": "core/comparison/Assertion", "kind": "owns"},
+    {"from": "core/comparison/WeakenedTest", "to": "core/model/RepoPath", "kind": "uses", "note": "borrows the path of the test file"}
+  ]
+}

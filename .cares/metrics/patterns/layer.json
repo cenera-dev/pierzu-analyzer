@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "metrics/patterns",
+  "name": "Code patterns",
+  "responsibility": "Reports code that is present but should not be: stubs, fake implementations, panicking shortcuts, swallowed errors, unsafe code, lint suppressions, skipped tests and tests without assertions.",
+  "files": ["crates/pierzu-metrics/src/presence.rs", "crates/pierzu-metrics/src/fake_implementations.rs", "crates/pierzu-metrics/src/stubs.rs", "crates/pierzu-metrics/src/panicking_shortcuts.rs", "crates/pierzu-metrics/src/swallowed_errors.rs", "crates/pierzu-metrics/src/lint_suppressions.rs", "crates/pierzu-metrics/src/skipped_tests.rs", "crates/pierzu-metrics/src/tests_without_assertions.rs", "crates/pierzu-metrics/src/unsafe_code.rs"],
+  "classes": [
+    {"id": "metrics/patterns/LineMatch", "kind": "struct", "file": "crates/pierzu-metrics/src/presence.rs", "line": 12, "summary": "A pattern match on one line, ready to become a finding"},
+    {"id": "metrics/patterns/Certainty", "kind": "struct", "file": "crates/pierzu-metrics/src/presence.rs", "line": 68, "summary": "Whether a match is in readable code and inside a function"},
+    {"id": "metrics/patterns/FakeImplementations", "kind": "struct", "file": "crates/pierzu-metrics/src/fake_implementations.rs", "line": 9, "summary": "Functions that return a constant instead of doing their job"},
+    {"id": "metrics/patterns/Stubs", "kind": "struct", "file": "crates/pierzu-metrics/src/stubs.rs", "line": 8, "summary": "todo!, unimplemented! and similar placeholders"},
+    {"id": "metrics/patterns/PanickingShortcuts", "kind": "struct", "file": "crates/pierzu-metrics/src/panicking_shortcuts.rs", "line": 8, "summary": "unwrap, expect and similar calls in production code"},
+    {"id": "metrics/patterns/SwallowedErrors", "kind": "struct", "file": "crates/pierzu-metrics/src/swallowed_errors.rs", "line": 8, "summary": "Errors that are caught and dropped"},
+    {"id": "metrics/patterns/UnsafeCode", "kind": "struct", "file": "crates/pierzu-metrics/src/unsafe_code.rs", "line": 7, "summary": "unsafe blocks and casts that bypass the type system"},
+    {"id": "metrics/patterns/LintSuppressions", "kind": "struct", "file": "crates/pierzu-metrics/src/lint_suppressions.rs", "line": 6, "summary": "allow attributes and lint pragmas"},
+    {"id": "metrics/patterns/SkippedTests", "kind": "struct", "file": "crates/pierzu-metrics/src/skipped_tests.rs", "line": 7, "summary": "Tests marked ignored or disabled"},
+    {"id": "metrics/patterns/TestsWithoutAssertions", "kind": "struct", "file": "crates/pierzu-metrics/src/tests_without_assertions.rs", "line": 6, "summary": "Tests that check nothing"}
+  ],
+  "relations": [
+    {"from": "metrics/patterns/FakeImplementations", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/Stubs", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/PanickingShortcuts", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/SwallowedErrors", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/UnsafeCode", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/LintSuppressions", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/SkippedTests", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/TestsWithoutAssertions", "to": "core/model/Metric", "kind": "implements"},
+    {"from": "metrics/patterns/Stubs", "to": "lang/language/Pattern", "kind": "uses"},
+    {"from": "metrics/patterns/PanickingShortcuts", "to": "lang/language/Pattern", "kind": "uses"},
+    {"from": "metrics/patterns/SwallowedErrors", "to": "lang/language/Pattern", "kind": "uses"},
+    {"from": "metrics/patterns/UnsafeCode", "to": "lang/language/Pattern", "kind": "uses"},
+    {"from": "metrics/patterns/Certainty", "to": "lang/language/Language", "kind": "uses"},
+    {"from": "metrics/patterns/Certainty", "to": "core/model/AnalyzedFile", "kind": "uses"},
+    {"from": "metrics/patterns/LineMatch", "to": "core/model/Severity", "kind": "owns"},
+    {"from": "metrics/patterns/FakeImplementations", "to": "metrics/patterns/LineMatch", "kind": "uses"},
+    {"from": "metrics/patterns/LintSuppressions", "to": "metrics/patterns/LineMatch", "kind": "uses"},
+    {"from": "metrics/patterns/SkippedTests", "to": "metrics/patterns/LineMatch", "kind": "uses"},
+    {"from": "metrics/patterns/TestsWithoutAssertions", "to": "metrics/patterns/LineMatch", "kind": "uses"},
+    {"from": "metrics/patterns/SkippedTests", "to": "core/model/SkippedTest", "kind": "uses"},
+    {"from": "metrics/patterns/LintSuppressions", "to": "core/model/LintSuppression", "kind": "uses"}
+  ]
+}
