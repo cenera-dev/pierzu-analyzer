@@ -22,7 +22,7 @@ pub(crate) use macro_definitions::{MacroDefinitions, add_definition};
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
-use crate::{Language, ParseSettings, Pattern, Syntax, TestWithoutAssertion};
+use crate::{IgnoredMacros, Language, Pattern, Syntax, TestWithoutAssertion};
 use pierzu_core::{Ctx, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
@@ -52,8 +52,8 @@ impl Language for Cpp {
         &syntax::CppSyntax
     }
 
-    fn ignored_text(&self, source: &str, settings: &ParseSettings) -> Vec<Range<usize>> {
-        ignored_macro_uses::ignored_macro_uses(source, &settings.ignored_macros)
+    fn ignored_text(&self, source: &str, macros: &IgnoredMacros) -> Vec<Range<usize>> {
+        ignored_macro_uses::ignored_macro_uses(source, macros)
     }
 
     fn unreadable_forms(&self, file: &ParsedFile) -> Vec<Vec<Range<usize>>> {

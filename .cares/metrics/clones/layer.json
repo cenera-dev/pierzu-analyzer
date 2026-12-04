@@ -22,6 +22,8 @@
     {"from": "metrics/clones/Fragment", "to": "core/model/AnalyzedFile", "kind": "uses"},
     {"from": "metrics/clones/Fragment", "to": "core/model/Unit", "kind": "uses"},
     {"from": "metrics/clones/Comparison", "to": "lang/language/Stream", "kind": "owns"},
+    {"from": "metrics/clones/Fragment", "to": "lang/language/Stream", "kind": "uses"},
+    {"from": "metrics/clones/ReimplementedHelpers", "to": "lang/language/Stream", "kind": "uses"},
     {"from": "metrics/clones/CloneGroups", "to": "metrics/size/Measured", "kind": "creates"},
     {"from": "metrics/clones/ReimplementedHelpers", "to": "metrics/patterns/LineMatch", "kind": "uses"},
     {"from": "metrics/clones/ReimplementedHelpers", "to": "metrics/patterns/FakeImplementations", "kind": "uses", "note": "asks whether a function may override code it cannot see"}

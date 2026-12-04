@@ -3,7 +3,7 @@
   "id": "lang/loading",
   "name": "Loading",
   "responsibility": "Discovers the source files of a project, reads them within size, depth and time limits, and parses them around ignored macros and code tree-sitter cannot read.",
-  "files": ["crates/pierzu-lang/src/lib.rs", "crates/pierzu-lang/src/discover.rs", "crates/pierzu-lang/src/load.rs", "crates/pierzu-lang/src/parse.rs", "crates/pierzu-lang/src/limits.rs", "crates/pierzu-lang/src/paths.rs", "crates/pierzu-lang/src/path_patterns.rs", "crates/pierzu-lang/src/export_macros.rs", "crates/pierzu-lang/src/ignored_macros.rs", "crates/pierzu-lang/src/ignored_text.rs", "crates/pierzu-lang/src/blanked_forms.rs"],
+  "files": ["crates/pierzu-lang/src/lib.rs", "crates/pierzu-lang/src/discover.rs", "crates/pierzu-lang/src/load.rs", "crates/pierzu-lang/src/parse.rs", "crates/pierzu-lang/src/limits.rs", "crates/pierzu-lang/src/path_patterns.rs", "crates/pierzu-lang/src/export_macros.rs", "crates/pierzu-lang/src/ignored_text.rs", "crates/pierzu-lang/src/blanked_forms.rs"],
   "classes": [
     {"id": "lang/loading/Discovery", "kind": "struct", "file": "crates/pierzu-lang/src/discover.rs", "line": 95, "summary": "The source files found under a root, following .gitignore"},
     {"id": "lang/loading/SourceFile", "kind": "struct", "file": "crates/pierzu-lang/src/discover.rs", "line": 17, "summary": "A found file with its repository path and language"},
@@ -17,11 +17,13 @@
     {"id": "lang/loading/Limits", "kind": "struct", "file": "crates/pierzu-lang/src/limits.rs", "line": 14, "summary": "Largest file, deepest nesting and longest parse time"},
     {"id": "lang/loading/Limit", "kind": "enum", "file": "crates/pierzu-lang/src/limits.rs", "line": 34, "summary": "The limit a file went over"},
     {"id": "lang/loading/PathPatterns", "kind": "struct", "file": "crates/pierzu-lang/src/path_patterns.rs", "line": 7, "summary": "Glob patterns of paths to ignore or allow"},
-    {"id": "lang/loading/IgnoredMacros", "kind": "struct", "file": "crates/pierzu-lang/src/ignored_macros.rs", "line": 25, "summary": "Macro names the C++ parser reads as blank"},
     {"id": "lang/loading/ProjectMacros", "kind": "struct", "file": "crates/pierzu-lang/src/export_macros.rs", "line": 16, "summary": "The export macros a C++ project defines"}
   ],
   "relations": [
-    {"from": "lang/loading/Discovery", "to": "lang/loading/SourceFile", "kind": "owns"},
+    {"from": "lang/loading/Discovery", "to": "lang/loading/SourceFile", "kind": "owns", "note": "until read_files moves each file into ReadFiles"},
+    {"from": "lang/loading/ReadFiles", "to": "lang/loading/Discovery", "kind": "uses", "note": "consumes it in read_files"},
+    {"from": "lang/loading/ReadFiles", "to": "lang/loading/ProjectMacros", "kind": "owns", "note": "the macros of the read C++ files"},
+    {"from": "lang/loading/ReadFiles", "to": "lang/loading/Limits", "kind": "owns"},
     {"from": "lang/loading/SourceFile", "to": "lang/language/Language", "kind": "uses"},
     {"from": "lang/loading/SourceFile", "to": "core/model/RepoPath", "kind": "owns"},
     {"from": "lang/loading/ReadFiles", "to": "lang/loading/SourceFile", "kind": "owns", "note": "in its private ReadFile list"},
@@ -31,11 +33,13 @@
     {"from": "lang/loading/OverLimit", "to": "lang/loading/Limit", "kind": "owns"},
     {"from": "lang/loading/OverLimit", "to": "core/model/RepoPath", "kind": "owns"},
     {"from": "lang/loading/parse", "to": "lang/language/Language", "kind": "uses"},
+    {"from": "lang/loading/parse", "to": "lang/registry/languages", "kind": "uses", "note": "picks the language of a path"},
     {"from": "lang/loading/parse", "to": "lang/loading/ParseSettings", "kind": "uses"},
     {"from": "lang/loading/parse", "to": "core/model/ParsedFile", "kind": "creates"},
-    {"from": "lang/loading/ParseSettings", "to": "lang/loading/IgnoredMacros", "kind": "owns"},
+    {"from": "lang/loading/ParseSettings", "to": "lang/language/IgnoredMacros", "kind": "owns"},
+    {"from": "lang/loading/ParseSettings", "to": "lang/loading/ProjectMacros", "kind": "uses", "note": "adds the export macros a project defines to the ignored macros"},
     {"from": "lang/loading/ParseSettings", "to": "lang/loading/Limits", "kind": "owns"},
-    {"from": "lang/loading/IgnoredMacros", "to": "lang/loading/ProjectMacros", "kind": "uses"},
+    {"from": "lang/loading/ProjectMacros", "to": "lang/language/IgnoredMacros", "kind": "uses"},
     {"from": "lang/loading/ProjectMacros", "to": "lang/cpp/MacroDefinitions", "kind": "uses"}
   ]
 }

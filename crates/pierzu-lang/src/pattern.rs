@@ -1,11 +1,10 @@
 //! Presence rules as tree-sitter queries: each language describes what a rule matches in its own grammar
 //! (`queries/<language>/<rule>.scm`), so the metric reporting the matches never names a node kind.
 
-use crate::{LANGUAGES, Language, next_outside_subtree};
+use crate::{Language, next_outside_subtree};
 use pierzu_core::{CodeRegion, ParsedFile, Severity};
 use regex::Regex;
 use std::ops::Range;
-use std::sync::OnceLock;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{CaptureQuantifier, Node, Query, QueryCapture, QueryCursor, QueryPredicateArg};
 
@@ -32,7 +31,7 @@ impl Pattern {
     ];
 
     /// The pattern's position in [`ALL`](Self::ALL).
-    fn index(self) -> usize {
+    pub(crate) fn index(self) -> usize {
         match self {
             Self::UnsafeCode => 0,
             Self::SwallowedErrors => 1,
@@ -408,34 +407,10 @@ fn descendant_condition(query: &Query, index: usize) -> Result<Option<Descendant
     Ok(descendant)
 }
 
-/// The query for `pattern` in `language` (one of [`LANGUAGES`]), compiled on first use. `None` when the language
-/// doesn't describe the pattern (or its query is broken, which a test rules out).
-pub fn pattern_query(language: &dyn Language, pattern: Pattern) -> Option<&'static PatternQuery> {
-    static COMPILED: OnceLock<Vec<Vec<Option<PatternQuery>>>> = OnceLock::new();
-    let all = COMPILED.get_or_init(|| {
-        LANGUAGES
-            .iter()
-            .map(|language| {
-                Pattern::ALL
-                    .iter()
-                    .map(|&pattern| {
-                        let source = language.pattern_source(pattern)?;
-                        PatternQuery::new(*language, source).ok()
-                    })
-                    .collect()
-            })
-            .collect()
-    });
-    let position = LANGUAGES
-        .iter()
-        .position(|known| known.name() == language.name())?;
-    all[position][pattern.index()].as_ref()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Cpp, Rust, parse_source};
+    use crate::{Cpp, LANGUAGES, Rust, parse_source};
 
     #[test]
     fn every_query_compiles_and_follows_the_conventions() {

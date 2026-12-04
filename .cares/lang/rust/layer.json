@@ -16,9 +16,11 @@
     {"from": "lang/rust/Rust", "to": "lang/rust/RustSyntax", "kind": "uses"},
     {"from": "lang/rust/Rust", "to": "lang/rust/units", "kind": "uses"},
     {"from": "lang/rust/units", "to": "core/model/Unit", "kind": "creates"},
-    {"from": "lang/rust/units", "to": "lang/loading/parse", "kind": "uses"},
+    {"from": "lang/rust/units", "to": "lang/language/Visit", "kind": "creates"},
     {"from": "lang/rust/Rust", "to": "core/model/LintSuppression", "kind": "creates"},
     {"from": "lang/rust/Rust", "to": "core/model/SkippedTest", "kind": "creates"},
+    {"from": "lang/rust/Rust", "to": "lang/rust/Checks", "kind": "uses"},
+    {"from": "lang/rust/Checks", "to": "lang/language/TestWithoutAssertion", "kind": "creates"},
     {"from": "lang/rust/Checks", "to": "core/comparison/TestAssertions", "kind": "creates"}
   ]
 }

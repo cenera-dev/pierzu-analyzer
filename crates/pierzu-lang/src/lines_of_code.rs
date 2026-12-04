@@ -1,8 +1,8 @@
 //! Lines of code: lines with at least one character that is neither whitespace nor part of a
 //! comment. Doc comments are comments; a `//` inside a string is code.
 
-use crate::{Language, language_named};
-use pierzu_core::{AnalyzedFile, BlankedCode, CodeRegion, ParsedFile};
+use crate::Language;
+use pierzu_core::{BlankedCode, CodeRegion, ParsedFile};
 use std::ops::Range;
 
 /// Counts the lines of code of byte ranges of one file, inside the range it was built for. It finds the comments
@@ -136,20 +136,10 @@ fn comments(language: &dyn Language, file: &ParsedFile, bytes: &Range<usize>) ->
     comments
 }
 
-/// The file's lines of code outside its test code: what file_length measures and what weighs a file in the project's
-/// health score.
-pub fn production_lines_of_code(file: &AnalyzedFile) -> usize {
-    let parsed = file.parsed();
-    language_named(parsed.language()).map_or(0, |language| {
-        CodeLines::new(language, parsed).count(&file.production_code())
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{Cpp, Rust, parse_source};
-    use pierzu_core::RepoPath;
 
     fn parse(language: &dyn Language, source: &str) -> ParsedFile {
         parse_source(language, "sample".into(), source.to_string()).unwrap()
@@ -241,12 +231,5 @@ mod tests {
         let lines = CodeLines::within(&Rust, &file, b..source.len());
         assert_eq!(lines.count(&(b..source.len()).into()), 3);
         assert_eq!(lines.comments.len(), 3);
-    }
-
-    #[test]
-    fn production_lines_of_code_leaves_out_test_code() {
-        let source = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n";
-        let file = Rust.analyze(RepoPath::new("a.rs").unwrap(), parse(&Rust, source));
-        assert_eq!(production_lines_of_code(&file), 1);
     }
 }
