@@ -24,20 +24,3 @@ impl IgnoredNames {
         self.0.iter().any(|name| source.contains(name.as_str()))
     }
 }
-
-/// Fails on a name that is not a plain ASCII identifier.
-pub fn check_macro_name(name: &str) -> Result<(), String> {
-    if is_plain_identifier(name) {
-        Ok(())
-    } else {
-        Err(format!(
-            "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
-             and do not start with a digit"
-        ))
-    }
-}
-
-pub(crate) fn is_plain_identifier(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}

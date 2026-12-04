@@ -23,9 +23,9 @@ mod test_assertions;
 mod tokens;
 mod walk;
 
-pub use cpp::{Cpp, IgnoredMacros, ProjectMacros};
+pub use cpp::{Cpp, IgnoredMacros, ProjectMacros, check_macro_name};
 pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
-pub use ignored_names::{IgnoredNames, check_macro_name};
+pub use ignored_names::IgnoredNames;
 pub use language::Language;
 pub use languages::{
     LANGUAGES, language_for_path, language_named, pattern_query, production_lines_of_code,

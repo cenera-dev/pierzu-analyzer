@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "lang/loading",
   "name": "Loading",
-  "responsibility": "Discovers the source files of a project, reads them within size, depth and time limits, and parses them around ignored macros and code tree-sitter cannot read.",
+  "responsibility": "Discovers the source files of a project, reads them within size, depth and time limits, and parses them around ignored macros and code tree-sitter cannot read. It also holds the crate root, which re-exports the public API and sits here because loading is the top of the crate.",
   "files": ["crates/pierzu-lang/src/lib.rs", "crates/pierzu-lang/src/discover.rs", "crates/pierzu-lang/src/load.rs", "crates/pierzu-lang/src/parse.rs", "crates/pierzu-lang/src/limits.rs", "crates/pierzu-lang/src/path_patterns.rs", "crates/pierzu-lang/src/project_macro_files.rs", "crates/pierzu-lang/src/ignored_text.rs", "crates/pierzu-lang/src/blanked_forms.rs"],
   "classes": [
     {"id": "lang/loading/Discovery", "kind": "struct", "file": "crates/pierzu-lang/src/discover.rs", "line": 99, "summary": "The source files found under a root, following .gitignore"},

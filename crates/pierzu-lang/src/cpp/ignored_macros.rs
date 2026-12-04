@@ -1,7 +1,6 @@
 //! Macros Pierzu reads as blank space: the built-in calling conventions and the names the project lists.
 
-use crate::ignored_names::is_plain_identifier;
-use crate::{IgnoredNames, check_macro_name};
+use crate::IgnoredNames;
 
 /// Read like listed names in every project, with [`CALLING_CONVENTION_KEYWORDS`]: the calling conventions of the Windows
 /// and Vulkan headers, which the parser cannot read in a member declaration.
@@ -57,7 +56,7 @@ impl IgnoredMacros {
     }
 
     /// These names and the export macros `found` in the project: see [`crate::ProjectMacros`].
-    pub fn with_found(&self, found: Vec<String>) -> Self {
+    pub(crate) fn with_found(&self, found: Vec<String>) -> Self {
         let mut names = self.names.clone();
         for name in &found {
             names.insert(name.clone());
@@ -80,7 +79,6 @@ impl IgnoredMacros {
     }
 }
 
-/// Names that C++ reads as keywords in some places.
 const CONTEXTUAL_KEYWORDS: &[&str] = &["final", "import", "module", "override"];
 
 fn built_in_names() -> impl Iterator<Item = &'static str> {
@@ -185,6 +183,23 @@ const KEYWORDS: &[&str] = &[
     "xor",
     "xor_eq",
 ];
+
+/// Fails on a name that is not a plain ASCII identifier.
+pub fn check_macro_name(name: &str) -> Result<(), String> {
+    if is_plain_identifier(name) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{name:?} is not a macro name: use only the letters A-Z and a-z, digits and `_`, \
+             and do not start with a digit"
+        ))
+    }
+}
+
+fn is_plain_identifier(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
 
 #[cfg(test)]
 mod tests {

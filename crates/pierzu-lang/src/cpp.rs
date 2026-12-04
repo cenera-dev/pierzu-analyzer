@@ -19,7 +19,7 @@ mod test_code;
 mod units;
 mod unreadable_forms;
 
-pub use ignored_macros::IgnoredMacros;
+pub use ignored_macros::{IgnoredMacros, check_macro_name};
 pub use project_macros::ProjectMacros;
 
 use crate::ignore_comments::after_double_slash;
