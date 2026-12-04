@@ -88,5 +88,18 @@
   { "file": "positive/unsafe_code_asm.cpp", "unit": "spin", "line": 4, "value": 1, "severity": "Warning" },
   { "file": "positive/unsafe_code_asm.cpp", "unit": "spin", "line": 5, "value": 1, "severity": "Warning" },
   { "file": "positive/unsafe_code_qualified_method.h", "unit": "geo::Rect::area", "line": 7, "value": 1, "severity": "Info" },
-  { "file": "edge/unsafe_code_edge_cast_in_lambda.cpp", "unit": "round_all", "line": 4, "value": 1, "severity": "Info" }
+  { "file": "edge/unsafe_code_edge_cast_in_lambda.cpp", "unit": "round_all", "line": 4, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "view_of", "line": 16, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "address_of", "line": 23, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "writable", "line": 31, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "sum_of", "line": 42, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "apart", "line": 50, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "after_code", "line": 56, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "lower_case", "line": 62, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "outer", "line": 69, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "narrow", "line": 77, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "Holder::Holder", "line": 84, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "Holder::Holder#2", "line": 90, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "value_or_zero", "line": 102, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "documented", "line": 111, "value": 1, "severity": "Warning" }
 ]

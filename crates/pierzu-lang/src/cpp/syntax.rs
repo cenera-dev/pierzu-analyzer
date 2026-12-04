@@ -2,6 +2,7 @@ use super::accepted_forms::has_unread_callee;
 use super::const_overload::removes_const_from_const_overload;
 use super::constant_result;
 use super::names::{Names, parameter_list};
+use super::safety_comments;
 use super::units::outermost_template;
 use crate::walk::{
     child_of_kind, descendants, has_parent_of_kind, if_construct_kind, next_outside_subtree,
@@ -257,6 +258,10 @@ impl Syntax for CppSyntax {
 
     fn removes_const_from_const_overload(&self, cast: Node, source: &str) -> bool {
         removes_const_from_const_overload(cast, source)
+    }
+
+    fn has_safety_comment(&self, unsafe_code: Node, source: &str) -> bool {
+        safety_comments::has_safety_comment(unsafe_code, source)
     }
 
     fn const_declaration(&self, function: Node, source: &str) -> Option<ConstDeclaration> {

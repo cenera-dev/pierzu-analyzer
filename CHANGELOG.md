@@ -15,6 +15,12 @@ This file lists the changes that you can see when you use Pierzu. The newest ver
   `CLICOLOR_FORCE`, and writes no colour to a file or a pipe. The JSON and SARIF reports do not change.
 - A script that reads the text report must change. Use `--format json` in scripts: its shape does not change.
 
+### Metrics
+
+- C++ `unsafe_code`: a `// SAFETY:` comment directly above the statement that holds a `reinterpret_cast`, a
+  `const_cast` or a C-style cast makes the finding `Info`, not `Warning`, as in Rust. See
+  [Metrics](docs/metrics.md#unsafe_code).
+
 ## 0.2.0 (2026-12-03)
 
 Pierzu 0.2.0 checks a change, not only a whole project. Read [Checking a change](docs/checking-a-change.md) first.

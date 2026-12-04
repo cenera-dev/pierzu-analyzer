@@ -691,6 +691,42 @@ src/bytes.rs
 - The section counts only for the `unsafe fn`. An `unsafe` block, also the block inside the function, and an
   `unsafe impl` need a `// SAFETY:` comment.
 
+C++: write a `// SAFETY:` comment that says why a `reinterpret_cast`, a `const_cast` or a C-style cast is sound. Then
+Pierzu reports the cast as `Info`, not as `Warning`.
+
+```cpp
+const NodeView* view_of(const Node* node) {
+    // SAFETY: read in place; the layouts are held equal above.
+    return reinterpret_cast<const NodeView*>(
+        node);
+}
+
+int sum_of(const Node* first, const Node* second) {
+    return sum(
+        // SAFETY: the layouts are held equal above.
+        reinterpret_cast<const NodeView*>(first),
+        view_of(second));
+}
+```
+
+```text
+src/views.cpp
+   3  info  unsafe_code  view_of
+      `reinterpret_cast` / `const_cast` bypasses the type system
+  10  info  unsafe_code  sum_of
+      `reinterpret_cast` / `const_cast` bypasses the type system
+```
+
+- Put the comment on its own line directly above the statement, the declaration or the member initializer that holds
+  the cast. You can also put it above a part of the statement that starts its own line, for example an argument. Only
+  other comments can be between the comment and the code. A blank line stops the search.
+- A comment above an `if` or a loop does not count for a cast in its condition or its body. A comment above a function
+  or a type does not count. A comment at the end of a line of code does not count.
+- `/* SAFETY: ... */` also counts. A Doxygen comment (`/// SAFETY:` or `/** SAFETY: */`) does not count. Write
+  `SAFETY:` in capital letters.
+- The comment does not change inline assembly (`asm`). A `static_cast` to an integer type is `Info` with or without the
+  comment.
+
 C++: the non-const overload of a function often calls the const overload and removes `const` from the result.
 Pierzu does not report this `const_cast`:
 

@@ -4,9 +4,8 @@
 use super::Rust;
 use super::attributes::{attribute_of, comments_and_attributes_above, path};
 use crate::Language;
-use crate::walk::{
-    child_of_kind, has_parent_of_kind, last_row, only_named_code_child, starts_its_line,
-};
+use crate::safety_comments::{self, is_safety_comment};
+use crate::walk::{child_of_kind, has_parent_of_kind, only_named_code_child};
 use tree_sitter::Node;
 
 /// An `unsafe` block, `unsafe fn` or `unsafe impl` with a `SAFETY:` comment on its own line directly above it, where
@@ -32,7 +31,7 @@ pub(super) fn has_safety_comment(unsafe_code: Node, source: &str) -> bool {
 fn opens_with_safety_comment(unsafe_block: Node, source: &str) -> bool {
     child_of_kind(unsafe_block, "block")
         .and_then(|block| block.child(1))
-        .is_some_and(|first| is_safety_comment(first, source))
+        .is_some_and(|first| is_safety_comment(&Rust, first, source))
 }
 
 /// The `unsafe` block itself, and the statement, tail expression or match arm that holds it, where clippy's
@@ -70,29 +69,7 @@ fn is_whole_body_of_closure(block: Node, node: Node) -> bool {
 }
 
 fn safety_comment_above(node: Node, source: &str) -> bool {
-    let mut below = node;
-    for above in comments_and_attributes_above(node) {
-        let is_next_line = last_row(above) + 1 >= below.start_position().row;
-        if !is_next_line || !starts_its_line(above, source) {
-            return false;
-        }
-        if is_safety_comment(above, source) {
-            return true;
-        }
-        below = above;
-    }
-    false
-}
-
-fn is_safety_comment(node: Node, source: &str) -> bool {
-    let after_opening = match node.kind() {
-        "line_comment" => Rust.line_comment_text(node, source),
-        "block_comment" => source
-            .get(node.byte_range())
-            .and_then(|text| text.strip_prefix("/*")),
-        _ => None,
-    };
-    after_opening.is_some_and(|rest| rest.trim_start().starts_with("SAFETY:"))
+    safety_comments::safety_comment_above(&Rust, node, source, comments_and_attributes_above(node))
 }
 
 fn has_safety_section(function: Node, source: &str) -> bool {
