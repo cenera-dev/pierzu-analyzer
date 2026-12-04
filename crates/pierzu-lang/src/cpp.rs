@@ -4,6 +4,7 @@ mod assertions;
 mod const_overload;
 mod constant_result;
 mod ignored_macro_uses;
+mod ignored_macros;
 mod lexer;
 mod macro_definitions;
 mod member_declarations;
@@ -17,12 +18,14 @@ mod test_code;
 mod units;
 mod unreadable_forms;
 
+pub use ignored_macros::IgnoredMacros;
+
 pub(crate) use macro_definitions::{MacroDefinitions, add_definition};
 
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
 use crate::pattern::pattern_sources;
-use crate::{IgnoredMacros, Language, Pattern, Syntax, TestWithoutAssertion};
+use crate::{IgnoredNames, Language, Pattern, Syntax, TestWithoutAssertion};
 use pierzu_core::{Ctx, LintSuppression, ParsedFile, SkippedTest, TestAssertions, Unit};
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
@@ -52,8 +55,8 @@ impl Language for Cpp {
         &syntax::CppSyntax
     }
 
-    fn ignored_text(&self, source: &str, macros: &IgnoredMacros) -> Vec<Range<usize>> {
-        ignored_macro_uses::ignored_macro_uses(source, macros)
+    fn ignored_text(&self, source: &str, ignored_names: &IgnoredNames) -> Vec<Range<usize>> {
+        ignored_macro_uses::ignored_macro_uses(source, ignored_names)
     }
 
     fn unreadable_forms(&self, file: &ParsedFile) -> Vec<Vec<Range<usize>>> {

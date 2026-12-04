@@ -1,16 +1,16 @@
 //! Where C++ code uses the macros Pierzu ignores: built-in calling conventions and listed names. Nothing is preprocessed.
 
 use super::lexer::{Lexer, Token};
-use crate::IgnoredMacros;
+use crate::IgnoredNames;
 use std::ops::Range;
 
-/// The names of `macros` in `source` directly before what an export macro decorates, or before the `*` of a pointer to a
+/// The `names` (of ignored macros) in `source` directly before what an export macro decorates, or before the `*` of a pointer to a
 /// function, in source order. A name anywhere else is part of the code, and blanking it could make that code unreadable.
-pub(super) fn ignored_macro_uses(source: &str, macros: &IgnoredMacros) -> Vec<Range<usize>> {
-    if !macros.may_occur_in(source) {
+pub(super) fn ignored_macro_uses(source: &str, names: &IgnoredNames) -> Vec<Range<usize>> {
+    if !names.may_occur_in(source) {
         return Vec::new();
     }
-    Code::new(source).uses(macros)
+    Code::new(source).uses(names)
 }
 
 struct Code<'a> {
@@ -48,8 +48,8 @@ impl<'a> Code<'a> {
         Self { source, tokens }
     }
 
-    fn uses(&self, macros: &IgnoredMacros) -> Vec<Range<usize>> {
-        let listed = |at: usize| self.word(at).is_some_and(|word| macros.contains(word));
+    fn uses(&self, names: &IgnoredNames) -> Vec<Range<usize>> {
+        let listed = |at: usize| self.word(at).is_some_and(|word| names.contains(word));
         let mut uses = Vec::new();
         let mut start = 0;
         while start < self.tokens.len() {
@@ -181,6 +181,7 @@ impl<'a> Code<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::IgnoredMacros;
     use std::time::{Duration, Instant};
 
     fn macros() -> IgnoredMacros {
@@ -190,7 +191,7 @@ mod tests {
     /// `source` with every use of `API` and `R` replaced by underscores.
     fn marked(source: &str) -> String {
         let mut text = source.to_owned();
-        for range in ignored_macro_uses(source, &macros()) {
+        for range in ignored_macro_uses(source, macros().names()) {
             let underscores = "_".repeat(range.len());
             text.replace_range(range, &underscores);
         }
@@ -595,7 +596,7 @@ mod tests {
     #[test]
     fn calling_conventions_are_built_in() {
         let built_in = IgnoredMacros::default();
-        let read = |source: &str| ignored_macro_uses(source, &built_in).len();
+        let read = |source: &str| ignored_macro_uses(source, built_in.names()).len();
         assert_eq!(read("VOID NTAPI pass_on(PVOID value) {}"), 1);
         assert_eq!(read("VKAPI_ATTR VkBool32 VKAPI_CALL f(int s);"), 2);
         assert_eq!(read("typedef LRESULT (CALLBACK *WNDPROC)(HWND);"), 1);
@@ -743,7 +744,7 @@ mod tests {
         {
             let source = format!("{prefix}{}", piece.repeat(300_000 / piece.len()));
             let start = Instant::now();
-            let uses = ignored_macro_uses(&source, &macros());
+            let uses = ignored_macro_uses(&source, macros().names());
             let elapsed = start.elapsed();
             assert!(
                 elapsed < Duration::from_secs(10),
@@ -757,7 +758,7 @@ mod tests {
     fn a_long_preprocessor_line_takes_time_in_proportion_to_its_length() {
         let source = format!("#if {}", "R\"(a)\" ".repeat(700_000));
         let start = Instant::now();
-        assert!(ignored_macro_uses(&source, &macros()).is_empty());
+        assert!(ignored_macro_uses(&source, macros().names()).is_empty());
         assert!(start.elapsed() < Duration::from_secs(20));
     }
 }

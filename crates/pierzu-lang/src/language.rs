@@ -1,6 +1,6 @@
 use crate::ignore_comments::suppression_comments;
 use crate::paths::file_name_only;
-use crate::{IgnoredMacros, Pattern, Syntax, TestWithoutAssertion};
+use crate::{IgnoredNames, Pattern, Syntax, TestWithoutAssertion};
 use pierzu_core::{
     AnalyzedFile, Ctx, LintSuppression, ParsedFile, RepoPath, SkippedTest, TestAssertions, Unit,
     mark_test_units, number_duplicate_names,
@@ -17,9 +17,9 @@ pub trait Language: Send + Sync + std::fmt::Debug {
     fn grammar(&self) -> tree_sitter::Language;
     fn syntax(&self) -> &'static dyn Syntax;
 
-    /// The parts of `source` that `macros` say to read as blank space, in source order and on character
-    /// boundaries. Everything, the parser included, sees spaces there. Default: none.
-    fn ignored_text(&self, _source: &str, _macros: &IgnoredMacros) -> Vec<Range<usize>> {
+    /// The parts of `source` where this language reads one of `ignored_names` as blank space, in source order and on
+    /// character boundaries. Everything, the parser included, sees spaces there. Default: none.
+    fn ignored_text(&self, _source: &str, _ignored_names: &IgnoredNames) -> Vec<Range<usize>> {
         Vec::new()
     }
 

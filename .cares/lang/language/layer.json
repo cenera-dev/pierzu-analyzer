@@ -3,7 +3,7 @@
   "id": "lang/language",
   "name": "Language model",
   "responsibility": "Defines what a language must answer (units, tests, comments, syntax roles, code patterns) and the shared walking, token and line-counting helpers built on it.",
-  "files": ["crates/pierzu-lang/src/language.rs", "crates/pierzu-lang/src/paths.rs", "crates/pierzu-lang/src/ignored_macros.rs", "crates/pierzu-lang/src/syntax.rs", "crates/pierzu-lang/src/tokens.rs", "crates/pierzu-lang/src/pattern.rs", "crates/pierzu-lang/src/walk.rs", "crates/pierzu-lang/src/test_assertions.rs", "crates/pierzu-lang/src/safety_comments.rs", "crates/pierzu-lang/src/lines_of_code.rs", "crates/pierzu-lang/src/ignore_comments.rs"],
+  "files": ["crates/pierzu-lang/src/language.rs", "crates/pierzu-lang/src/paths.rs", "crates/pierzu-lang/src/ignored_names.rs", "crates/pierzu-lang/src/syntax.rs", "crates/pierzu-lang/src/tokens.rs", "crates/pierzu-lang/src/pattern.rs", "crates/pierzu-lang/src/walk.rs", "crates/pierzu-lang/src/test_assertions.rs", "crates/pierzu-lang/src/safety_comments.rs", "crates/pierzu-lang/src/lines_of_code.rs", "crates/pierzu-lang/src/ignore_comments.rs"],
   "classes": [
     {"id": "lang/language/Language", "kind": "trait", "file": "crates/pierzu-lang/src/language.rs", "line": 13, "summary": "What one language answers: extensions, grammar, units, tests, comments and suppressions"},
     {"id": "lang/language/Syntax", "kind": "trait", "file": "crates/pierzu-lang/src/syntax.rs", "line": 45, "summary": "Maps syntax nodes to constructs, token roles and boolean operators"},
@@ -20,13 +20,13 @@
     {"id": "lang/language/TestWithoutAssertion", "kind": "struct", "file": "crates/pierzu-lang/src/test_assertions.rs", "line": 9, "summary": "A test that asserts nothing"},
     {"id": "lang/language/CodeLines", "kind": "struct", "file": "crates/pierzu-lang/src/lines_of_code.rs", "line": 11, "summary": "Counts code lines of a region without comments or blank lines"},
     {"id": "lang/language/Visit", "kind": "struct", "file": "crates/pierzu-lang/src/walk.rs", "line": 7, "summary": "A node reached by the scope walk, with its enclosing names"},
-    {"id": "lang/language/IgnoredMacros", "kind": "struct", "file": "crates/pierzu-lang/src/ignored_macros.rs", "line": 25, "summary": "Macro names the C++ parser reads as blank"}
+    {"id": "lang/language/IgnoredNames", "kind": "struct", "file": "crates/pierzu-lang/src/ignored_names.rs", "line": 8, "summary": "Checked names a language reads as blank space, which only the crate can build"}
   ],
   "relations": [
+    {"from": "lang/language/Language", "to": "lang/language/IgnoredNames", "kind": "uses"},
     {"from": "lang/language/Language", "to": "lang/language/Syntax", "kind": "uses"},
     {"from": "lang/language/Language", "to": "lang/language/Pattern", "kind": "uses"},
     {"from": "lang/language/Language", "to": "lang/language/TestWithoutAssertion", "kind": "creates"},
-    {"from": "lang/language/Language", "to": "lang/language/IgnoredMacros", "kind": "uses"},
     {"from": "lang/language/Language", "to": "core/model/ParsedFile", "kind": "uses"},
     {"from": "lang/language/Language", "to": "core/model/Unit", "kind": "creates"},
     {"from": "lang/language/Language", "to": "core/model/AnalyzedFile", "kind": "creates"},

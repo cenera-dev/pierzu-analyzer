@@ -1,8 +1,8 @@
 //! The `#define` lines of a C++ file, and the names its code uses, to find the macros that only mark what a library
 //! exports.
 
+use super::ignored_macros::CALLING_CONVENTION_KEYWORDS;
 use super::lexer::{Lexer, Token};
-use crate::ignored_macros::CALLING_CONVENTION_KEYWORDS;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 

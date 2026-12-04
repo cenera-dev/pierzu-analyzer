@@ -17,7 +17,7 @@
     {"id": "lang/loading/Limits", "kind": "struct", "file": "crates/pierzu-lang/src/limits.rs", "line": 14, "summary": "Largest file, deepest nesting and longest parse time"},
     {"id": "lang/loading/Limit", "kind": "enum", "file": "crates/pierzu-lang/src/limits.rs", "line": 34, "summary": "The limit a file went over"},
     {"id": "lang/loading/PathPatterns", "kind": "struct", "file": "crates/pierzu-lang/src/path_patterns.rs", "line": 7, "summary": "Glob patterns of paths to ignore or allow"},
-    {"id": "lang/loading/ProjectMacros", "kind": "struct", "file": "crates/pierzu-lang/src/export_macros.rs", "line": 16, "summary": "The export macros a C++ project defines"}
+    {"id": "lang/loading/ProjectMacros", "kind": "struct", "file": "crates/pierzu-lang/src/export_macros.rs", "line": 12, "summary": "The export macros a C++ project defines"}
   ],
   "relations": [
     {"from": "lang/loading/Discovery", "to": "lang/loading/SourceFile", "kind": "owns", "note": "until read_files moves each file into ReadFiles"},
@@ -36,10 +36,10 @@
     {"from": "lang/loading/parse", "to": "lang/registry/languages", "kind": "uses", "note": "picks the language of a path"},
     {"from": "lang/loading/parse", "to": "lang/loading/ParseSettings", "kind": "uses"},
     {"from": "lang/loading/parse", "to": "core/model/ParsedFile", "kind": "creates"},
-    {"from": "lang/loading/ParseSettings", "to": "lang/language/IgnoredMacros", "kind": "owns"},
+    {"from": "lang/loading/ParseSettings", "to": "lang/cpp/IgnoredMacros", "kind": "owns"},
     {"from": "lang/loading/ParseSettings", "to": "lang/loading/ProjectMacros", "kind": "uses", "note": "adds the export macros a project defines to the ignored macros"},
     {"from": "lang/loading/ParseSettings", "to": "lang/loading/Limits", "kind": "owns"},
-    {"from": "lang/loading/ProjectMacros", "to": "lang/language/IgnoredMacros", "kind": "uses"},
+    {"from": "lang/loading/ProjectMacros", "to": "lang/cpp/IgnoredMacros", "kind": "uses"},
     {"from": "lang/loading/ProjectMacros", "to": "lang/cpp/MacroDefinitions", "kind": "uses"}
   ]
 }

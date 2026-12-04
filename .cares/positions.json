@@ -15,28 +15,82 @@
         840.0
       ],
       "git": [
-        760.0,
-        128.0
+        824.0,
+        160.0
       ],
       "harness": [
-        432.0,
-        -192.0
+        424.0,
+        -184.0
       ],
       "lang": [
         -16.0,
         640.0
       ],
       "metrics": [
-        208.0,
-        288.0
+        232.0,
+        264.0
       ],
       "report": [
-        488.0,
-        128.0
+        536.0,
+        256.0
       ],
       "tooling": [
         728.0,
         -184.0
+      ]
+    },
+    "cli": {
+      "cli/Analyzed": [
+        648.0,
+        456.0
+      ],
+      "cli/Args": [
+        288.0,
+        512.0
+      ],
+      "cli/Command": [
+        144.0,
+        240.0
+      ],
+      "cli/Format": [
+        520.0,
+        776.0
+      ],
+      "cli/LeftOut": [
+        1248.0,
+        184.0
+      ],
+      "cli/Outcome": [
+        264.0,
+        -160.0
+      ],
+      "cli/PathsOnDisk": [
+        1048.0,
+        400.0
+      ],
+      "cli/ProjectResult": [
+        600.0,
+        -152.0
+      ],
+      "cli/Side": [
+        552.0,
+        200.0
+      ],
+      "cli/StoredInGitLfs": [
+        824.0,
+        256.0
+      ],
+      "cli/marks": [
+        1312.0,
+        -96.0
+      ],
+      "cli/no_longer_analyzed": [
+        1024.0,
+        -40.0
+      ],
+      "cli/weakened": [
+        1520.0,
+        32.0
       ]
     },
     "core": {
@@ -137,6 +191,70 @@
         1008.0
       ]
     },
+    "git": {
+      "git/IndexFile": [
+        592.0,
+        328.0
+      ],
+      "git/NotFiles": [
+        136.0,
+        624.0
+      ],
+      "git/TemporaryFolder": [
+        576.0,
+        656.0
+      ]
+    },
+    "harness": {
+      "harness/CaseOutcome": [
+        520.0,
+        376.0
+      ],
+      "harness/CheckReport": [
+        424.0,
+        696.0
+      ],
+      "harness/CheckScore": [
+        1032.0,
+        400.0
+      ],
+      "harness/Corpus": [
+        360.0,
+        176.0
+      ],
+      "harness/Evaluation": [
+        632.0,
+        160.0
+      ],
+      "harness/Expected": [
+        144.0,
+        576.0
+      ],
+      "harness/Fuzz": [
+        912.0,
+        152.0
+      ],
+      "harness/Fuzzed": [
+        1328.0,
+        336.0
+      ],
+      "harness/RealFinding": [
+        696.0,
+        464.0
+      ],
+      "harness/ReportedFinding": [
+        800.0,
+        712.0
+      ],
+      "harness/Times": [
+        1208.0,
+        152.0
+      ],
+      "harness/main": [
+        624.0,
+        -112.0
+      ]
+    },
     "lang": {
       "lang/cpp": [
         592.0,
@@ -147,8 +265,12 @@
         -312.0
       ],
       "lang/loading": [
-        168.0,
-        488.0
+        152.0,
+        496.0
+      ],
+      "lang/registry": [
+        -112.0,
+        216.0
       ],
       "lang/rust": [
         -248.0,
@@ -277,8 +399,8 @@
         488.0
       ],
       "lang/loading/Limits": [
-        1296.0,
-        488.0
+        1248.0,
+        512.0
       ],
       "lang/loading/Loaded": [
         1008.0,
@@ -333,6 +455,100 @@
       "lang/rust/units": [
         120.0,
         216.0
+      ]
+    },
+    "metrics": {
+      "metrics/catalog": [
+        136.0,
+        -112.0
+      ],
+      "metrics/clones": [
+        112.0,
+        192.0
+      ],
+      "metrics/size": [
+        -112.0,
+        336.0
+      ]
+    },
+    "metrics/clones": {
+      "metrics/clones/Comparison": [
+        344.0,
+        256.0
+      ],
+      "metrics/clones/Fragment": [
+        8.0,
+        208.0
+      ]
+    },
+    "metrics/patterns": {
+      "metrics/patterns/LineMatch": [
+        952.0,
+        400.0
+      ]
+    },
+    "metrics/size": {
+      "metrics/size/FunctionTree": [
+        224.0,
+        368.0
+      ],
+      "metrics/size/Measured": [
+        976.0,
+        176.0
+      ],
+      "metrics/size/Visited": [
+        536.0,
+        376.0
+      ]
+    },
+    "report": {
+      "report/Analysis": [
+        -80.0,
+        152.0
+      ],
+      "report/ConfigurationEffect": [
+        568.0,
+        392.0
+      ],
+      "report/Entry": [
+        824.0,
+        560.0
+      ],
+      "report/FileGroup": [
+        912.0,
+        384.0
+      ],
+      "report/FileMeasured": [
+        56.0,
+        560.0
+      ],
+      "report/Label": [
+        616.0,
+        696.0
+      ],
+      "report/Measured": [
+        176.0,
+        392.0
+      ],
+      "report/NeedsHuman": [
+        -96.0,
+        376.0
+      ],
+      "report/RoundedDownPercent": [
+        360.0,
+        528.0
+      ],
+      "report/json": [
+        264.0,
+        -160.0
+      ],
+      "report/sarif": [
+        648.0,
+        -200.0
+      ],
+      "report/text": [
+        -56.0,
+        -136.0
       ]
     }
   }

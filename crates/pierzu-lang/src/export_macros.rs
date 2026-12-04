@@ -7,10 +7,6 @@ use crate::{
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 
-/// Names that C++ reads as keywords in some places: a project that defines one as nothing does it for old compilers, not
-/// to mark an export.
-const CONTEXTUAL_KEYWORDS: &[&str] = &["final", "import", "module", "override"];
-
 /// What the C++ files of a project say about its macros.
 #[derive(Debug, Default, Clone)]
 pub struct ProjectMacros {
@@ -88,9 +84,8 @@ impl ProjectMacros {
             .filter(|&(name, &is_mark)| {
                 is_mark
                     && !self.is_incomplete
-                    && IgnoredMacros::is_macro_name(name)
-                    && !CONTEXTUAL_KEYWORDS.contains(&name.as_str())
-                    && !configured.contains(name)
+                    && IgnoredMacros::may_be_export_macro(name)
+                    && !configured.names().contains(name)
                     && self.used_in_code.contains(name)
             })
             .map(|(name, _)| name.clone())

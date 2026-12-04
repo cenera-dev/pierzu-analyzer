@@ -5,7 +5,7 @@ mod cpp;
 mod discover;
 mod export_macros;
 mod ignore_comments;
-mod ignored_macros;
+mod ignored_names;
 mod ignored_text;
 mod language;
 mod languages;
@@ -23,10 +23,10 @@ mod test_assertions;
 mod tokens;
 mod walk;
 
-pub use cpp::Cpp;
+pub use cpp::{Cpp, IgnoredMacros};
 pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
 pub use export_macros::ProjectMacros;
-pub use ignored_macros::{IgnoredMacros, check_macro_name};
+pub use ignored_names::{IgnoredNames, check_macro_name};
 pub use language::Language;
 pub use languages::{
     LANGUAGES, language_for_path, language_named, pattern_query, production_lines_of_code,

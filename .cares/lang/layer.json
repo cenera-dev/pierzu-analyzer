@@ -14,7 +14,7 @@
   "relations": [
     {"from": "lang/loading", "to": "lang/registry", "kind": "depends_on", "note": "picks the language of each file by its extension"},
     {"from": "lang/loading", "to": "lang/language", "kind": "depends_on"},
-    {"from": "lang/loading", "to": "lang/cpp", "kind": "depends_on", "note": "collects the macro definitions of a C++ project"},
+    {"from": "lang/loading", "to": "lang/cpp", "kind": "depends_on", "note": "keeps the C++ ignored macros in the parse settings and collects the macro definitions of a C++ project"},
     {"from": "lang/registry", "to": "lang/rust", "kind": "depends_on"},
     {"from": "lang/registry", "to": "lang/cpp", "kind": "depends_on"},
     {"from": "lang/registry", "to": "lang/language", "kind": "depends_on"},
