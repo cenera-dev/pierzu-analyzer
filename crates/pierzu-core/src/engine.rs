@@ -2,12 +2,10 @@
 
 use crate::{
     AnalyzedFile, Ctx, Finding, FindingBasics, Location, Metric, MetricConfig, Occurrence,
-    RepoPath, RunCache, Scope, Severity, TestCode, Unit,
+    PARSE_ERROR, RepoPath, RunCache, Scope, Severity, TestCode, Unit,
 };
 use rayon::prelude::*;
 
-/// Reported for code the parser could not read as it is written.
-pub const PARSE_ERROR: &str = "unreadable_code";
 const PARSE_ERROR_VERSION: u32 = 1;
 const PARSE_ERROR_HINT: &str = "Fix the code if it does not compile. For a C++ export macro, list it in `ignored_macros` in \
                                 pierzu.toml. Do not change correct code only for the parser.";
