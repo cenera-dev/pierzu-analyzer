@@ -1,12 +1,17 @@
 ---
 source: crates/pierzu-report/src/text.rs
-expression: "text(&sample::analysis(&findings, &health))"
+expression: without_colour(&report)
 ---
-src/a.rs:3: Warning cyclomatic_complexity crate::run: cyclomatic complexity 12 (threshold 10)
-src/b.rs:7: Error cyclomatic_complexity crate::run: cyclomatic complexity 25 (threshold 10)
-src/a.rs: health 97/100
-src/b.rs: health 90/100
-2 findings (1 error, 1 warning, 0 info) in 4 files
-1 finding suppressed
-measured 100% of the code lines
-health 96/100
+src/a.rs  health 97/100
+  3  warning  cyclomatic_complexity  crate::run
+     cyclomatic complexity 12 (threshold 10)
+
+src/b.rs  health 90/100
+  7  error    cyclomatic_complexity  crate::run
+     cyclomatic complexity 25 (threshold 10)
+
+----------------------------------------
+health    96/100
+findings  2 (1 error, 1 warning, 0 info), 1 suppressed
+files     4
+measured  100% of the code lines

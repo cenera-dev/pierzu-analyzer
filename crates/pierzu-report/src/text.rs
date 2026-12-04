@@ -1,76 +1,66 @@
-use crate::coverage::write_coverage;
+use crate::coverage::coverage_rows;
+use crate::terminal::{Entry, FileGroup, Row, group_by_file, write_groups, write_summary};
 use crate::{Analysis, counted};
-use pierzu_core::{BEST_SCORE, Finding};
+use std::collections::HashMap;
 use std::fmt::Write;
 
-/// One line per finding (`file:line: Severity METRIC unit: message`), the health of each file below 100, then a
-/// summary line, the number of suppressed findings when there are any, and the
-/// project's health.
+/// The findings under their file, with the health of a file below 100, then a summary: the project's health, the
+/// findings and files counted, and what was measured.
 pub fn text(analysis: &Analysis) -> String {
     let mut out = String::new();
-    for finding in analysis.findings {
-        let _ = writeln!(out, "{}", finding_line(finding));
-    }
-    file_health(&mut out, analysis);
+    write_groups(&mut out, file_groups(analysis));
     let tally = analysis.tally();
-    let _ = writeln!(
-        out,
-        "{} ({}, {}, {} info) in {}",
-        counted(analysis.findings.len(), "finding"),
+    let mut findings = format!(
+        "{} ({}, {}, {} info)",
+        analysis.findings.len(),
         counted(tally.errors, "error"),
         counted(tally.warnings, "warning"),
         tally.info,
-        counted(analysis.health.files.len(), "file"),
     );
     if analysis.suppressed > 0 {
-        let _ = writeln!(
-            out,
-            "{} suppressed",
-            counted(analysis.suppressed, "finding")
-        );
+        let _ = write!(findings, ", {} suppressed", analysis.suppressed);
     }
-    write_coverage(
-        &mut out,
+    let mut rows = vec![
+        Row::health(analysis.health.score),
+        Row::new("findings", findings),
+        Row::new("files", analysis.health.files.len().to_string()),
+    ];
+    rows.extend(coverage_rows(
         analysis.measured,
         analysis.export_macros,
         analysis.configuration,
-    );
-    let _ = writeln!(out, "health {}/{BEST_SCORE}", analysis.health.score);
+    ));
+    write_summary(&mut out, &rows);
     out
 }
 
-/// What the reports say of a finding: `file:line: Severity metric unit: message`.
-pub(crate) fn finding_line(finding: &Finding) -> String {
-    format!(
-        "{}:{}: {} {} {}: {}",
-        finding.file(),
-        finding.line(),
-        finding.severity().as_str(),
-        finding.metric(),
-        finding.unit(),
-        finding.message()
-    )
-}
-
-fn file_health(out: &mut String, analysis: &Analysis) {
-    for file in &analysis.health.files {
-        if file.score < BEST_SCORE {
-            let _ = writeln!(out, "{}: health {}/{BEST_SCORE}", file.file, file.score);
-        }
-    }
+fn file_groups(analysis: &Analysis) -> Vec<FileGroup> {
+    let scores: HashMap<&str, u32> = analysis
+        .health
+        .files
+        .iter()
+        .map(|file| (file.file.as_str(), file.score))
+        .collect();
+    let entries = analysis
+        .findings
+        .iter()
+        .map(|finding| (finding.file().as_str(), Entry::of(finding)));
+    group_by_file(entries, |file| scores.get(file).copied())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::sample;
+    use crate::terminal::without_colour;
     use pierzu_core::{Health, RepoPath};
 
     #[test]
     fn lists_findings_then_a_summary() {
         let findings = sample::findings();
         let health = sample::health(&findings);
-        insta::assert_snapshot!(text(&sample::analysis(&findings, &health)));
+        let report = text(&sample::analysis(&findings, &health));
+        insta::assert_snapshot!(without_colour(&report));
     }
 
     #[test]
@@ -80,9 +70,7 @@ mod tests {
             suppressed: 0,
             ..sample::analysis(&[], &one_file)
         };
-        assert_eq!(
-            text(&analysis),
-            "0 findings (0 errors, 0 warnings, 0 info) in 1 file\nmeasured 100% of the code lines\nhealth 100/100\n"
-        );
+        let expected = "health    100/100\nfindings  0 (0 errors, 0 warnings, 0 info)\nfiles     1\nmeasured  100% of the code lines\n";
+        assert_eq!(without_colour(&text(&analysis)), expected);
     }
 }

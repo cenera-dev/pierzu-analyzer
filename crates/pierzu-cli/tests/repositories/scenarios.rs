@@ -88,8 +88,11 @@ fn a_health_below_the_minimum_fails_after_the_report() {
     let without = pierzu(&repo, &["check", "."]);
     let score: u32 = stdout(&without)
         .lines()
-        .last()
-        .and_then(|line| line.strip_prefix("health ")?.strip_suffix("/100"))
+        .find_map(|line| {
+            line.strip_prefix("health ")?
+                .trim_start()
+                .strip_suffix("/100")
+        })
         .unwrap()
         .parse()
         .unwrap();

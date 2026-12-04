@@ -43,18 +43,29 @@ scores 100.
 The `shop` crate from [Getting started](getting-started.md) gives this report:
 
 ```text
-src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
-src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
-src/orders.rs: health 88/100
-src/prices.rs: health 91/100
-7 findings (0 errors, 7 warnings, 0 info) in 3 files
-measured 100% of the code lines
-health 89/100
+src/orders.rs  health 88/100
+   7  warning  cognitive_complexity   orders::shipping_cost
+      cognitive complexity 23 (threshold 15)
+   7  warning  cyclomatic_complexity  orders::shipping_cost
+      cyclomatic complexity 11 (threshold 10)
+  13  warning  nesting_depth          orders::shipping_cost
+      nesting depth 5 (threshold 4)
+  36  warning  panicking_shortcuts    orders::first_item
+      `.unwrap()` panics on `None` / `Err`
+
+src/prices.rs  health 91/100
+   1  warning  lint_suppressions      prices
+      `dead_code` is switched off
+   6  warning  exact_clones           prices::total_with_tax
+      exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+  20  warning  exact_clones           prices::total_with_vat
+      exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+
+----------------------------------------
+health    89/100
+findings  7 (0 errors, 7 warnings, 0 info)
+files     3
+measured  100% of the code lines
 ```
 
 The JSON report gives the lines of code of each file:
@@ -98,10 +109,10 @@ The C++ file `shapes.cpp` from [Getting started](getting-started.md#check-a-c-pr
 and 1 `Info` finding:
 
 ```text
-src/shapes.cpp: health 78/100
-6 findings (1 error, 4 warnings, 1 info) in 1 file
-measured 100% of the code lines
-health 78/100
+health    78/100
+findings  6 (1 error, 4 warnings, 1 info)
+files     1
+measured  100% of the code lines
 ```
 
 ```text
@@ -119,8 +130,10 @@ Example: `src/parser.rs` has 2,000 lines of code and 3 `Warning` findings. `src/
 `Warning` findings:
 
 ```text
-src/parser.rs: health 91/100
-src/units.rs: health 91/100
+src/parser.rs  health 91/100
+...
+src/units.rs  health 91/100
+...
 ```
 
 Both files have the score 91. But `src/parser.rs` has 1 finding in about 670 lines, and `src/units.rs` has 1 finding in

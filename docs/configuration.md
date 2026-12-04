@@ -35,15 +35,22 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
-src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
-src/orders.rs: health 94/100
-src/prices.rs: health 97/100
-3 findings (0 errors, 3 warnings, 0 info) in 3 files
-measured 100% of the code lines
-set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
-health 95/100
+src/orders.rs  health 94/100
+   7  warning  cognitive_complexity  orders::shipping_cost
+      cognitive complexity 23 (threshold 15)
+  13  warning  nesting_depth         orders::shipping_cost
+      nesting depth 5 (threshold 4)
+
+src/prices.rs  health 97/100
+   1  warning  lint_suppressions     prices
+      `dead_code` is switched off
+
+----------------------------------------
+health       95/100
+findings     3 (0 errors, 3 warnings, 0 info)
+files        3
+measured     100% of the code lines
+pierzu.toml  exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
 ```
 
 What changed:
@@ -123,7 +130,9 @@ TEST(Shapes, Area) {
 Run the check without a configuration:
 
 ```text
-tests/shapes_test.cpp:6: Info tests_without_assertions shapes_test.cpp: test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
+tests/shapes_test.cpp
+  6  info  tests_without_assertions  shapes_test.cpp
+     test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
 ```
 
 Add the start of the names to `pierzu.toml`:
@@ -193,10 +202,15 @@ pierzu check .
 ```
 
 ```text
-include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
-1 finding (0 errors, 0 warnings, 1 info) in 1 file
-measured 14.2% of the code lines (6 of 7 not read)
-health 100/100
+include/api.hpp
+  3  info  unreadable_code  api.hpp
+     code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
+
+----------------------------------------
+health    100/100
+findings  1 (0 errors, 0 warnings, 1 info)
+files     1
+measured  14.2% of the code lines (6 of 7 not read)
 ```
 
 Pierzu did not measure the class. List the macro in `pierzu.toml`:
@@ -209,11 +223,15 @@ ignored_macros = ["MYLIB_API"]
 Run the check again:
 
 ```text
-include/api.hpp:6: Warning panicking_shortcuts Sink::close: the call ends the program
-include/api.hpp: health 97/100
-1 finding (0 errors, 1 warning, 0 info) in 1 file
-measured 100% of the code lines
-health 97/100
+include/api.hpp  health 97/100
+  6  warning  panicking_shortcuts  Sink::close
+     the call ends the program
+
+----------------------------------------
+health    97/100
+findings  1 (0 errors, 1 warning, 0 info)
+files     1
+measured  100% of the code lines
 ```
 
 Pierzu now reads each `MYLIB_API` as blank space of the same length. The line numbers do not change.
@@ -272,11 +290,15 @@ pierzu check .
 ```
 
 ```text
-src/worker.cpp:8: Warning panicking_shortcuts run_worker: the call ends the program
-src/worker.cpp: health 97/100
-1 finding (0 errors, 1 warning, 0 info) in 1 file
-measured 100% of the code lines
-health 97/100
+src/worker.cpp  health 97/100
+  8  warning  panicking_shortcuts  run_worker
+     the call ends the program
+
+----------------------------------------
+health    97/100
+findings  1 (0 errors, 1 warning, 0 info)
+files     1
+measured  100% of the code lines
 ```
 
 Pierzu reads `CALLBACK` and `WINAPI` as blank space. You do not list them in `ignored_macros`. Pierzu knows these
@@ -293,7 +315,7 @@ Rules:
   `typedef void (CALLBACK *done_callback)(int);`. This is also true for the names in `ignored_macros`.
 - A `#define` of the name in your project does not change this. Example: with `#define CALLBACK __stdcall` in the
   project, Pierzu still reads `CALLBACK` as blank space.
-- The names are not in the line `export macros found`, and not in the JSON report.
+- The names are not in the `export macros` row of the report, and not in the JSON report.
 - You can also list a name in `ignored_macros`. This changes nothing.
 
 ### C++ export macros that Pierzu finds
@@ -336,16 +358,20 @@ pierzu check .
 ```
 
 ```text
-include/api.hpp:8: Warning panicking_shortcuts Sink::close: the call ends the program
-include/api.hpp: health 97/100
-1 finding (0 errors, 1 warning, 0 info) in 2 files
-measured 100% of the code lines
-export macros found: MYLIB_API
-health 98/100
+include/api.hpp  health 97/100
+  8  warning  panicking_shortcuts  Sink::close
+     the call ends the program
+
+----------------------------------------
+health         98/100
+findings       1 (0 errors, 1 warning, 0 info)
+files          2
+measured       100% of the code lines
+export macros  MYLIB_API
 ```
 
-Pierzu found `MYLIB_API` and read it as if it was in `ignored_macros`. The line `export macros found` names the macros
-that Pierzu found. The line is not in the report when Pierzu finds none. The JSON report names them in
+Pierzu found `MYLIB_API` and read it as if it was in `ignored_macros`. The `export macros` row names the macros
+that Pierzu found. The row is not in the report when Pierzu finds none. The JSON report names them in
 `summary.export_macros`.
 
 Pierzu finds a macro when all these conditions are true:
@@ -370,7 +396,7 @@ Pierzu does not find a macro in these examples:
 - The `#define` is in a file outside the project, or in a build folder that `.gitignore` leaves out.
 - Pierzu cannot read a file or a folder of the project. Then Pierzu finds no macro.
 
-A name in `ignored_macros` is always ignored, whatever its `#define`. It is not in the line `export macros found`.
+A name in `ignored_macros` is always ignored, whatever its `#define`. It is not in the `export macros` row.
 
 Pierzu uses the same rules as for `ignored_macros`. If the parser can read less of a file without a macro, Pierzu keeps
 the macro there.

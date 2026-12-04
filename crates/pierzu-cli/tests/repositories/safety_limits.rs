@@ -67,7 +67,8 @@ fn code_nested_up_to_the_limit_is_analyzed_and_deeper_code_is_named() {
         ["pierzu: warning: src/ifs.cpp: nested more than 1,000 levels deep, not analyzed"]
     );
     assert!(
-        stdout(&output).contains("src/paths.rs:1: Warning panicking_shortcuts"),
+        stdout(&output)
+            .starts_with("src/paths.rs  health 97/100\n  1  warning  panicking_shortcuts"),
         "{output:?}"
     );
 }

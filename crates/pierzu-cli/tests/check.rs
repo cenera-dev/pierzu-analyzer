@@ -1,15 +1,19 @@
 // Integration tests always build with `cfg(test)`; writing it lets clippy.toml's test allowance cover the helpers.
 #![cfg(test)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/cyclomatic_complexity")
 }
 
+/// Without the variables that set colour, so the text report is the same for every developer.
 fn pierzu(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_pierzu"))
+        .env_remove("CLICOLOR_FORCE")
+        .env_remove("CLICOLOR")
+        .env_remove("NO_COLOR")
         .args(args)
         .output()
         .unwrap()
@@ -30,11 +34,45 @@ fn stderr(output: &Output) -> &str {
     std::str::from_utf8(&output.stderr).unwrap()
 }
 
+/// `file:line: Severity metric unit: message` on a line for each finding of a check of `path`, from its JSON report.
+fn findings(path: &Path) -> String {
+    let output = pierzu(&["check", path.to_str().unwrap(), "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let text =
+        |finding: &serde_json::Value, field: &str| finding[field].as_str().unwrap().to_owned();
+    let lines = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| {
+            format!(
+                "{}:{}: {} {} {}: {}\n",
+                text(finding, "file"),
+                finding["line"],
+                text(finding, "severity"),
+                text(finding, "metric"),
+                text(finding, "unit"),
+                text(finding, "message"),
+            )
+        });
+    lines.collect()
+}
+
 #[test]
 fn text_report_lists_the_findings() {
     let output = check(&[]);
     assert_eq!(output.status.code(), Some(0));
     insta::assert_snapshot!(stdout(&output));
+}
+
+#[test]
+fn colour_is_only_where_it_is_asked_for() {
+    const ESCAPE: char = '\x1b';
+    assert!(!stdout(&check(&[])).contains(ESCAPE), "not a terminal");
+    assert!(stdout(&check(&["--color", "always"])).contains(ESCAPE));
+    assert!(!stdout(&check(&["--color", "never"])).contains(ESCAPE));
+    let json = check(&["--color", "always", "--format", "json"]);
+    assert!(!stdout(&json).contains(ESCAPE));
 }
 
 #[test]
@@ -143,14 +181,14 @@ fn configuration_sets_thresholds_and_ignored_paths() {
     );
     let output = pierzu(&["check", root.to_str().unwrap()]);
     assert_eq!(output.status.code(), Some(0));
-    let report = stdout(&output);
+    let report = findings(&root);
     assert!(
         report.contains("src/a.rs:1: Warning cyclomatic_complexity"),
         "{report}"
     );
     assert!(!report.contains("gen/b.rs"), "{report}");
-    let gen_only = pierzu(&["check", root.join("gen").to_str().unwrap()]);
-    assert!(stdout(&gen_only).contains("gen/b.rs:1: Warning cyclomatic_complexity"));
+    let gen_only = findings(&root.join("gen"));
+    assert!(gen_only.contains("gen/b.rs:1: Warning cyclomatic_complexity"));
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -168,19 +206,18 @@ fn allow_in_paths_are_relative_to_the_repository_root_whatever_is_analyzed() {
         ],
     );
     for analyzed in [root.clone(), root.join("src"), root.join("tools")] {
-        let output = pierzu(&["check", analyzed.to_str().unwrap()]);
-        let report = stdout(&output);
+        let report = findings(&analyzed);
         assert!(
             !report.lines().any(|line| line.starts_with("src/main.rs:")),
             "{report}"
         );
     }
-    let tools = stdout(&pierzu(&["check", root.join("tools").to_str().unwrap()])).to_owned();
+    let tools = findings(&root.join("tools"));
     assert!(
         tools.contains("tools/src/main.rs:1: Warning cyclomatic_complexity"),
         "{tools}"
     );
-    let src = stdout(&pierzu(&["check", root.join("src").to_str().unwrap()])).to_owned();
+    let src = findings(&root.join("src"));
     assert!(
         src.contains("src/lib.rs:1: Warning cyclomatic_complexity"),
         "{src}"
@@ -203,7 +240,7 @@ fn inline_suppressions_silence_findings_and_are_counted() {
         ],
     );
     let output = pierzu(&["check", root.to_str().unwrap()]);
-    let report = stdout(&output);
+    let report = findings(&root);
     assert!(!report.contains("cyclomatic_complexity a::f"), "{report}");
     assert!(
         report.contains("src/a.rs:7: Warning suppression_problem a: a suppression needs a reason"),
@@ -213,7 +250,8 @@ fn inline_suppressions_silence_findings_and_are_counted() {
         report.contains("src/a.rs:8: Warning cyclomatic_complexity a::g"),
         "{report}"
     );
-    assert!(report.contains("\n1 finding suppressed\n"), "{report}");
+    let text = stdout(&output);
+    assert!(text.contains(", 1 suppressed\n"), "{text}");
     let json = pierzu(&["check", root.to_str().unwrap(), "--format", "json"]);
     let json = stdout(&json);
     assert!(json.contains("\"suppressed\": 1,"), "{json}");
@@ -234,8 +272,7 @@ fn suppressions_naming_unknown_or_disabled_metrics() {
             (".git/HEAD", ""),
         ],
     );
-    let output = pierzu(&["check", root.to_str().unwrap()]);
-    let report = stdout(&output);
+    let report = findings(&root);
     assert!(
         report.contains(
             "src/a.rs:1: Warning suppression_problem a: unknown metric cyclomatic-complexity"
@@ -261,8 +298,9 @@ fn findings_allow_in_hides_are_not_counted_as_suppressed() {
         ],
     );
     let output = pierzu(&["check", root.to_str().unwrap()]);
-    let report = stdout(&output);
-    assert!(!report.contains("suppressed"), "{report}");
+    let text = stdout(&output);
+    assert!(!text.contains("suppressed"), "{text}");
+    let report = findings(&root);
     assert!(
         report.contains("src/a.rs:1: Info suppression_problem a: suppresses nothing"),
         "{report}"

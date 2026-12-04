@@ -1,8 +1,7 @@
-use crate::coverage::write_coverage;
-use crate::text::finding_line;
+use crate::coverage::coverage_rows;
+use crate::terminal::{Entry, FileGroup, Label, Row, group_by_file, write_groups, write_summary};
 use crate::{ConfigurationEffect, Measured, counted};
 use pierzu_core::{Regression, Status};
-use std::fmt::Write;
 
 const SHORT_ID: usize = 10;
 
@@ -47,79 +46,87 @@ pub(crate) fn what_changed(regression: &Regression) -> String {
     }
 }
 
-/// One line per regression, as in the report of a whole project with what it was at the end, then the totals.
+/// The regressions and the changes that a person has to look at under their file, then a summary: with what the change
+/// is compared, what it makes new or worse, and what was measured.
 pub fn comparison_text(report: &ComparedReport) -> String {
     let mut out = String::new();
-    for regression in report.regressions {
-        let finding = regression.finding();
-        let _ = writeln!(
-            out,
-            "{}, {}",
-            finding_line(finding),
-            what_changed(regression)
-        );
-        if let Some(hint) = finding.hint() {
-            let _ = writeln!(out, "  hint: {hint}");
-        }
-    }
-    for change in report.needs_human {
-        let _ = writeln!(out, "{}", needs_human_line(change));
-    }
+    write_groups(&mut out, file_groups(report));
     let failing = report.regressions.iter().filter(|one| one.fails()).count();
     let others = report.regressions.len() - failing;
     let base = report.base.get(..SHORT_ID).unwrap_or(report.base);
-    let _ = writeln!(
-        out,
-        "{} new or worse than {} ({base})",
-        counted(failing, "finding"),
-        report.reference
-    );
+    let mut rows = vec![
+        Row::new("compared with", format!("{} ({base})", report.reference)),
+        Row::count("new or worse", failing, counted(failing, "finding")),
+    ];
     if others > 0 {
-        let _ = writeln!(out, "{others} more only for information");
+        rows.push(Row::new("information", counted(others, "finding")));
     }
     if !report.needs_human.is_empty() {
-        let count = counted(report.needs_human.len(), "change");
-        let _ = writeln!(out, "{count} that a person has to look at");
+        let count = report.needs_human.len();
+        let text = format!("{} that a person has to look at", counted(count, "change"));
+        rows.push(Row::count("review", count, text));
     }
-    write_not_compared(&mut out, report);
-    write_coverage(
-        &mut out,
+    rows.extend(not_compared_rows(report));
+    rows.extend(coverage_rows(
         report.measured,
         report.export_macros,
         report.configuration,
-    );
+    ));
+    write_summary(&mut out, &rows);
     out
 }
 
-fn write_not_compared(out: &mut String, report: &ComparedReport) {
-    if report.files_in_git_lfs > 0 {
-        let count = counted(report.files_in_git_lfs, "file");
-        let _ = writeln!(out, "{count} in Git LFS not compared");
-    }
-    for file in report.not_compared {
-        let _ = writeln!(out, "{file}");
-    }
+fn file_groups(report: &ComparedReport) -> Vec<FileGroup> {
+    let regressions = report.regressions.iter().map(|regression| {
+        let finding = regression.finding();
+        let entry = Entry {
+            change: Some(what_changed(regression)),
+            hint: finding.hint(),
+            ..Entry::of(finding)
+        };
+        (finding.file().as_str(), entry)
+    });
+    let for_a_person = report.needs_human.iter().map(|change| {
+        let entry = Entry {
+            line: change.line,
+            label: Label::Review,
+            rule: change.kind.to_owned(),
+            unit: String::new(),
+            change: None,
+            message: change.message.clone(),
+            hint: None,
+        };
+        (change.file.as_str(), entry)
+    });
+    group_by_file(regressions.chain(for_a_person), |_| None)
 }
 
-/// `file:line: needs a human: message`, without the line for the whole file.
-fn needs_human_line(change: &NeedsHuman) -> String {
-    let line = match change.line {
-        0 => String::new(),
-        line => format!(":{line}"),
-    };
-    format!("{}{line}: needs a human: {}", change.file, change.message)
+/// The files in Git LFS, then each file over a safety limit, on rows of their own.
+fn not_compared_rows(report: &ComparedReport) -> Vec<Row> {
+    let in_git_lfs = (report.files_in_git_lfs > 0)
+        .then(|| format!("{} in Git LFS", counted(report.files_in_git_lfs, "file")));
+    let texts = in_git_lfs
+        .into_iter()
+        .chain(report.not_compared.iter().cloned());
+    texts
+        .enumerate()
+        .map(|(at, text)| Row::new(if at == 0 { "not compared" } else { "" }, text))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::sample::comparison;
+    use crate::terminal::without_colour;
 
     #[test]
-    fn no_regression_is_only_the_total() {
-        let expected =
-            "0 findings new or worse than main (0123456789)\nmeasured 100% of the code lines\n";
-        assert_eq!(comparison_text(&comparison(&[], 0)), expected);
+    fn no_regression_is_only_the_summary() {
+        let expected = "compared with  main (0123456789)\nnew or worse   0 findings\nmeasured       100% of the code lines\n";
+        assert_eq!(
+            without_colour(&comparison_text(&comparison(&[], 0))),
+            expected
+        );
     }
 
     #[test]
@@ -129,15 +136,38 @@ mod tests {
             not_compared: &not_compared,
             ..comparison(&[], 1)
         };
-        let expected = "0 findings new or worse than main (0123456789)\n1 file in Git LFS not compared\n\
-                        src/big.cpp: larger than 10 MB, not compared\nmeasured 100% of the code lines\n";
-        assert_eq!(comparison_text(&report), expected);
+        let expected = "compared with  main (0123456789)\nnew or worse   0 findings\nnot compared   1 file in Git LFS\n\
+                        \x20              src/big.cpp: larger than 10 MB, not compared\nmeasured       100% of the code lines\n";
+        assert_eq!(without_colour(&comparison_text(&report)), expected);
     }
 
     #[test]
-    fn files_in_git_lfs_are_counted_before_the_measured_code() {
-        let expected = "0 findings new or worse than main (0123456789)\n2 files in Git LFS not compared\n\
-                        measured 100% of the code lines\n";
-        assert_eq!(comparison_text(&comparison(&[], 2)), expected);
+    fn a_change_for_a_person_is_under_its_file_in_path_order() {
+        let needs_human = [
+            NeedsHuman {
+                kind: "fewer_assertions",
+                file: "src/cart.rs".to_owned(),
+                line: 8,
+                message: "test `sums`: 2 assertions before, 1 now".to_owned(),
+            },
+            NeedsHuman {
+                kind: "configuration",
+                file: "pierzu.toml".to_owned(),
+                line: 0,
+                message: "it changed".to_owned(),
+            },
+        ];
+        let expected = "pierzu.toml\n\
+                        \x20 -  review  configuration\n\
+                        \x20    it changed\n\n\
+                        src/cart.rs\n\
+                        \x20 8  review  fewer_assertions\n\
+                        \x20    test `sums`: 2 assertions before, 1 now\n\n";
+        let text = without_colour(&comparison_text(&comparison(&needs_human, 0)));
+        assert!(text.starts_with(expected), "{text}");
+        assert!(
+            text.contains("\nreview         2 changes that a person has to look at\n"),
+            "{text}"
+        );
     }
 }

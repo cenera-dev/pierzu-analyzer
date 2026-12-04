@@ -2,6 +2,19 @@
 
 This file lists the changes that you can see when you use Pierzu. The newest version is first.
 
+## Unreleased
+
+### Text report
+
+- The text report groups the findings by file. The file and its health come first. Under it, each finding has a row
+  (line, severity, metric, function) and its message on the next line. With `--changed-since`, `(new)` or `(was 12)`
+  follows the function, and a change that a person must look at is a `review` row under its file, with its kind.
+- The summary has one named row for each value: `health`, `findings`, `files`, `measured`, `export macros` and
+  `pierzu.toml`. With `--changed-since`: `compared with`, `new or worse`, `information`, `review` and `not compared`.
+- In a terminal, the report has colour. New option `--color auto|always|never`. The default `auto` obeys `NO_COLOR` and
+  `CLICOLOR_FORCE`, and writes no colour to a file or a pipe. The JSON and SARIF reports do not change.
+- A script that reads the text report must change. Use `--format json` in scripts: its shape does not change.
+
 ## 0.2.0 (2026-12-03)
 
 Pierzu 0.2.0 checks a change, not only a whole project. Read [Checking a change](docs/checking-a-change.md) first.

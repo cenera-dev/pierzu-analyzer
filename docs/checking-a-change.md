@@ -15,16 +15,17 @@ pierzu check . --changed-since main
 Pierzu finds the last commit that your branch and `main` have in common. Pierzu analyzes the code of that commit and the code
 in your working tree. Then it shows only the findings that are new or worse.
 
-When your change adds no problem, the output is two lines:
+When your change adds no problem, the output is only the summary:
 
 ```text
-0 findings new or worse than main (1955a0ec20)
-measured 100% of the code lines
+compared with  main (1955a0ec20)
+new or worse   0 findings
+measured       100% of the code lines
 ```
 
-The exit code is `0`. The text in parentheses is the start of the id of the commit in common. The last line tells how
+The exit code is `0`. The text in parentheses is the start of the id of the commit in common. The `measured` row tells how
 much of the code of the whole project Pierzu measured, after your change. See
-[Reading the report](reading-the-report.md#4-measured-code-and-project-health).
+[Reading the report](reading-the-report.md#4-measured-code-and-settings).
 
 ## Find what your change made worse
 
@@ -35,18 +36,24 @@ pierzu check . --changed-since main
 ```
 
 ```text
-src/orders.rs:1: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 15 (threshold 15), new
-  hint: Return early for the special cases, and move nested loops and conditions into their own functions.
-src/orders.rs:1: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
-  hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
-2 findings new or worse than main (1955a0ec20)
-measured 100% of the code lines
+src/orders.rs
+  1  warning  cognitive_complexity   orders::shipping_cost (new)
+     cognitive complexity 15 (threshold 15)
+     hint: Return early for the special cases, and move nested loops and conditions into their own functions.
+  1  warning  cyclomatic_complexity  orders::shipping_cost (new)
+     cyclomatic complexity 10 (threshold 10)
+     hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
+
+----------------------------------------
+compared with  main (1955a0ec20)
+new or worse   2 findings
+measured       100% of the code lines
 ```
 
-The exit code is `1`. Each finding is one line, as in the full report. The indented line under it, `  hint:`, tells one
-way to fix it. The word at the end of the finding tells what changed:
+The exit code is `1`. The findings are under their file, as in the full report. The `hint:` line under a finding tells
+one way to fix it. The word in parentheses after the function tells what changed:
 
-| End of the line | Meaning |
+| In parentheses | Meaning |
 |---|---|
 | `new` | The code before your change did not have this finding. |
 | `was 12` | The finding was there before, with the value 12. Now the value is higher. |
@@ -66,11 +73,16 @@ pierzu check . --changed-since main
 ```
 
 ```text
-src/invoices.rs:1: Info reimplemented_helpers invoices::invoice_total: looks like `prices::total` (src/prices.rs:1, 94% similar); reuse it, new
-  hint: Call the existing function, with what differs as a parameter, instead of adding a near copy of it.
-0 findings new or worse than main (4e8db6a8d1)
-1 more only for information
-measured 100% of the code lines
+src/invoices.rs
+  1  info  reimplemented_helpers  invoices::invoice_total (new)
+     looks like `prices::total` (src/prices.rs:1, 94% similar); reuse it
+     hint: Call the existing function, with what differs as a parameter, instead of adding a near copy of it.
+
+----------------------------------------
+compared with  main (4e8db6a8d1)
+new or worse   0 findings
+information    1 finding
+measured       100% of the code lines
 ```
 
 The exit code is `0`, because the finding is an `Info`. Use `total` in your code. Then delete `invoice_total`.
@@ -87,23 +99,31 @@ pierzu check . --changed-since main
 ```
 
 ```text
-src/orders.rs:2: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 10 (threshold 10), new
-  hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
-src/orders.rs:34: Warning skipped_tests orders: test `heavy_costs_more` is skipped, new
-  hint: Fix the test or the code under test, then run the test again. Delete a test that has no use.
-src/orders.rs:1: needs a human: a `pierzu-ignore` comment more: `pierzu-ignore cognitive_complexity: one table of prices`
-src/orders.rs:34: needs a human: a test more is skipped: `heavy_costs_more`
-2 findings new or worse than main (1955a0ec20)
-2 changes that a person has to look at
-measured 100% of the code lines
+src/orders.rs
+   1  review   pierzu_ignore
+      a `pierzu-ignore` comment more: `pierzu-ignore cognitive_complexity: one table of prices`
+   2  warning  cyclomatic_complexity  orders::shipping_cost (new)
+      cyclomatic complexity 10 (threshold 10)
+      hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.
+  34  warning  skipped_tests          orders (new)
+      test `heavy_costs_more` is skipped
+      hint: Fix the test or the code under test, then run the test again. Delete a test that has no use.
+  34  review   skipped_test
+      a test more is skipped: `heavy_costs_more`
+
+----------------------------------------
+compared with  main (1955a0ec20)
+new or worse   2 findings
+review         2 changes that a person has to look at
+measured       100% of the code lines
 ```
 
-A line with `needs a human` is not an error. It tells a reviewer where to look. The reviewer decides if the change is
-correct.
+A `review` row is not an error. It tells a reviewer where to look. The reviewer decides if the change is correct. A
+`review` row for a whole file has `-` in place of the line number.
 
-Pierzu shows these changes:
+Pierzu shows these changes. The kind is the word after `review`, and the `kind` field in JSON:
 
-| Kind in JSON | What the change does |
+| Kind | What the change does |
 |---|---|
 | `pierzu_ignore` | It adds a `pierzu-ignore` comment. |
 | `lint_suppression` | It switches off a lint or a compiler warning, for example `#[allow(dead_code)]` or `#pragma warning(disable: 4996)`. |
@@ -140,10 +160,15 @@ pierzu check . --changed-since main
 ```
 
 ```text
-src/orders.rs:11: needs a human: test `heavy_costs_more`: a value in an assertion changed from `12` to `14`, in the same change as production code
-0 findings new or worse than main (9771044440)
-1 change that a person has to look at
-measured 100% of the code lines
+src/orders.rs
+  11  review  expected_value_changed
+      test `heavy_costs_more`: a value in an assertion changed from `12` to `14`, in the same change as production code
+
+----------------------------------------
+compared with  main (9771044440)
+new or worse   0 findings
+review         1 change that a person has to look at
+measured       100% of the code lines
 ```
 
 The exit code is `3`. A reviewer makes sure that the new value is correct.
@@ -156,10 +181,15 @@ rest of the two assertions is the same.
 You keep the old price and remove the second assertion from the test instead:
 
 ```text
-src/orders.rs:10: needs a human: test `heavy_costs_more`: 2 assertions before, 1 now
-0 findings new or worse than main (9771044440)
-1 change that a person has to look at
-measured 100% of the code lines
+src/orders.rs
+  10  review  fewer_assertions
+      test `heavy_costs_more`: 2 assertions before, 1 now
+
+----------------------------------------
+compared with  main (9771044440)
+new or worse   0 findings
+review         1 change that a person has to look at
+measured       100% of the code lines
 ```
 
 Pierzu counts fewer assertions only in a test whose own code changed. Its own code is the test function or the test
@@ -186,8 +216,9 @@ pierzu check . --changed-since main
 ```
 
 ```text
-0 findings new or worse than main (9771044440)
-measured 100% of the code lines
+compared with  main (9771044440)
+new or worse   0 findings
+measured       100% of the code lines
 ```
 
 The exit code is `0`. The test has one assertion less, but Pierzu does not show it. A reviewer of the helper sees this
@@ -210,7 +241,9 @@ warn = 30
 ```
 
 ```text
-pierzu.toml: needs a human: it is new; it counts from the next comparison, once it is on the reference
+pierzu.toml
+  -  review  configuration
+     it is new; it counts from the next comparison, once it is on the reference
 ```
 
 Pierzu uses the `pierzu.toml` of the commit in common for both sides. Thus your new threshold does not hide a finding of
@@ -238,8 +271,9 @@ pierzu check . --changed-since main
 ```
 
 ```text
-0 findings new or worse than main (1997bbace2)
-measured 100% of the code lines
+compared with  main (1997bbace2)
+new or worse   0 findings
+measured       100% of the code lines
 ```
 
 The exit code is `0`. The settings did not change. These changes do not count:
@@ -283,7 +317,9 @@ exit code is `2`, and the message tells you to correct it in the commit in commo
 deletes it, Pierzu compares both sides with the default settings, and a person must look at the change:
 
 ```text
-pierzu.toml: needs a human: it changed; Pierzu cannot read it in the commit in common, so both sides use the default settings; it counts from the next comparison, once it is on the reference
+pierzu.toml
+  -  review  configuration
+     it changed; Pierzu cannot read it in the commit in common, so both sides use the default settings; it counts from the next comparison, once it is on the reference
 ```
 
 ## Exit codes
@@ -295,18 +331,20 @@ pierzu.toml: needs a human: it changed; Pierzu cannot read it in the commit in c
 | `2` | Pierzu could not do the comparison. Read the message that starts with `pierzu:`. |
 | `3` | A change needs a person. Pierzu gives `3` also when there are findings, because a reviewer must look first. |
 
-Findings with severity `Info` are shown, but they do not fail:
+Findings with severity `Info` are shown, but they do not fail. The summary counts them in the `information` row:
 
 ```text
-1 more only for information
+information    1 finding
 ```
 
 One `Info` finding fails: more `unreadable_code` outside test files. Pierzu cannot measure that code, so it cannot know
 if the change hides a problem there. Example output:
 
 ```text
-src/orders.rs:12: Info unreadable_code orders: code the parser cannot read (first at line 12); Pierzu did not measure all the code around it, new
-  hint: Fix the code if it does not compile. For a C++ export macro, list it in `ignored_macros` in pierzu.toml. Do not change correct code only for the parser.
+src/orders.rs
+  12  info  unreadable_code  orders (new)
+      code the parser cannot read (first at line 12); Pierzu did not measure all the code around it
+      hint: Fix the code if it does not compile. For a C++ export macro, list it in `ignored_macros` in pierzu.toml. Do not change correct code only for the parser.
 ```
 
 Make the code readable, or, for a C++ export macro, list it in `ignored_macros` in `pierzu.toml`. More code that Pierzu
@@ -316,7 +354,9 @@ in `src/` is not a test file for this rule. If that file also has
 fewer tests, Pierzu cannot count them, and a person must look:
 
 ```text
-tests/a_test.cpp: needs a human: the parser reads less of it than before, and it has 1 fewer tests: they cannot be counted
+tests/a_test.cpp
+  -  review  removed_test
+     the parser reads less of it than before, and it has 1 fewer tests: they cannot be counted
 ```
 
 ### Exit code 2
@@ -366,9 +406,10 @@ pierzu check . --changed-since main
 ```
 
 ```text
-0 findings new or worse than main (09af32037d)
-2 files in Git LFS not compared
-measured 100% of the code lines
+compared with  main (09af32037d)
+new or worse   0 findings
+not compared   2 files in Git LFS
+measured       100% of the code lines
 ```
 
 The exit code is `0`. Pierzu does not analyze the two files, before or after your change. Pierzu does not show a problem
@@ -390,9 +431,10 @@ pierzu check . --changed-since main
 ```
 
 ```text
-0 findings new or worse than main (09af32037d)
-src/tables.cpp: larger than 10 MB, not compared
-measured 41.1% of the code lines (250000 of 425000 not read)
+compared with  main (09af32037d)
+new or worse   0 findings
+not compared   src/tables.cpp: larger than 10 MB, not compared
+measured       41.1% of the code lines (250000 of 425000 not read)
 ```
 
 The exit code is `0`. Pierzu does not analyze `src/tables.cpp`, before or after your change. The JSON report gives the
@@ -402,11 +444,16 @@ If your change makes a file go over a limit, a person must look. Pierzu does not
 file any more:
 
 ```text
-src/rules.rs: needs a human: larger than 10 MB now, so it is not analyzed any more
-0 findings new or worse than main (09af32037d)
-1 change that a person has to look at
-src/rules.rs: larger than 10 MB, not compared
-measured 37.9% of the code lines (260000 of 419300 not read)
+src/rules.rs
+  -  review  no_longer_analyzed
+     larger than 10 MB now, so it is not analyzed any more
+
+----------------------------------------
+compared with  main (09af32037d)
+new or worse   0 findings
+review         1 change that a person has to look at
+not compared   src/rules.rs: larger than 10 MB, not compared
+measured       37.9% of the code lines (260000 of 419300 not read)
 ```
 
 The exit code is `3`.

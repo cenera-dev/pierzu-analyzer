@@ -43,31 +43,45 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
-src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
-src/orders.rs: health 88/100
-src/prices.rs: health 91/100
-7 findings (0 errors, 7 warnings, 0 info) in 3 files
-measured 100% of the code lines
-health 89/100
+src/orders.rs  health 88/100
+   7  warning  cognitive_complexity   orders::shipping_cost
+      cognitive complexity 23 (threshold 15)
+   7  warning  cyclomatic_complexity  orders::shipping_cost
+      cyclomatic complexity 11 (threshold 10)
+  13  warning  nesting_depth          orders::shipping_cost
+      nesting depth 5 (threshold 4)
+  36  warning  panicking_shortcuts    orders::first_item
+      `.unwrap()` panics on `None` / `Err`
+
+src/prices.rs  health 91/100
+   1  warning  lint_suppressions      prices
+      `dead_code` is switched off
+   6  warning  exact_clones           prices::total_with_tax
+      exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+  20  warning  exact_clones           prices::total_with_vat
+      exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+
+----------------------------------------
+health    89/100
+findings  7 (0 errors, 7 warnings, 0 info)
+files     3
+measured  100% of the code lines
 ```
 
 ### 2. Read the output
 
-Each finding is one line: `file:line: Severity METRIC unit: message`.
+Pierzu groups the findings by file. `src/orders.rs  health 88/100` is the file and its health. Under it, each finding
+has a row and a message:
 
-- `src/orders.rs:7` is the location of the problem.
-- `Warning` is the severity: `Info`, `Warning` or `Error`.
+- `7` is the line of the problem.
+- `warning` is the severity: `info`, `warning` or `error`.
 - `cyclomatic_complexity` is the metric. [Metrics](docs/metrics.md) tells what each metric measures.
 - `orders::shipping_cost` is the function (or the file) with the problem.
+- The line below the row tells what Pierzu found.
 
-After the findings, Pierzu shows each file with a health below 100, a summary and the project health.
-[Reading the report](docs/reading-the-report.md) explains every line.
+After the findings, the summary shows the project health, the number of findings and files, and how much of the code
+Pierzu measured. In a terminal, Pierzu shows the severities and the health in colour.
+[Reading the report](docs/reading-the-report.md) explains every part.
 
 ### 3. Find the worst problems first
 

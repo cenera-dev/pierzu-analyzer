@@ -68,7 +68,7 @@ fn a_macro_defined_only_as_an_export_mark_is_found_and_named() {
     assert_eq!(findings, READ);
     let text = stdout(&pierzu(&repo, &["check", "."]));
     assert!(
-        text.contains("\nmeasured 100% of the code lines\nexport macros found: MYLIB_API\n"),
+        text.contains("\nmeasured       100% of the code lines\nexport macros  MYLIB_API\n"),
         "{text}"
     );
 }

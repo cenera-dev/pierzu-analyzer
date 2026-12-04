@@ -3,9 +3,12 @@
 pub use crate::temp_repo::TempRepo;
 use std::process::{Command, Output};
 
-/// Runs `pierzu <args>` with `repo` as the current folder.
+/// Runs `pierzu <args>` with `repo` as the current folder, without the variables that set colour.
 pub fn pierzu(repo: &TempRepo, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_pierzu"))
+        .env_remove("CLICOLOR_FORCE")
+        .env_remove("CLICOLOR")
+        .env_remove("NO_COLOR")
         .current_dir(repo.path())
         .args(args)
         .output()

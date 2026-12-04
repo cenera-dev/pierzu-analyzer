@@ -31,6 +31,24 @@ pub struct Args {
     /// for repositories you trust.
     #[arg(long, value_name = "REFERENCE")]
     changed_since: Option<String>,
+    /// Colour in the text report. `auto` colours only a terminal, and follows the NO_COLOR and CLICOLOR_FORCE
+    /// environment variables.
+    #[arg(long, value_enum, value_name = "WHEN", default_value_t = clap::ColorChoice::Auto)]
+    color: clap::ColorChoice,
+}
+
+impl Args {
+    /// Only the text report has colour; the reports for tools are written as they are.
+    fn colour(&self) -> Option<anstream::ColorChoice> {
+        let Format::Text = self.format else {
+            return None;
+        };
+        Some(match self.color {
+            clap::ColorChoice::Auto => anstream::ColorChoice::Auto,
+            clap::ColorChoice::Always => anstream::ColorChoice::Always,
+            clap::ColorChoice::Never => anstream::ColorChoice::Never,
+        })
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -50,7 +68,7 @@ pub enum Outcome {
 pub fn run(args: &Args) -> Result<Outcome, String> {
     let Some(reference) = &args.changed_since else {
         let (report, result) = whole_report(args)?;
-        print(&report)?;
+        print(&report, args.colour())?;
         return Ok(outcome(args, &result));
     };
     check_change(args, reference)
@@ -74,7 +92,7 @@ fn check_change(args: &Args, reference: &str) -> Result<Outcome, String> {
         },
         measured: comparison.has_files.then_some(comparison.measured),
     };
-    print(&comparison.report)?;
+    print(&comparison.report, args.colour())?;
     let outcome = outcome(args, &result);
     if comparison.needs_human {
         return Ok(Outcome::NeedsHuman);

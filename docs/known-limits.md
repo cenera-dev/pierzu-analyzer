@@ -1,9 +1,11 @@
 # Known limits
 
-This page tells what Pierzu 0.1 cannot do yet. Example: you check a C++ header, and the report shows this line:
+This page tells what Pierzu 0.1 cannot do yet. Example: you check a C++ header, and the report shows this finding:
 
 ```text
-include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
+include/api.hpp
+  3  info  unreadable_code  api.hpp
+     code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
 ```
 
 Pierzu did not measure part of the file. Thus the health score can be too high.
@@ -73,8 +75,8 @@ it.
 - A link can make Pierzu read a file outside the project.
 - Pierzu skips a file that is larger than 10 MB, nested more than 1,000 levels deep, or slower than 10 s to parse. See
   [Safety limits](#safety-limits).
-- The `pierzu.toml` of the project can switch off metrics. The report can then show 100/100. The line
-  `set by pierzu.toml:` tells you which metrics are off.
+- The `pierzu.toml` of the project can switch off metrics. The report can then show 100/100. The
+  `pierzu.toml` row of the summary tells you which metrics are off.
 
 ## C++
 
@@ -117,10 +119,12 @@ Pierzu does not find a joined line in a file whose lines end with only a carriag
 inactive `#define`.
 
 Pierzu can also read some code incorrectly and not give `unreadable_code`. When Pierzu does not find `MYLIB_API` and it
-is not in `ignored_macros`, Pierzu reads a class such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this line:
+is not in `ignored_macros`, Pierzu reads a class such as `class MYLIB_API Settings { ... };` as a function. Example: a class of 82 lines gives this finding:
 
 ```text
-a.hpp:1: Warning function_length Settings: function length 82 (threshold 50)
+a.hpp
+  1  warning  function_length  Settings
+     function length 82 (threshold 50)
 ```
 
 With `MYLIB_API` in `ignored_macros`, this finding is gone.
@@ -171,7 +175,7 @@ Pierzu reads a call by a plain name with a type or a declaration in its argument
 `NEW_ARRAY(Font, uint8_t, n)`. Thus Pierzu does not give `unreadable_code` for such a call in code that does not compile,
 for example `compute(x, int)`. The compiler reports it.
 
-A file with code that the parser cannot read can have a health of 100. Look at the line `measured ... of the code lines`
+A file with code that the parser cannot read can have a health of 100. Look at the `measured` row of the summary
 and for `unreadable_code` before you trust the score.
 
 Nobody has measured Pierzu on a large C++ project yet.
@@ -208,9 +212,10 @@ pierzu check .
 
 ```text
 pierzu: warning: src/tables.cpp: larger than 10 MB, not analyzed
-0 findings (0 errors, 0 warnings, 0 info) in 4 files
-measured 41.1% of the code lines (250000 of 425000 not read)
-health 100/100
+health    100/100
+findings  0 (0 errors, 0 warnings, 0 info)
+files     4
+measured  41.1% of the code lines (250000 of 425000 not read)
 ```
 
 Pierzu analyzes the other files. The JSON report gives the same message in `skipped`. The lines of the file are not
