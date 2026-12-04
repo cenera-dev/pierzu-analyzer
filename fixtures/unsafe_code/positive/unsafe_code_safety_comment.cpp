@@ -110,3 +110,24 @@ const NodeView* documented(const Node* node) {
     /// SAFETY: read in place.
     return reinterpret_cast<const NodeView*>(node);
 }
+
+// Info for the initializer, Warning for the condition and the update: the comment above a `for` explains only its
+// initializer, which runs once.
+int total_of(const Node* first, const Node* end) {
+    int total = 0;
+    // SAFETY: the layouts are held equal above.
+    for (const NodeView* view = reinterpret_cast<const NodeView*>(first); view != (const NodeView*)end; view = (const NodeView*)(first + total)) {
+        total += view->value;
+    }
+    return total;
+}
+
+// Warning: the comment is above the `do`, and the cast is in its condition.
+int settled_value(const Node* node) {
+    int value = 0;
+    // SAFETY: read in place.
+    do {
+        value = node->value;
+    } while (reinterpret_cast<const NodeView*>(node)->value != value);
+    return value;
+}

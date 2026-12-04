@@ -101,5 +101,9 @@
   { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "Holder::Holder", "line": 84, "value": 1, "severity": "Warning" },
   { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "Holder::Holder#2", "line": 90, "value": 1, "severity": "Info" },
   { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "value_or_zero", "line": 102, "value": 1, "severity": "Warning" },
-  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "documented", "line": 111, "value": 1, "severity": "Warning" }
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "documented", "line": 111, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "total_of", "line": 119, "value": 1, "severity": "Info" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "total_of", "line": 119, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "total_of", "line": 119, "value": 1, "severity": "Warning" },
+  { "file": "positive/unsafe_code_safety_comment.cpp", "unit": "settled_value", "line": 131, "value": 1, "severity": "Warning" }
 ]
