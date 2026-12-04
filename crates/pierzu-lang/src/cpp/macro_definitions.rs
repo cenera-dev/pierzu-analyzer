@@ -7,17 +7,17 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct MacroDefinitions {
+pub(super) struct MacroDefinitions {
     /// Each defined name, and whether every one of its definitions in the file is an export mark: object-like, with
     /// only `__declspec(...)`, `__attribute__((...))`, `[[...]]` and calling conventions in it, or nothing.
-    pub(crate) only_export_marks: BTreeMap<String, bool>,
+    pub(super) only_export_marks: BTreeMap<String, bool>,
     /// The names in the code, outside the preprocessor lines, comments and literals.
-    pub(crate) used_in_code: BTreeSet<String>,
+    pub(super) used_in_code: BTreeSet<String>,
 }
 
 impl MacroDefinitions {
     /// Reads the names in the code only when `reads_uses`.
-    pub(crate) fn of(source: &str, reads_uses: bool) -> Self {
+    pub(super) fn of(source: &str, reads_uses: bool) -> Self {
         let mut definitions = Self::default();
         let mut lexer = Lexer::new(source);
         loop {
@@ -44,7 +44,7 @@ impl MacroDefinitions {
 }
 
 /// A name stays an export mark only while every definition of it is one.
-pub(crate) fn add_definition(
+pub(super) fn add_definition(
     only_export_marks: &mut BTreeMap<String, bool>,
     name: String,
     is_export_mark: bool,

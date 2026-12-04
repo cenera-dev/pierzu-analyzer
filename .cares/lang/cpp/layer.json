@@ -15,9 +15,12 @@
     {"id": "lang/cpp/ClassFiles", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/member_declarations.rs", "line": 16, "summary": "Where the members of a class are declared, across headers"},
     {"id": "lang/cpp/Checks", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/assertions.rs", "line": 104, "summary": "Finds the assertions of a C++ test"},
     {"id": "lang/cpp/Names", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/names.rs", "line": 6, "summary": "Qualified names of C++ declarations"},
-    {"id": "lang/cpp/IgnoredMacros", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/ignored_macros.rs", "line": 26, "summary": "The macro names the C++ parser reads as blank: the built-in calling conventions, the listed names and the export macros found"}
+    {"id": "lang/cpp/IgnoredMacros", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/ignored_macros.rs", "line": 26, "summary": "The macro names the C++ parser reads as blank: the built-in calling conventions, the listed names and the export macros found"},
+    {"id": "lang/cpp/ProjectMacros", "kind": "struct", "file": "crates/pierzu-lang/src/cpp/project_macros.rs", "line": 10, "summary": "What the #define lines of a C++ project say about its export macros"}
   ],
   "relations": [
+    {"from": "lang/cpp/ProjectMacros", "to": "lang/cpp/MacroDefinitions", "kind": "uses"},
+    {"from": "lang/cpp/ProjectMacros", "to": "lang/cpp/IgnoredMacros", "kind": "uses"},
     {"from": "lang/cpp/IgnoredMacros", "to": "lang/language/IgnoredNames", "kind": "owns"},
     {"from": "lang/cpp/Cpp", "to": "lang/language/IgnoredNames", "kind": "uses"},
     {"from": "lang/cpp/Cpp", "to": "lang/language/Language", "kind": "implements"},

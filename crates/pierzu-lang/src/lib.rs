@@ -3,7 +3,6 @@
 mod blanked_forms;
 mod cpp;
 mod discover;
-mod export_macros;
 mod ignore_comments;
 mod ignored_names;
 mod ignored_text;
@@ -16,6 +15,7 @@ mod parse;
 mod path_patterns;
 mod paths;
 mod pattern;
+mod project_macro_files;
 mod rust;
 mod safety_comments;
 mod syntax;
@@ -23,9 +23,8 @@ mod test_assertions;
 mod tokens;
 mod walk;
 
-pub use cpp::{Cpp, IgnoredMacros};
+pub use cpp::{Cpp, IgnoredMacros, ProjectMacros};
 pub use discover::{DiscoverError, Discovery, SourceFile, discover, discover_ignoring};
-pub use export_macros::ProjectMacros;
 pub use ignored_names::{IgnoredNames, check_macro_name};
 pub use language::Language;
 pub use languages::{

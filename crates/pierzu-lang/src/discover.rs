@@ -24,6 +24,10 @@ pub struct SourceFile {
 }
 
 impl SourceFile {
+    pub(crate) fn is_cpp(&self) -> bool {
+        self.language.name() == crate::Cpp.name()
+    }
+
     /// The file's text, or `None` when it is generated (see [`is_generated`]): generated files are never analyzed.
     /// A file larger than the limit is not read, only its start, which tells whether it is generated; it is named by its
     /// `repo_path`.

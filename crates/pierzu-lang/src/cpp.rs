@@ -9,6 +9,7 @@ mod lexer;
 mod macro_definitions;
 mod member_declarations;
 mod names;
+mod project_macros;
 mod safety_comments;
 mod skipped_tests;
 mod suppressions;
@@ -19,8 +20,7 @@ mod units;
 mod unreadable_forms;
 
 pub use ignored_macros::IgnoredMacros;
-
-pub(crate) use macro_definitions::{MacroDefinitions, add_definition};
+pub use project_macros::ProjectMacros;
 
 use crate::ignore_comments::after_double_slash;
 use crate::paths::{file_name_only, relative_to};
