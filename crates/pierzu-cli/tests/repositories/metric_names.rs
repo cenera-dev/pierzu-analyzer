@@ -160,9 +160,9 @@ fn pierzu_prints_no_metric_codes() {
         &["check", "."],
         0,
         &[
-            "Info unreadable_code",
-            "Warning suppression_problem",
-            "Info renamed_clones",
+            "info     unreadable_code",
+            "warning  suppression_problem",
+            "info     renamed_clones",
         ],
     );
     run(&json, 0, &["\"metric\": \"renamed_clones\""]);

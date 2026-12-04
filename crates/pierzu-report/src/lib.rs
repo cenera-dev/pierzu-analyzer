@@ -5,6 +5,7 @@ mod coverage;
 mod json;
 mod percent;
 mod sarif;
+mod terminal;
 mod text;
 
 pub use comparison::{ComparedReport, NeedsHuman, comparison_text};

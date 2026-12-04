@@ -18,42 +18,61 @@ pierzu check .
 ```
 
 ```text
-src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
-src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
-src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/prices.rs:1: Warning lint_suppressions prices: `dead_code` is switched off
-src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
-src/orders.rs: health 88/100
-src/prices.rs: health 91/100
-7 findings (0 errors, 7 warnings, 0 info) in 3 files
-measured 100% of the code lines
-health 89/100
+src/orders.rs  health 88/100
+   7  warning  cognitive_complexity   orders::shipping_cost
+      cognitive complexity 23 (threshold 15)
+   7  warning  cyclomatic_complexity  orders::shipping_cost
+      cyclomatic complexity 11 (threshold 10)
+  13  warning  nesting_depth          orders::shipping_cost
+      nesting depth 5 (threshold 4)
+  36  warning  panicking_shortcuts    orders::first_item
+      `.unwrap()` panics on `None` / `Err`
+
+src/prices.rs  health 91/100
+   1  warning  lint_suppressions      prices
+      `dead_code` is switched off
+   6  warning  exact_clones           prices::total_with_tax
+      exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+  20  warning  exact_clones           prices::total_with_vat
+      exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+
+----------------------------------------
+health    89/100
+findings  7 (0 errors, 7 warnings, 0 info)
+files     3
+measured  100% of the code lines
 ```
 
 The report has these parts, in this order.
 
 ### 1. Findings
 
-One line for each finding:
+Pierzu groups the findings by file. The first line of a group is the file:
 
 ```text
-src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
-└─── file ──┘ │  └─────┘ └────── metric ─────┘ └─────── unit ──────┘  └────────────── message ──────────────┘
-              line severity
+src/orders.rs  health 88/100
+```
+
+The path is relative to the root of the git repository. Outside a repository, the path is relative to the analyzed
+folder. The health of the file is there only when it is below 100. [Health score](health-score.md) tells how Pierzu
+calculates it.
+
+Under the file, each finding has a row and a message:
+
+```text
+   7  warning  cyclomatic_complexity  orders::shipping_cost
+      cyclomatic complexity 11 (threshold 10)
 ```
 
 | Part | Meaning |
 |---|---|
-| file | The path relative to the root of the git repository. Outside a repository, the path is relative to the analyzed folder. |
 | line | The line to look at. For a function, this is the line of its name. |
-| severity | `Info`, `Warning` or `Error`. See [Severities](#severities). |
+| severity | `info`, `warning` or `error`. See [Severities](#severities). |
 | metric | The name of the metric, for example `cyclomatic_complexity`. See [Metrics](metrics.md). |
 | unit | The function or the file with the problem. |
-| message | What Pierzu found. A value metric also shows the threshold that the value reached. |
+| message | The line below the row: what Pierzu found. A value metric also shows the threshold that the value reached. |
 
-The findings are sorted by file, then by line. Two runs on the same code give the same report.
+The files are sorted by path, and the findings of a file by line. Two runs on the same code give the same report.
 
 **Unit names.** A function has a qualified name:
 
@@ -66,62 +85,77 @@ In C++, this is the file name (`rules.cpp`).
 
 When two functions in one file have the same name, the second one gets `#2`, the third one `#3`, and so on.
 
-### 2. File health
+### 2. Summary
+
+A line of dashes separates the findings from the summary. Each row of the summary has a name and a value:
 
 ```text
-src/orders.rs: health 88/100
-src/prices.rs: health 91/100
+health    89/100
+findings  7 (0 errors, 7 warnings, 0 info)
+files     3
 ```
 
-Pierzu shows only the files with a health below 100. [Health score](health-score.md) tells how Pierzu calculates it.
+| Row | Meaning |
+|---|---|
+| `health` | The health of the project, 1 to 100. See [Health score](health-score.md). |
+| `findings` | The number of findings, and the number for each severity. |
+| `files` | The number of analyzed files. |
 
-### 3. Summary
+When `// pierzu-ignore` comments suppress findings, the `findings` row tells how many:
 
 ```text
-7 findings (0 errors, 7 warnings, 0 info) in 3 files
+findings  7 (0 errors, 7 warnings, 0 info), 1 suppressed
 ```
 
-The number of findings for each severity, and the number of analyzed files.
+See [Suppressing findings](suppressing-findings.md). When the project has no finding, the report is only the summary.
 
-When `// pierzu-ignore` comments suppress findings, Pierzu adds a line:
+### 3. Colour
+
+In a terminal, Pierzu shows the severity, the health and the totals in colour. When you send the report to a file or to
+another program, Pierzu writes no colour. Use `--color` to change this:
+
+```sh
+pierzu check . --color always
+```
+
+| Value | Colour |
+|---|---|
+| `auto` | The default. Colour only in a terminal. Pierzu also obeys the `NO_COLOR` and `CLICOLOR_FORCE` environment variables. |
+| `always` | Colour also in a file or a CI log. |
+| `never` | No colour. |
+
+The JSON and SARIF reports never have colour.
+
+### 4. Measured code and settings
 
 ```text
-1 finding suppressed
+measured  100% of the code lines
 ```
 
-See [Suppressing findings](suppressing-findings.md).
-
-### 4. Measured code and project health
-
-```text
-measured 100% of the code lines
-health 89/100
-```
-
-The first line tells how much of the code Pierzu measured. Pierzu counts the code lines of the analyzed files, test
+The `measured` row tells how much of the code Pierzu measured. Pierzu counts the code lines of the analyzed files, test
 code too. A line is not measured when the parser cannot read it, and a function is not measured when it has such a
 line. A file that Pierzu cannot read or parse counts as not measured. Example for a C++ header with an unknown export
 macro:
 
 ```text
-measured 14.2% of the code lines (6 of 7 not read)
+measured  14.2% of the code lines (6 of 7 not read)
 ```
 
 Pierzu rounds the share down. It shows `100%` only when it measured every line. To fail a check below a share, use
 [`--min-coverage`](continuous-integration.md#fail-the-job-when-pierzu-cannot-read-the-code).
 
-When Pierzu finds C++ export macros, a line names them:
+When Pierzu finds C++ export macros, the `export macros` row names them:
 
 ```text
-export macros found: MYLIB_API
+export macros  MYLIB_API
 ```
 
 Pierzu reads these macros as blank space. See [Configuration](configuration.md#c-export-macros-that-pierzu-finds).
 
-When `pierzu.toml` changes the result, another line tells how:
+When `pierzu.toml` changes the result, the `pierzu.toml` row tells how:
 
 ```text
-set by pierzu.toml: exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
+pierzu.toml  exact_clones switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored
 ```
 
 It lists the metrics that are off, the metrics that `allow_in` leaves out in some files, and the number of files and
@@ -140,6 +174,8 @@ A value metric gives a `Warning` when the value is equal to or more than the `wa
 when the value is equal to or more than the `error` threshold. For example, cyclomatic complexity 10 with the
 default `warn = 10` is a `Warning`.
 
+The text report writes the severity in lower case (`warning`). The JSON report writes it as in the table (`"Warning"`).
+
 ## Special findings
 
 | Name | Severity | Meaning |
@@ -156,7 +192,9 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
+broken.cpp
+  1  info  unreadable_code  broken.cpp
+     code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
 ```
 
 [Metrics](metrics.md#unreadable_code) tells what Pierzu does not measure. Fix the code, then run the check again.
@@ -164,7 +202,9 @@ broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (firs
 Example for a correct C++ file with a space after `#define ENABLED`:
 
 ```text
-hidden.cpp:1: Info unreadable_code hidden.cpp: the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
+hidden.cpp
+  1  info  unreadable_code  hidden.cpp
+     the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
 ```
 
 Delete the space, then run the check again.
@@ -300,7 +340,7 @@ This example shows 2 of the 7 findings. The real output lists all of them.
 | `severity` | `"Info"`, `"Warning"` or `"Error"`. |
 | `message` | The same message as in the text report. |
 | `fingerprint` | An ID of the finding. It does not include the line number, so it stays the same when you add lines above. It changes when you rename the function or move it to a different file, and for clones when the line endings change. |
-| `hint` | One way to fix the finding, for a person or an agent, or `null` when there is none. With `--changed-since`, the text report shows it too, on an indented line under the finding. |
+| `hint` | One way to fix the finding, for a person or an agent, or `null` when there is none. With `--changed-since`, the text report shows it too, on a `hint:` line under the message. |
 
 ### `files[]`
 

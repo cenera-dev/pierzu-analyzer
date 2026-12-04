@@ -1,6 +1,7 @@
 //! What the reports say about the code that Pierzu did not measure, and what `pierzu.toml` changes.
 
 use crate::RoundedDownPercent;
+use crate::terminal::Row;
 use pierzu_core::RepoPath;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -59,22 +60,20 @@ pub struct ConfigurationEffect {
     pub ignored: usize,
 }
 
-/// `measured 96.4% of the code lines (12 of 331 not read)`, then the export macros found and what `pierzu.toml` changes,
-/// when there are some.
-pub(crate) fn write_coverage(
-    out: &mut String,
+/// The `measured` row, then the export macros found and what `pierzu.toml` changes, when there are some.
+pub(crate) fn coverage_rows(
     measured: &Measured,
     export_macros: &[String],
     configuration: &ConfigurationEffect,
-) {
+) -> Vec<Row> {
     let not_read = measured.lines.saturating_sub(measured.measured_lines);
-    let _ = write!(out, "measured {} of the code lines", measured.share_text());
+    let mut share = format!("{} of the code lines", measured.share_text());
     if not_read > 0 {
-        let _ = write!(out, " ({not_read} of {} not read)", measured.lines);
+        let _ = write!(share, " ({not_read} of {} not read)", measured.lines);
     }
-    out.push('\n');
+    let mut rows = vec![Row::new("measured", share)];
     if !export_macros.is_empty() {
-        let _ = writeln!(out, "export macros found: {}", export_macros.join(", "));
+        rows.push(Row::new("export macros", export_macros.join(", ")));
     }
     let mut parts = Vec::new();
     if !configuration.switched_off.is_empty() {
@@ -95,8 +94,9 @@ pub(crate) fn write_coverage(
         ignored => parts.push(format!("{ignored} files or folders ignored")),
     }
     if !parts.is_empty() {
-        let _ = writeln!(out, "set by pierzu.toml: {}", parts.join("; "));
+        rows.push(Row::new("pierzu.toml", parts.join("; ")));
     }
+    rows
 }
 
 #[cfg(test)]
@@ -128,31 +128,36 @@ mod tests {
         assert!(!measured(0, 0).is_below(100));
     }
 
+    fn texts(rows: &[Row]) -> Vec<(&str, &str)> {
+        rows.iter()
+            .map(|row| (row.label, row.text.as_str()))
+            .collect()
+    }
+
     #[test]
-    fn the_configuration_line_says_only_what_pierzu_toml_changes() {
-        let mut out = String::new();
-        write_coverage(
-            &mut out,
-            &measured(319, 331),
-            &[],
-            &ConfigurationEffect::default(),
-        );
+    fn the_configuration_row_says_only_what_pierzu_toml_changes() {
+        let rows = coverage_rows(&measured(319, 331), &[], &ConfigurationEffect::default());
         assert_eq!(
-            out,
-            "measured 96.3% of the code lines (12 of 331 not read)\n"
+            texts(&rows),
+            [("measured", "96.3% of the code lines (12 of 331 not read)")]
         );
         let configuration = ConfigurationEffect {
             switched_off: vec!["nesting_depth".to_owned()],
             allowed_in_some_files: vec!["panicking_shortcuts".to_owned()],
             ignored: 1,
         };
-        let mut out = String::new();
         let found = ["LLOSORIO_API".to_owned(), "SELLA_API".to_owned()];
-        write_coverage(&mut out, &measured(5, 5), &found, &configuration);
-        let expected = "measured 100% of the code lines\n\
-                        export macros found: LLOSORIO_API, SELLA_API\n\
-                        set by pierzu.toml: nesting_depth switched off; panicking_shortcuts allowed in some files; \
-                        1 file or folder ignored\n";
-        assert_eq!(out, expected);
+        let rows = coverage_rows(&measured(5, 5), &found, &configuration);
+        assert_eq!(
+            texts(&rows),
+            [
+                ("measured", "100% of the code lines"),
+                ("export macros", "LLOSORIO_API, SELLA_API"),
+                (
+                    "pierzu.toml",
+                    "nesting_depth switched off; panicking_shortcuts allowed in some files; 1 file or folder ignored"
+                ),
+            ]
+        );
     }
 }

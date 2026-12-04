@@ -35,9 +35,16 @@ fn git_in(folder: &Path, args: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
+/// Without the variables that set colour, so the text report is the same for every developer.
 fn pierzu_in(folder: &Path, args: &[&str]) -> Output {
     let program = env!("CARGO_BIN_EXE_pierzu");
-    command(program, folder).args(args).output().unwrap()
+    command(program, folder)
+        .env_remove("CLICOLOR_FORCE")
+        .env_remove("CLICOLOR")
+        .env_remove("NO_COLOR")
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 struct Sandbox {
@@ -100,25 +107,40 @@ impl Sandbox {
         pierzu_in(self.path(), &arguments)
     }
 
-    /// The report of `--changed-since main`, without its last line, and the exit code.
+    /// The rows of the report of `--changed-since main`, and the exit code.
     fn changed(&self) -> (i32, Vec<String>) {
         results(&self.check(&["--changed-since", "main"]))
     }
 }
 
+/// `file:line rule change` for each row of the report: `a.rs:3 cyclomatic_complexity was 11`, or
+/// `a.rs:- review configuration` for a change that a person has to look at.
 fn results(output: &Output) -> (i32, Vec<String>) {
     let text = stdout(output);
-    let lines = text
-        .lines()
-        .filter(|line| line.contains(": ") && !line.starts_with("  hint: "))
-        .filter(|line| !line.starts_with("set by pierzu.toml: "))
-        .filter(|line| !line.starts_with("export macros found: "));
-    let places = lines.map(|line| {
-        let words: Vec<&str> = line.split(' ').collect();
-        let what = line.rsplit(", ").next().unwrap();
-        format!("{} {} {what}", words[0].trim_end_matches(':'), words[2])
-    });
-    (output.status.code().unwrap(), places.collect())
+    let mut file = "";
+    let mut places = Vec::new();
+    for line in text.lines().take_while(|line| !line.starts_with("---")) {
+        if !line.starts_with(' ') {
+            file = line.split("  ").next().unwrap();
+            continue;
+        }
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let is_row = words.len() >= 3
+            && ["error", "warning", "info", "review"].contains(&words[1])
+            && (words[0] == "-" || words[0].parse::<usize>().is_ok());
+        if !is_row {
+            continue;
+        }
+        let what = match words[1] {
+            "review" => format!("review {}", words[2]),
+            _ => {
+                let change = line.rsplit_once(" (").unwrap().1.trim_end_matches(')');
+                format!("{} {change}", words[2])
+            }
+        };
+        places.push(format!("{file}:{} {what}", words[0]));
+    }
+    (output.status.code().unwrap(), places)
 }
 
 fn stdout(output: &Output) -> String {
@@ -197,23 +219,23 @@ fn the_report_says_what_it_was_and_with_what_it_is_compared() {
     sandbox.write("b.rs", "fn g(x: Option<u8>) { x.expect(\"it\"); }\n");
     let output = sandbox.check(&["--changed-since", "main"]);
     let expected = format!(
-        "a.rs:1: Warning cyclomatic_complexity a::f: cyclomatic complexity 13 (threshold 10), was 11\n  \
-         hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.\n\
-         b.rs:1: Info panicking_shortcuts b::g: `.expect(..)` call, new\n  \
-         hint: Return the error or handle it. Do not stop the program.\n\
-         1 finding new or worse than main ({})\n\
-         1 more only for information\n\
-         measured 100% of the code lines\n",
+        "a.rs\n  \
+         1  warning  cyclomatic_complexity  a::f (was 11)\n     \
+         cyclomatic complexity 13 (threshold 10)\n     \
+         hint: Move a group of branches into its own function, or replace a long if/else chain with a table or a match.\n\n\
+         b.rs\n  \
+         1  info     panicking_shortcuts    b::g (new)\n     \
+         `.expect(..)` panics on `None` / `Err`\n     \
+         hint: Return the error or handle it. Do not stop the program.\n\n\
+         {}\n\
+         compared with  main ({})\n\
+         new or worse   1 finding\n\
+         information    1 finding\n\
+         measured       100% of the code lines\n",
+        "-".repeat(40),
         &base[..10]
     );
-    let text = String::from_utf8(output.stdout).unwrap();
-    let message = text.lines().nth(2).unwrap_or_default();
-    let got_message = message.split(": ").nth(2).unwrap_or_default();
-    let wanted_message = expected.lines().nth(2).unwrap().split(": ").nth(2).unwrap();
-    assert_eq!(
-        text.replace(got_message, ""),
-        expected.replace(wanted_message, "")
-    );
+    assert_eq!(stdout(&output), expected);
     assert!(output.stderr.is_empty());
 }
 
@@ -415,7 +437,7 @@ fn files_in_lfs_are_left_out_of_both_sides_and_counted() {
     let sandbox = Sandbox::new(&[("a.rs", LFS_POINTER), ("b.rs", &function("g", COMPLEX))]);
     let left_out = |count: &str| {
         let output = sandbox.check(&["--changed-since", "main"]);
-        let line = format!("{count} in Git LFS not compared\n");
+        let line = format!("not compared   {count} in Git LFS\n");
         assert!(stdout(&output).contains(&line), "{output:?}");
         results(&output)
     };
@@ -479,7 +501,7 @@ fn a_file_in_lfs_over_a_limit_is_counted_as_in_lfs() {
     let output = sandbox.check(&["--changed-since", "main"]);
     let text = stdout(&output);
     assert!(
-        text.contains("1 file in Git LFS not compared\n"),
+        text.contains("not compared   1 file in Git LFS\n"),
         "{output:?}"
     );
     assert!(!text.contains("levels deep"), "{output:?}");
@@ -514,10 +536,7 @@ fn a_file_over_a_limit_with_a_pointer_in_the_index_is_counted_once() {
         "over the limit of the base: {output:?}"
     );
     assert!(
-        text.contains(
-            "1 file in Git LFS not compared
-"
-        ),
+        text.contains("not compared   1 file in Git LFS\n"),
         "only the added file: {output:?}"
     );
     assert!(!text.contains("added.rs"), "{output:?}");
@@ -547,8 +566,8 @@ fn code_with_findings_that_goes_over_a_limit_needs_a_human() {
     );
     let output = sandbox.check(&["--changed-since", "main"]);
     let text = stdout(&output);
-    let for_a_human = "a.rs: needs a human: nested more than 1,000 levels deep now, so it is not analyzed any more\n";
-    assert!(text.contains(for_a_human), "{output:?}");
+    let for_a_human = "a.rs: needs a human: nested more than 1,000 levels deep now, so it is not analyzed any more";
+    assert_eq!(needs_human_text(&sandbox), [for_a_human], "{output:?}");
     assert!(text.contains(TOO_DEEP), "{output:?}");
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     sandbox.write("b.rs", &format!("fn g() {{}}\n{}", too_deep("h")));
@@ -585,7 +604,7 @@ fn files_in_lfs_that_git_downloaded_are_left_out_also_after_a_rename() {
     sandbox.write("added.rs", &function("g", COMPLEX));
     let output = sandbox.check(&["--changed-since", "main"]);
     assert!(
-        stdout(&output).contains("2 files in Git LFS not compared\n"),
+        stdout(&output).contains("not compared   2 files in Git LFS\n"),
         "{output:?}"
     );
     assert_eq!(results(&output), (0, vec![]));
@@ -658,7 +677,7 @@ fn only_files_in_lfs_below_the_path_are_counted() {
         assert_eq!(output.status.code(), Some(0), "{folder}: {output:?}");
         let text = stdout(&output);
         assert!(
-            text.contains("1 file in Git LFS not compared\n"),
+            text.contains("not compared   1 file in Git LFS\n"),
             "{output:?}"
         );
     }
@@ -837,7 +856,7 @@ fn a_link_to_the_repository_is_the_repository() {
 const EXPORT_HEADER: &str =
     "#ifdef _WIN32\n#define MYLIB_API __declspec(dllexport)\n#else\n#define MYLIB_API\n#endif\n";
 const EXPORTED: &str = "#include \"export.h\"\nMYLIB_API int mylib_version(void);\nclass MYLIB_API Sink {\npublic:\n    int run() { return 1; }\n};\n";
-const FOUND: &str = "\nexport macros found: MYLIB_API\n";
+const FOUND: &str = "\nexport macros  MYLIB_API\n";
 
 #[test]
 fn a_change_that_adds_an_export_macro_reads_its_uses() {
@@ -872,15 +891,14 @@ fn export_macros_come_from_the_definitions_of_both_sides() {
         (1, new),
         "another definition in the change leaves the name out of both sides"
     );
-    assert!(!stdout(&output).contains("export macros found"));
+    assert!(!stdout(&output).contains("export macros"));
 }
 
 #[test]
 fn a_file_that_cannot_be_read_stops_finding_export_macros() {
     let sandbox = Sandbox::new(&[("src/export.h", EXPORT_HEADER), ("src/api.h", EXPORTED)]);
     sandbox.write("tools/other.cpp", "int g() { return 2; }\n");
-    let found =
-        || stdout(&sandbox.check(&[])).ends_with(&format!("{}health 100/100\n", &FOUND[1..]));
+    let found = || stdout(&sandbox.check(&[])).ends_with(FOUND);
     assert!(found());
     let path = sandbox.path().join("tools/other.cpp");
     let _locked = lock(&path);
@@ -889,7 +907,7 @@ fn a_file_that_cannot_be_read_stops_finding_export_macros() {
     }
     let output = pierzu_in(&sandbox.path().join("src"), &["check", "."]);
     assert!(
-        !stdout(&output).contains("export macros found"),
+        !stdout(&output).contains("export macros"),
         "{}",
         stdout(&output)
     );
@@ -1182,7 +1200,7 @@ fn a_change_that_corrects_the_configuration_of_the_base_uses_the_defaults() {
         sandbox.write("a.rs", &function("f", COMPLEX + 1));
         let text = stdout(&sandbox.check(&["--changed-since", "main"]));
         assert!(
-            text.contains("a.rs:1: Warning cyclomatic_complexity"),
+            text.contains("a.rs\n  1  warning  cyclomatic_complexity"),
             "{what}: the defaults count, not the change's thresholds: {text}"
         );
         assert_eq!(
@@ -1249,13 +1267,31 @@ fn the_json_report_has_the_status_and_the_value_in_the_base() {
     );
 }
 
-/// The lines that need a human, and the exit code.
+/// Where the changes that need a human are (`file` or `file:line`), and the exit code.
 fn needs_human(sandbox: &Sandbox) -> (i32, Vec<String>) {
-    let output = sandbox.check(&["--changed-since", "main"]);
-    let text = String::from_utf8(output.stdout).unwrap();
-    let lines = text.lines().filter(|line| line.contains("needs a human"));
-    let what = lines.map(|line| line.split(": needs a human").next().unwrap().to_owned());
-    (output.status.code().unwrap(), what.collect())
+    let (code, changes) = needs_human_changes(sandbox);
+    (code, changes.into_iter().map(|(place, _)| place).collect())
+}
+
+/// `file:line` (or `file` for the whole file) and the message of each change that a person has to look at, from the JSON
+/// report.
+fn needs_human_changes(sandbox: &Sandbox) -> (i32, Vec<(String, String)>) {
+    let output = sandbox.check(&["--changed-since", "main", "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let changes = report["needs_human"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| {
+            let line = match change["line"].as_u64().unwrap() {
+                0 => String::new(),
+                line => format!(":{line}"),
+            };
+            let file = change["file"].as_str().unwrap();
+            let message = change["message"].as_str().unwrap().to_owned();
+            (format!("{file}{line}"), message)
+        });
+    (output.status.code().unwrap(), changes.collect())
 }
 
 #[test]
@@ -1452,10 +1488,11 @@ fn a_test_written_in_a_comment_of_production_code_is_not_skipped() {
     assert_eq!(needs_human(&sandbox), (0, vec![]));
 }
 
+/// `file:line: needs a human: message` for each change that a person has to look at.
 fn needs_human_text(sandbox: &Sandbox) -> Vec<String> {
-    let text = stdout(&sandbox.check(&["--changed-since", "main"]));
-    let lines = text.lines().filter(|line| line.contains("needs a human"));
-    lines.map(str::to_owned).collect()
+    let changes = needs_human_changes(sandbox).1.into_iter();
+    let line = |(place, message)| format!("{place}: needs a human: {message}");
+    changes.map(line).collect()
 }
 
 /// `src/cart.rs` with `total` returning `value`, and a test module with `assertions`.
@@ -2045,7 +2082,7 @@ fn the_minimum_coverage_counts_the_measured_code_lines() {
     );
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(
-        text.contains("measured 50.0% of the code lines (3 of 6 not read)"),
+        text.contains("\nmeasured  50.0% of the code lines (3 of 6 not read)\n"),
         "{text}"
     );
     sandbox.commit();
@@ -2057,7 +2094,7 @@ fn the_minimum_coverage_counts_the_measured_code_lines() {
     sandbox.write("pierzu.toml", "ignore = [\"b.rs\", \"notes.md\"]\n");
     let text = String::from_utf8(sandbox.check(&[]).stdout).unwrap();
     assert!(
-        text.contains("set by pierzu.toml: 1 file or folder ignored"),
+        text.contains("\npierzu.toml  1 file or folder ignored\n"),
         "{text}"
     );
     assert_eq!(
@@ -2153,8 +2190,7 @@ fn a_new_near_copy_of_a_function_is_information_that_names_it() {
     let text = stdout(&sandbox.check(&["--changed-since", "main"]));
     assert!(
         text.contains(
-            "src/tax.rs:1: Info reimplemented_helpers tax::after_tax: looks like `prices::total` \
-             (src/prices.rs:1, 85% similar); reuse it, new"
+            "tax::after_tax (new)\n     looks like `prices::total` (src/prices.rs:1, 85% similar); reuse it\n"
         ),
         "{text}"
     );
@@ -2235,7 +2271,9 @@ int total(const std::vector<int>& items, int discount) {
     assert_eq!(sandbox.changed(), (0, vec![new]));
     let text = stdout(&sandbox.check(&["--changed-since", "main"]));
     assert!(
-        text.contains("looks like `total` (a.cpp:2, 87% similar); reuse it, new"),
+        text.contains(
+            "after_tax (new)\n     looks like `total` (a.cpp:2, 87% similar); reuse it\n"
+        ),
         "{text}"
     );
 }

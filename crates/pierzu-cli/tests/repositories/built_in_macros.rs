@@ -74,7 +74,7 @@ fn windows_and_vulkan_calling_conventions_are_read_without_configuration() {
     assert_findings(&repo, &["14 panicking_shortcuts"]);
     let text = stdout(&pierzu(&repo, &["check", "."]));
     assert!(
-        text.contains("\nmeasured 100% of the code lines\n"),
+        text.contains("\nmeasured  100% of the code lines\n"),
         "{text}"
     );
 }

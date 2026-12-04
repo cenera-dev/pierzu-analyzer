@@ -137,10 +137,15 @@ pierzu check . --min-health 90
 ```
 
 ```text
-src/orders.rs:7: Warning cognitive_complexity orders::shipping_cost: cognitive complexity 23 (threshold 15)
+src/orders.rs  health 88/100
+   7  warning  cognitive_complexity   orders::shipping_cost
+      cognitive complexity 23 (threshold 15)
 ...
-measured 100% of the code lines
-health 89/100
+----------------------------------------
+health    89/100
+findings  7 (0 errors, 7 warnings, 0 info)
+files     3
+measured  100% of the code lines
 pierzu: health 89/100 is below the minimum 90
 ```
 
@@ -158,10 +163,15 @@ pierzu check . --min-coverage 90
 ```
 
 ```text
-include/api.hpp:3: Info unreadable_code api.hpp: code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
-1 finding (0 errors, 0 warnings, 1 info) in 1 file
-measured 14.2% of the code lines (6 of 7 not read)
-health 100/100
+include/api.hpp
+  3  info  unreadable_code  api.hpp
+     code the parser cannot read (first at line 3); Pierzu did not measure all the code around it
+
+----------------------------------------
+health    100/100
+findings  1 (0 errors, 0 warnings, 1 info)
+files     1
+measured  14.2% of the code lines (6 of 7 not read)
 pierzu: measured 14.2% of the code lines, below the minimum 90
 ```
 
@@ -183,7 +193,7 @@ Use this only for branches of people that you trust. Get the full history, becau
 ```
 
 The job fails with exit code `1` when the branch adds a finding. It fails with exit code `3` when a change needs a person,
-for example a new `pierzu-ignore` comment. A reviewer then reads the lines with `needs a human` and decides.
+for example a new `pierzu-ignore` comment. A reviewer then reads the `review` rows of the report and decides.
 [Checking a change](checking-a-change.md) shows the output.
 
 ## When the job fails

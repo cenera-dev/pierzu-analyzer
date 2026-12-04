@@ -21,10 +21,10 @@ pub fn port(text: &str) -> u16 {
 pierzu check src/config.rs
 ```
 
-The report has no `panicking_shortcuts` finding for `port`. The summary counts the suppressed finding:
+The report has no `panicking_shortcuts` finding for `port`. The `findings` row of the summary counts the suppressed finding:
 
 ```text
-1 finding suppressed
+findings  0 (0 errors, 0 warnings, 0 info), 1 suppressed
 ```
 
 ## The form of the comment
@@ -74,12 +74,15 @@ pierzu check src/orders.rs
 ```
 
 ```text
-src/orders.rs:37: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/orders.rs: health 97/100
-1 finding (0 errors, 1 warning, 0 info) in 1 file
-3 findings suppressed
-measured 100% of the code lines
-health 97/100
+src/orders.rs  health 97/100
+  37  warning  panicking_shortcuts  orders::first_item
+      `.unwrap()` panics on `None` / `Err`
+
+----------------------------------------
+health    97/100
+findings  1 (0 errors, 1 warning, 0 info), 3 suppressed
+files     1
+measured  100% of the code lines
 ```
 
 In the JSON report, the number is in `summary.suppressed`:
@@ -138,13 +141,21 @@ pub fn retries() -> u32 {
 ```
 
 ```text
-src/config.rs:7: Warning suppression_problem config::host: a suppression needs a reason: `// pierzu-ignore <metric>: <reason>`
-src/config.rs:8: Warning panicking_shortcuts config::host: `.unwrap()` panics on `None` / `Err`
-src/config.rs:12: Warning panicking_shortcuts config::user: `.unwrap()` panics on `None` / `Err`
-src/config.rs:12: Warning suppression_problem config::user: a suppression must be on its own line, directly above the code
-src/config.rs:15: Warning suppression_problem config: unknown metric panics; the metric names are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, reimplemented_helpers, renamed_clones, skipped_tests, stubs, swallowed_errors, tests_without_assertions, unreadable_code, unsafe_code
-src/config.rs:17: Info unsafe_code config::timeout: `as` cast to a number type can truncate the value
-src/config.rs:20: Info suppression_problem config: suppresses nothing: no cyclomatic_complexity finding on the code below
+src/config.rs
+   7  warning  suppression_problem  config::host
+      a suppression needs a reason: `// pierzu-ignore <metric>: <reason>`
+   8  warning  panicking_shortcuts  config::host
+      `.unwrap()` panics on `None` / `Err`
+  12  warning  panicking_shortcuts  config::user
+      `.unwrap()` panics on `None` / `Err`
+  12  warning  suppression_problem  config::user
+      a suppression must be on its own line, directly above the code
+  15  warning  suppression_problem  config
+      unknown metric panics; the metric names are cognitive_complexity, cyclomatic_complexity, exact_clones, fake_implementations, file_length, function_length, lint_suppressions, nesting_depth, panicking_shortcuts, parameter_count, reimplemented_helpers, renamed_clones, skipped_tests, stubs, swallowed_errors, tests_without_assertions, unreadable_code, unsafe_code
+  17  info     unsafe_code          config::timeout
+      `as` cast to a number type can truncate the value
+  20  info     suppression_problem  config
+      suppresses nothing: no cyclomatic_complexity finding on the code below
 ```
 
 | Message | Severity | Cause | Fix |

@@ -59,12 +59,24 @@ fn tell(message: &str) {
     let _ = writeln!(std::io::stderr(), "pierzu: {message}");
 }
 
-/// Writes `report` on stdout. A reader that stops early (`pierzu check . | head`) is not a failure.
-fn print(report: &str) -> Result<(), String> {
-    match std::io::stdout().lock().write_all(report.as_bytes()) {
+/// Writes `report` on stdout: a text report through the colour filter, which removes its colour where `colour` or the
+/// terminal says so, and a report for tools byte for byte. A reader that stops early (`pierzu check . | head`) is not a
+/// failure.
+fn print(report: &str, colour: Option<anstream::ColorChoice>) -> Result<(), String> {
+    let stdout = std::io::stdout().lock();
+    let written = match colour {
+        Some(colour) => write_all(anstream::AutoStream::new(stdout, colour), report),
+        None => write_all(stdout, report),
+    };
+    match written {
         Err(error) if error.kind() != ErrorKind::BrokenPipe => {
             Err(format!("cannot write the report: {error}"))
         }
         _ => Ok(()),
     }
+}
+
+fn write_all(mut out: impl Write, report: &str) -> std::io::Result<()> {
+    out.write_all(report.as_bytes())?;
+    out.flush()
 }

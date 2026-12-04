@@ -91,7 +91,9 @@ pub fn shipping_cost(order: &Order) -> u32 {
 ```
 
 ```text
-src/orders.rs:7: Warning cyclomatic_complexity orders::shipping_cost: cyclomatic complexity 11 (threshold 10)
+src/orders.rs
+  7  warning  cyclomatic_complexity  orders::shipping_cost
+     cyclomatic complexity 11 (threshold 10)
 ```
 
 **What counts (+1 each):**
@@ -176,7 +178,9 @@ int classify(int sides, int width, int height, bool filled) {
 ```
 
 ```text
-src/shapes.cpp:6: Error cognitive_complexity geo::classify: cognitive complexity 26 (threshold 25)
+src/shapes.cpp
+  6  error  cognitive_complexity  geo::classify
+     cognitive complexity 26 (threshold 25)
 ```
 
 **How it counts:**
@@ -202,7 +206,9 @@ A `match` or `switch` counts one time. Its arms or cases do not add.
 `if`:
 
 ```text
-src/orders.rs:13: Warning nesting_depth orders::shipping_cost: nesting depth 5 (threshold 4)
+src/orders.rs
+  13  warning  nesting_depth  orders::shipping_cost
+      nesting depth 5 (threshold 4)
 ```
 
 **What increases the depth:**
@@ -239,7 +245,9 @@ pub fn long_function(x: u32) -> u32 {
 ```
 
 ```text
-src/long.rs:1: Warning function_length long::long_function: function length 52 (threshold 50)
+src/long.rs
+  1  warning  function_length  long::long_function
+     function length 52 (threshold 50)
 ```
 
 **Defaults:** `warn = 50`, `error = 100`.
@@ -252,7 +260,9 @@ end of a Rust file does not count.
 **Example (Rust):** a file with 167 small functions of 3 lines each (501 lines of code):
 
 ```text
-src/big.rs:1: Warning file_length big: file length 501 (threshold 500)
+src/big.rs
+  1  warning  file_length  big
+     file length 501 (threshold 500)
 ```
 
 **Defaults:** `warn = 500`, `error = 1000`.
@@ -270,7 +280,9 @@ pub fn send(to: &str, cc: &str, subject: &str, body: &str, retries: u32) -> bool
 ```
 
 ```text
-src/rules.rs:1: Warning parameter_count rules::send: parameter count 5 (threshold 5)
+src/rules.rs
+  1  warning  parameter_count  rules::send
+     parameter count 5 (threshold 5)
 ```
 
 **Notes:**
@@ -320,8 +332,11 @@ pub fn total_with_vat(prices: &[u32]) -> u32 {
 ```
 
 ```text
-src/prices.rs:6: Warning exact_clones prices::total_with_tax: exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
-src/prices.rs:20: Warning exact_clones prices::total_with_vat: exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
+src/prices.rs
+   6  warning  exact_clones  prices::total_with_tax
+      exact clone of src/prices.rs:20 prices::total_with_vat; group size 2 (threshold 2)
+  20  warning  exact_clones  prices::total_with_vat
+      exact clone of src/prices.rs:6 prices::total_with_tax; group size 2 (threshold 2)
 ```
 
 The finding points at the opening `{` of the copied block.
@@ -391,8 +406,11 @@ pub fn sum_weights(weights: &[u32]) -> u32 {
 ```
 
 ```text
-src/rules.rs:40: Info renamed_clones rules::sum_prices: renamed clone of src/rules.rs:55 rules::sum_weights; group size 2 (threshold 2)
-src/rules.rs:55: Info renamed_clones rules::sum_weights: renamed clone of src/rules.rs:40 rules::sum_prices; group size 2 (threshold 2)
+src/rules.rs
+  40  info  renamed_clones  rules::sum_prices
+      renamed clone of src/rules.rs:55 rules::sum_weights; group size 2 (threshold 2)
+  55  info  renamed_clones  rules::sum_weights
+      renamed clone of src/rules.rs:40 rules::sum_prices; group size 2 (threshold 2)
 ```
 
 **Notes:**
@@ -466,11 +484,16 @@ pierzu check . --changed-since main
 ```
 
 ```text
-src/invoices.rs:1: Info reimplemented_helpers invoices::invoice_total: looks like `prices::total` (src/prices.rs:1, 94% similar); reuse it, new
-  hint: Call the existing function, with what differs as a parameter, instead of adding a near copy of it.
-0 findings new or worse than main (4e8db6a8d1)
-1 more only for information
-measured 100% of the code lines
+src/invoices.rs
+  1  info  reimplemented_helpers  invoices::invoice_total (new)
+     looks like `prices::total` (src/prices.rs:1, 94% similar); reuse it
+     hint: Call the existing function, with what differs as a parameter, instead of adding a near copy of it.
+
+----------------------------------------
+compared with  main (4e8db6a8d1)
+new or worse   0 findings
+information    1 finding
+measured       100% of the code lines
 ```
 
 The finding points at the name of the new function. The message names the old function and the place where it is
@@ -552,8 +575,11 @@ pub fn small(value: u64) -> u8 {
 ```
 
 ```text
-src/rules.rs:6: Warning unsafe_code rules::first_byte: `unsafe` block
-src/rules.rs:10: Info unsafe_code rules::small: `as` cast to a number type can truncate the value
+src/rules.rs
+   6  warning  unsafe_code  rules::first_byte
+      `unsafe` block
+  10  info     unsafe_code  rules::small
+      `as` cast to a number type can truncate the value
 ```
 
 **Example (C++):**
@@ -569,8 +595,11 @@ char* bytes(int* data) {
 ```
 
 ```text
-rules.cpp:7: Warning unsafe_code to_int: C-style cast
-rules.cpp:11: Warning unsafe_code bytes: `reinterpret_cast` / `const_cast` bypasses the type system
+rules.cpp
+   7  warning  unsafe_code  to_int
+      C-style cast
+  11  warning  unsafe_code  bytes
+      `reinterpret_cast` / `const_cast` bypasses the type system
 ```
 
 **Patterns:**
@@ -602,7 +631,9 @@ pub fn first_byte(data: &[u8]) -> u8 {
 ```
 
 ```text
-src/rules.rs:3: Info unsafe_code rules::first_byte: `unsafe` block
+src/rules.rs
+  3  info  unsafe_code  rules::first_byte
+     `unsafe` block
 ```
 
 - Put the comment on its own line directly above the `unsafe` block, `unsafe fn` or `unsafe impl`. Only attributes
@@ -646,8 +677,11 @@ pub unsafe fn read_byte(p: *const u8) -> u8 {
 ```
 
 ```text
-src/bytes.rs:6: Info unsafe_code bytes::read_byte: `unsafe fn`
-src/bytes.rs:8: Info unsafe_code bytes::read_byte: `unsafe` block
+src/bytes.rs
+  6  info  unsafe_code  bytes::read_byte
+     `unsafe fn`
+  8  info  unsafe_code  bytes::read_byte
+     `unsafe` block
 ```
 
 - The heading can have any level, for example `## Safety`. It can be in `///` lines, in a `/** */` comment or in a
@@ -709,9 +743,13 @@ pub fn Run() {}
 ```
 
 ```text
-src/lib.rs:1: Error lint_suppressions crate: `unused` is switched off for the whole crate
-src/lib.rs:6: Warning lint_suppressions crate: `clippy::too_many_arguments` is switched off
-src/lib.rs:6: Info lint_suppressions crate: `non_snake_case` is switched off
+src/lib.rs
+  1  error    lint_suppressions  crate
+     `unused` is switched off for the whole crate
+  6  warning  lint_suppressions  crate
+     `clippy::too_many_arguments` is switched off
+  6  info     lint_suppressions  crate
+     `non_snake_case` is switched off
 ```
 
 **Example (C++):**
@@ -725,8 +763,11 @@ int to_int(double value) {
 ```
 
 ```text
-rules.cpp:4: Warning lint_suppressions rules.cpp: `-Wunused-variable` is switched off
-rules.cpp:7: Warning lint_suppressions rules.cpp: `bugprone-narrowing-conversions` is switched off
+rules.cpp
+  4  warning  lint_suppressions  rules.cpp
+     `-Wunused-variable` is switched off
+  7  warning  lint_suppressions  rules.cpp
+     `bugprone-narrowing-conversions` is switched off
 ```
 
 **Patterns and severities:**
@@ -761,8 +802,11 @@ mod tests {
 ```
 
 ```text
-src/rules.rs:73: Warning skipped_tests rules: test `sends_mail` is skipped: slow
-src/rules.rs:76: Warning skipped_tests rules: commented-out test `// #[test]`
+src/rules.rs
+  73  warning  skipped_tests  rules
+      test `sends_mail` is skipped: slow
+  76  warning  skipped_tests  rules
+      commented-out test `// #[test]`
 ```
 
 **Example (C++, Google Test):**
@@ -778,8 +822,11 @@ TEST(Shapes, Perimeter) {
 ```
 
 ```text
-shapes_test.cpp:3: Warning skipped_tests shapes_test.cpp: test `DISABLED_Area` is skipped
-shapes_test.cpp:8: Warning skipped_tests shapes_test.cpp: a test skips itself with `GTEST_SKIP()`
+shapes_test.cpp
+  3  warning  skipped_tests  shapes_test.cpp
+     test `DISABLED_Area` is skipped
+  8  warning  skipped_tests  shapes_test.cpp
+     a test skips itself with `GTEST_SKIP()`
 ```
 
 **Patterns (all Warning):**
@@ -816,8 +863,11 @@ pub fn parse(text: &str) -> u32 {
 ```
 
 ```text
-src/rules.rs:14: Warning swallowed_errors rules::save: `let _ =` discards the result of a call
-src/rules.rs:20: Warning swallowed_errors rules::parse: an `Err` arm that does nothing ignores the error
+src/rules.rs
+  14  warning  swallowed_errors  rules::save
+      `let _ =` discards the result of a call
+  20  warning  swallowed_errors  rules::parse
+      an `Err` arm that does nothing ignores the error
 ```
 
 **Example (C++):**
@@ -832,7 +882,9 @@ void load() {
 ```
 
 ```text
-rules.cpp:21: Warning swallowed_errors load: an empty `catch` swallows the exception
+rules.cpp
+  21  warning  swallowed_errors  load
+      an empty `catch` swallows the exception
 ```
 
 **Patterns:**
@@ -873,9 +925,15 @@ pub fn fail() {
 ```
 
 ```text
-src/orders.rs:36: Warning panicking_shortcuts orders::first_item: `.unwrap()` panics on `None` / `Err`
-src/rules.rs:26: Info panicking_shortcuts rules::config: `.expect(..)` panics on `None` / `Err`
-src/rules.rs:30: Warning panicking_shortcuts rules::fail: `panic!`
+src/orders.rs
+  36  warning  panicking_shortcuts  orders::first_item
+      `.unwrap()` panics on `None` / `Err`
+
+src/rules.rs
+  26  info     panicking_shortcuts  rules::config
+      `.expect(..)` panics on `None` / `Err`
+  30  warning  panicking_shortcuts  rules::fail
+      `panic!`
 ```
 
 **Example (C++):**
@@ -887,7 +945,9 @@ void stop() {
 ```
 
 ```text
-rules.cpp:15: Warning panicking_shortcuts stop: the call ends the program
+rules.cpp
+  15  warning  panicking_shortcuts  stop
+      the call ends the program
 ```
 
 **Patterns:**
@@ -924,8 +984,11 @@ pub fn cache() {}
 ```
 
 ```text
-src/rules.rs:34: Error stubs rules::export: unfinished code (`todo!` / `unimplemented!`)
-src/rules.rs:37: Info stubs rules: marker comment (TODO, FIXME, XXX, HACK)
+src/rules.rs
+  34  error  stubs  rules::export
+      unfinished code (`todo!` / `unimplemented!`)
+  37  info   stubs  rules
+      marker comment (TODO, FIXME, XXX, HACK)
 ```
 
 **Example (C++):**
@@ -937,7 +1000,9 @@ void report() {
 ```
 
 ```text
-rules.cpp:26: Error stubs report: unfinished code (throws "not implemented")
+rules.cpp
+  26  error  stubs  report
+      unfinished code (throws "not implemented")
 ```
 
 **Patterns:**
@@ -973,8 +1038,11 @@ pub fn default_weight(_order: &Order) -> u32 {
 ```
 
 ```text
-src/stock.rs:5: Info fake_implementations stock::shipping_cost: returns a constant and ignores `order`
-src/stock.rs:9: Info fake_implementations stock::find_customer: returns a constant and ignores `id`
+src/stock.rs
+  5  info  fake_implementations  stock::shipping_cost
+     returns a constant and ignores `order`
+  9  info  fake_implementations  stock::find_customer
+     returns a constant and ignores `id`
 ```
 
 `default_weight` is not reported. The name `_order` tells that the function does not use the parameter on purpose.
@@ -993,7 +1061,9 @@ int count(int) { return 0; }
 ```
 
 ```text
-src/shapes.cpp:6: Info fake_implementations is_closed: returns a constant and ignores `shape`
+src/shapes.cpp
+  6  info  fake_implementations  is_closed
+     returns a constant and ignores `shape`
 ```
 
 `corners` is `virtual`, and the parameter of `count` has no name. Pierzu does not report them.
@@ -1050,7 +1120,9 @@ bool Runner::run(const Level& level) const { return true; }
 ```
 
 ```text
-src/runner.cpp:4: Info fake_implementations game::Runner::run: returns a constant and ignores `level`
+src/runner.cpp
+  4  info  fake_implementations  game::Runner::run
+     returns a constant and ignores `level`
 ```
 
 Pierzu looks for the class `game::Runner` in the C++ files that it analyzes. It reports `run` only when:
@@ -1106,7 +1178,9 @@ mod tests {
 ```
 
 ```text
-src/prices.rs:9: Info tests_without_assertions prices: test `adds_prices` has no assertion; it passes whatever the code does
+src/prices.rs
+  9  info  tests_without_assertions  prices
+     test `adds_prices` has no assertion; it passes whatever the code does
 ```
 
 **Example (C++, Google Test):**
@@ -1128,7 +1202,9 @@ TEST(Shapes, Perimeter) {
 ```
 
 ```text
-tests/shapes_test.cpp:5: Info tests_without_assertions shapes_test.cpp: test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
+tests/shapes_test.cpp
+  5  info  tests_without_assertions  shapes_test.cpp
+     test `TEST(Shapes, Area)` has no assertion; it passes whatever the code does
 ```
 
 To correct the finding, add an assertion that checks the result. If the test has no use, delete it.
@@ -1204,7 +1280,9 @@ int broken( {
 ```
 
 ```text
-broken.cpp:1: Info unreadable_code broken.cpp: code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
+broken.cpp
+  1  info  unreadable_code  broken.cpp
+     code the parser cannot read (first at line 1); Pierzu did not measure all the code around it
 ```
 
 C++: Pierzu also gives this finding for a correct preprocessor line that the parser joins with the line below. Example:
@@ -1216,7 +1294,9 @@ int hidden() { return 0; }
 ```
 
 ```text
-hidden.cpp:1: Info unreadable_code hidden.cpp: the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
+hidden.cpp
+  1  info  unreadable_code  hidden.cpp
+     the parser joins this preprocessor line with the code below it; Pierzu did not measure all of that code
 ```
 
 (`␠` shows the space.) The finding changes no other finding: Pierzu measures a function with such a line in it without the

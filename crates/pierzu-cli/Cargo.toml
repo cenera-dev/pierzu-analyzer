@@ -13,6 +13,7 @@ name = "pierzu"
 path = "src/main.rs"
 
 [dependencies]
+anstream.workspace = true
 clap.workspace = true
 pierzu-config.workspace = true
 pierzu-core.workspace = true

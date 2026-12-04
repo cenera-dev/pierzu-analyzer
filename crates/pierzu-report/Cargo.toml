@@ -9,9 +9,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+anstyle.workspace = true
 pierzu-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+anstream.workspace = true
 insta.workspace = true
