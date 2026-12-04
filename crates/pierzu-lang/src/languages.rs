@@ -54,9 +54,18 @@ pub fn pattern_query(language: &dyn Language, pattern: Pattern) -> Option<&'stat
 
 /// The file's lines of code outside its test code: what file_length measures and what weighs a file in the project's
 /// health score.
+///
+/// Every parsed file names one of [`LANGUAGES`]; a release build that breaks this counts 0 lines, so no file-length
+/// finding.
 pub fn production_lines_of_code(file: &AnalyzedFile) -> usize {
     let parsed = file.parsed();
-    language_named(parsed.language()).map_or(0, |language| {
+    let language = language_named(parsed.language());
+    debug_assert!(
+        language.is_some(),
+        "{} is not a supported language",
+        parsed.language()
+    );
+    language.map_or(0, |language| {
         CodeLines::new(language, parsed).count(&file.production_code())
     })
 }
